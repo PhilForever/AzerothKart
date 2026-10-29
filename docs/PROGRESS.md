@@ -1,5 +1,26 @@
 # PROGRESS — persistent project handoff
 
+## 2026-10-29 19:23 +0100 — Multiplayer recovery installed and ZIP verified
+
+Runtime **a82ba70**, branch codex/multiplayer-throttle-recovery, installed into
+the authorized classic_beta AddOns/AzerothKart target. Fresh preflight verified
+all102 prior runtime hashes and the unchanged legacy extra. Installer backed
+up103 existing files and verified102 source-installed files. Independent audit
+verified every installed/source/backup hash, preserved extra and ZIP CRC/hash:
+PASS. No SavedVariables, unrelated addon or Claude checkout touched.
+
+Friend ZIP `../AzerothKart-MultiplayerRecovery-a82ba70.zip`:127,407,572bytes,
+SHA256 `E44F5E32DB2659D690F0874F273CA1A5A8794774042E99D7BDDF91CD56AE3A60`;
+102entries, built from installed source-matched files. Manifest/backup/receipt
+and audit scripts are in local-artifacts/deploy-20261029-multiplayer-recovery/.
+Lua-only update fromaa9ed46: both racers install matching source and `/reload`.
+Native repaired racing, sustainable capacity, turning and rematch NOT RUN.
+Six focused Lua51 modules and catalogue checks passed before install; only
+the two old expired-link validator failures remain. Working tree clean at
+runtime commit before this receipt; no push/release or main integration.
+Next single task: one normal race beyond10s, Play Again, then each Print Probe
+once if a problem remains. [Precise check](evidence/2026-10-29-native-throttle.md).
+
 ## 2026-10-29 19:20 +0100 — Native throttle abort repaired in source
 
 Milestone: existing M2/live-race acceptance remains OPEN. Owner screenshots

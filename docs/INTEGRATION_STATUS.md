@@ -1,5 +1,13 @@
 # Shared integration and deployment status
 
+## Installed multiplayer recovery — 2026-10-29 19:23 +0100
+
+Runtime **a82ba70** installed with102source-installed/103backup files verified.
+Friend ZIP `../AzerothKart-MultiplayerRecovery-a82ba70.zip` matches all102files.
+Both racers update and `/reload`; no new assets. Native repaired race/turning/
+finish/rematch and sustained capacity remain pending. Six focused Lua51 modules
+pass. [Receipt and next check](PROGRESS.md). Main and Claude checkout unchanged.
+
 ## Native throttle repair candidate — 2026-10-29
 
 codex/multiplayer-throttle-recovery keeps races running on known temporary

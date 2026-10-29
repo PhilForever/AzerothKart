@@ -1,5 +1,17 @@
 # Codex handoff — production maps and Claude course review
 
+## Multiplayer recovery installed — 2026-10-29 19:23 +0100
+
+Runtime **a82ba70** on codex/multiplayer-throttle-recovery is installed;
+102source-installed and103backup files SHA256 verified. Friend ZIP
+`../AzerothKart-MultiplayerRecovery-a82ba70.zip` has102verified entries/CRC.
+Local receipt: local-artifacts/deploy-20261029-multiplayer-recovery/receipt.json.
+No new runtime files; both clients update and `/reload`. Native repair remains
+NOT RUN. Next single task: normal Mirage race past10s, finish and Play Again,
+then bounded Print Probe diagnostic lines if trouble remains. Source/tests and
+limitations below are current. No push/main merge/release; Claudeef0bb58 and
+its existing untracked outputs remain unchanged.
+
 ## Native throttle repair ready for install — 2026-10-29 19:20 +0100
 
 Branch codex/multiplayer-throttle-recovery, frombf42367/reservation764fa68.
