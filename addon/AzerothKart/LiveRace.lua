@@ -61,10 +61,12 @@ end
 
 -- Takes one actual tick-zero RaceStart bundle; copies data, preserving only
 -- read-only module/geometry functions. Public token fields have no authority.
-function Live.new(bundle, peer, nowMS, modules)
+function Live.new(bundle, peer, nowMS, modules, sendIntervalMS)
     if not plain(bundle) or claimed[bundle] then return nil,"bundle" end
     if not dependencies(modules) then return nil,"dependencies" end
     if not identity(peer) then return nil,"peer" end
+    if sendIntervalMS==nil then sendIntervalMS=500 end
+    if sendIntervalMS~=500 and sendIntervalMS~=1000 and sendIntervalMS~=2000 then return nil,"send_interval" end
     local b=bundle
     if type(b.session)~="string" or not b.session:match("^[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]$")
         or (b.role~="host" and b.role~="guest") or not integer(b.seed,0,2147483647)
@@ -135,8 +137,8 @@ function Live.new(bundle, peer, nowMS, modules)
         previous=captured.vehicle, race=captured.race, clock=clock, peer=peer, peerKey=identity(peer),
         phase="running", startedAt=nowMS, lastNow=nowMS, advancedAt=nowMS,
         peerAt=nowMS, peerProgressAt=nowMS, sequence=0, remoteSequence=0,
-        sentAt=nil, sends={}, incoming={}, pendingTerminal=0, busy=false,
-        counters={attempted=0,accepted=0,received=0,rejected=0,stale=0}}
+        sentAt=nil, sends={}, incoming={}, pendingTerminal=0, busy=false,sendIntervalMS=sendIntervalMS,
+        counters={attempted=0,accepted=0,throttled=0,received=0,rejected=0,stale=0}}
     return token
 end
 
@@ -189,7 +191,7 @@ function Live.update(token, nowMS, sendFn, sendAllowed)
     if s.busy then return false,"busy" end
     local valid,why=time(s,nowMS); if not valid then return false,why end
     if s.sequence>=s.modules.LiveProtocol.MAX_SEQUENCE then close(s,"sequence"); return false,"sequence" end
-    if sendAllowed==false or (s.sentAt and nowMS-s.sentAt<500) then return false,"paced" end
+    if sendAllowed==false or (s.sentAt and nowMS-s.sentAt<s.sendIntervalMS) then return false,"paced" end
     if type(sendFn)~="function" then return false,"sender" end
     while s.sends[1] and nowMS-s.sends[1].at>=1000 do table.remove(s.sends,1) end
     local ok,payload=pcall(packet,s)
@@ -203,9 +205,16 @@ function Live.update(token, nowMS, sendFn, sendAllowed)
     s.busy=true
     local sent,outcome=pcall(sendFn,payload,s.peer,s.modules.LiveProtocol.PREFIX)
     s.busy=false
+    if sent and outcome=="throttled" then
+        -- Native refusal is backpressure, not a driving result. This charged
+        -- pose is discarded; the next attempt samples the current simulation.
+        -- Never queue/replay it or consume a terminal repetition on refusal.
+        s.counters.throttled=s.counters.throttled+1
+        s.sendIntervalMS=math.min(2000,s.sendIntervalMS*2)
+        return false,"throttled"
+    end
     if not sent or outcome~="accepted" then
-        local reason=outcome=="throttled" and "send_throttled" or
-            (outcome=="unknown" and "send_unknown" or "send_failed")
+        local reason=outcome=="unknown" and "send_unknown" or "send_failed"
         close(s,reason); return false,reason
     end
     s.counters.accepted=s.counters.accepted+1
@@ -245,6 +254,10 @@ function Live.receive(token, nowMS, prefix, payload, channel, sender)
         speed=message.speedQ/10,tick=message.tick,driftTier=message.driftTier,boosting=message.boosting,
         completedLaps=message.completedLaps,passed=message.passed,status=message.status,receivedAtMS=nowMS}
     remote.sampleMS=message.sampleMS
+    -- The other client's cadence can differ from ours after native throttling.
+    -- Infer it only from that peer's monotonic sample stamps, never our rate.
+    s.remoteIntervalMS=math.max(500,math.min(2000,s.remote and
+        message.sampleMS-s.remote.sampleMS or 500))
     if s.track.layered then remote.level=message.level end
     s.remotePrevious,s.remote=s.remote or remote,remote
     s.remoteSequence,s.peerAt=message.sequence,nowMS
@@ -268,6 +281,7 @@ function Live.view(token)
     local s=runs[token]; if not s then return nil,"run" end
     local remote=copy(s.remote)
     if remote then remote.sampleAgeMS=math.max(0,s.lastNow-s.bundle.localEpochMS-remote.sampleMS) end
+    local staleAfterMS=math.max(Live.STALE_MS,(s.remoteIntervalMS or 500)+500)
     return {phase=s.phase,reason=s.reason,session=s.bundle.session,role=s.bundle.role,peer=s.peer,
         trackId=s.bundle.trackId,trackVersion=s.bundle.trackVersion,physicsVersion=s.bundle.physicsVersion,
         localEpochMS=s.bundle.localEpochMS,hostEpochMS=s.bundle.hostEpochMS,
@@ -277,7 +291,9 @@ function Live.view(token)
         remote=remote,remotePrevious=copy(s.remotePrevious),remoteVerified=false,
         elapsedMS=math.max(0,s.lastNow-s.bundle.localEpochMS),
         remoteAgeMS=s.remote and s.lastNow-s.remote.receivedAtMS or nil,
-        remoteStale=not s.remote or s.lastNow-s.remote.receivedAtMS>Live.STALE_MS,
+        remoteStale=not s.remote or s.lastNow-s.remote.receivedAtMS>staleAfterMS,
+        remoteIntervalMS=s.remoteIntervalMS or 500,remoteStaleAfterMS=staleAfterMS,
+        sendIntervalMS=s.sendIntervalMS,recovering=s.sendIntervalMS>500,
         resultVerified=false,sequence=s.sequence,remoteSequence=s.remoteSequence,
         counters=copy(s.counters)}
 end

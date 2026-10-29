@@ -2152,6 +2152,27 @@ end)
 
 withMock(nil, false, function(env,UI)
     env.fire("ADDON_LOADED","AzerothKart")
+    UI.Create()
+    local calls=0
+    env.namespace.SessionTransport={GetView=function()
+        calls=calls+1
+        return {phase="racing",route="WHISPER_LOGGED",traffic={attempts=21,accepted=20,
+            throttled=1,failed=0,unknown=0,lastSendCode=3,lastSendOutcome="throttled",
+            lastThrottleCode=3,lastThrottleAtMS=10000,
+            liveSendIntervalMS=1000,cooldownUntilMS=11000},live={sendIntervalMS=1000,
+            remoteIntervalMS=500,remoteAgeMS=400,remote={sampleAgeMS=700},remoteStale=false}}
+    end}
+    local before=#env.output
+    UI.ReportProbe()
+    assert(calls==1 and #env.output==before+8,"explicit network probe adds two bounded copied-counter lines")
+    assert(env.output[#env.output-1]:find("throttled=1 failed=0 unknown=0 lastCode=3 outcome=throttled throttleCode=3 throttleAtMS=10000",1,true),
+        "report preserves the actual native code and classified refusal")
+    assert(env.output[#env.output]:find("sendIntervalMS=1000 cooldownUntilMS=11000 peerIntervalMS=500 peerAgeMS=400 sampleAgeMS=700 stale=false",1,true),
+        "report separates local pacing from peer cadence, receipt age and sample age")
+end)
+
+withMock(nil, false, function(env,UI)
+    env.fire("ADDON_LOADED","AzerothKart")
     local function probe()
         local first=#env.output+1
         SlashCmdList.AZEROTHKART("probe")
@@ -3382,8 +3403,8 @@ withMock(nil,false,function(env,UI)
     assert(builds==3,"a newer sample received in the same millisecond refreshes prediction")
     view.remoteSequence=(view.remoteSequence or 0)+1; UI.OnUpdate(0)
     assert(builds==4,"a fresh sequence is not hidden by equal receipt/sample stamps")
-    assert(path.maxAgeMS>=950 and path.maxAgeMS<=1250,
-        "350ms transit keeps a full 500ms update interval and jitter allowance in the bounded forecast")
+    assert(path.maxAgeMS==1350,
+        "350ms transit keeps the observed interval and enlarged jitter allowance in the bounded forecast")
     assert(view.remote.x==400 and view.remote.y==100,"remote display prediction cannot modify observed state")
     P.buildRemotePath=builder
     UI.Stop("prediction fixture")
@@ -3538,6 +3559,74 @@ withMock(nil,false,function(env,UI)
     for key,value in pairs(objects) do assert(env.counts[key]==value,"remote corrections allocated UI widgets: "..key) end
     originalPrint(("offline UI brake replay (2Hz/350ms/60Hz): maxStep=%.3f->%.3f, packetStep=%.3f; geometry/reentry/reset guards PASS"):format(maxRaw,maxShown,maxPacket))
 end,nil,nil,true)
+
+-- The actual canvas also samples adaptive paths every render frame. A peer
+-- backing off native sends must not look like a packet-frequency animation.
+for _,interval in ipairs({500,1000,2000}) do
+    withMock(nil,false,function(env,UI)
+        env.fire("ADDON_LOADED","AzerothKart"); UI.Toggle()
+        local _,transport,launch=liveFixture(env,UI,"mirage_raceway")
+        assert(UI.MultiplayerAction("ready",true)); local token=launch(); UI.OnUpdate(0)
+        local view=env.namespace.LiveRace.view(token)
+        view.remoteStale=false; view.peerKartId="steam_tank"
+        transport.AdvanceLive=function() return view end
+        local counts={}; for key,value in pairs(env.counts) do counts[key]=value end
+        local events,delays={},{350,450,250,550,300}
+        for index=0,24 do
+            events[#events+1]={sample=index*interval,
+                at=index*interval+(interval<2000 and delays[index%5+1] or 350)}
+        end
+        local cursor,lastY,holds,maxError=0,nil,0,0
+        local tick,localY=view.vehicle.tick,view.vehicle.y
+        for frame=1,600 do
+            local now=frame*1000/60
+            local newest=cursor
+            while events[newest+1] and events[newest+1].at<=now+1e-8 do newest=newest+1 end
+            if newest>0 then
+                if newest~=cursor then
+                    cursor=newest; local event=events[cursor]
+                    view.remotePrevious=view.remote
+                    view.remote={x=700,y=300+event.sample*0.015,heading=math.pi/2,speed=15,
+                        status="running",sampleMS=event.sample,receivedAtMS=event.at}
+                    view.remoteSequence=cursor
+                    view.remoteIntervalMS=view.remotePrevious and interval or 500
+                    view.remoteStaleAfterMS=math.max(1500,view.remoteIntervalMS+500)
+                end
+                view.elapsedMS=now
+                view.remote.sampleAgeMS=now-view.remote.sampleMS
+                view.remoteAgeMS=now-view.remote.receivedAtMS
+                view.remoteStale=view.remoteAgeMS>view.remoteStaleAfterMS
+                local observed=view.remote.y
+                UI.OnUpdate(1/60)
+                local y=UI.opponentWorldY
+                if now>=3000 then
+                    if lastY and math.abs(y-lastY)<1e-8 then holds=holds+1 end
+                    maxError=math.max(maxError,math.abs(y-(300+now*0.015)))
+                    assert(not view.remoteStale,"healthy reduced cadence is not a stale signal")
+                end
+                assert(view.remote.y==observed and view.vehicle.tick==tick and view.vehicle.y==localY,
+                    "adaptive remote rendering does not change copied source or local state")
+                lastY=y
+            end
+        end
+        assert(holds==0 and maxError<1e-7,"actual UI has no healthy-stream hold at interval"..interval)
+        assert(#UI.remotePath.points<=151 and UI.remotePath.maxAgeMS<=2500,"adaptive prediction remains bounded")
+        -- A stale source with uncertain clock mapping freezes at the stale
+        -- boundary; advancing wall time cannot animate it indefinitely.
+        view.remoteStale=true; view.remoteStaleAfterMS=2500
+        view.remote.sampleAgeMS=300; view.remoteAgeMS=4000
+        UI.OnUpdate(0)
+        local staleY=UI.opponentWorldY
+        view.elapsedMS=view.elapsedMS+100
+        view.remote.sampleAgeMS=400; view.remoteAgeMS=4100
+        UI.OnUpdate(0.1)
+        assert(UI.opponentWorldY==staleY and UI.remotePositionAt==nil,
+            "stale uncertainty cannot extend movement or retain correction debt")
+        UI.Stop("adaptive remote timing fixture")
+        for key,value in pairs(counts) do assert(env.counts[key]==value,"adaptive timing allocated UI objects: "..key) end
+        originalPrint(("offline actual UI remote interval%dms: jittered/low-rate holds%d peakError%.9f; source read-only/stale freeze PASS"):format(interval,holds,maxError))
+    end,nil,nil,true)
+end
 
 -- Wing poses are display-only. Only a current running peer report may drive
 -- its beat/glide; the grid, terminal reports and stale boosts stay at rest.

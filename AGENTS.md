@@ -10,6 +10,14 @@ You are a development agent for **Azeroth Kart**, a top-down 2D WoW Forever arca
 
 ## Current owner priority
 
+Latest direction, 2026-10-29 evening: remove gate ping and repair the native
+multiplayer send_throttled abort/stutter. The prior70532 candidate failed live
+acceptance at9.58/10.10s. Known live-snapshot throttles discard/back off within
+the existing traffic ceiling; real5s peer timeout remains. Remote forecasting
+is bounded2500ms and estimated, with no native smoothness pass inferred.
+Codex's owner-directed scope includes the narrow Menu sound removal and UI
+remote/diagnostic regions; Claude's worktree/assets remain unchanged.
+
 Latest direction, 2026-10-29: review Claude’s gates, enable drift/boost over
 the whole Alterac ice, install and push reviewed feature branches. Alterac
 geometry2 uses Physics16; old score contexts stay saved. Numeric gate splits

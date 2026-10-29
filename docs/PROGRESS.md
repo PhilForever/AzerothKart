@@ -1,5 +1,49 @@
 # PROGRESS — persistent project handoff
 
+## 2026-10-29 19:20 +0100 — Native throttle abort repaired in source
+
+Milestone: existing M2/live-race acceptance remains OPEN. Owner screenshots
+on70532 establish failed sustained native racing for runtimeaa9ed46:
+send_throttled at Mirage10.10s and Arathi9.58s, zero dropped/hitch frames,
+peer visibly stuttering. No raw enum or shared native quota can be inferred.
+ScoreSharing already yields to the race lease. Other addons' actual traffic
+is unmeasured. [Evidence and short next check](evidence/2026-10-29-native-throttle.md).
+
+Own codex/multiplayer-throttle-recovery frombf42367 (reservation764fa68):
+known live snapshot throttles now charge/discard/back off500→1000→2000ms
+without manufacturing a DNF. Global cooldown and reduced live cadence survive
+new rooms/rematches, no replay/burst/automatic acceleration. Accepted terminal
+repeats still complete the existing same-player room; real5s silence/frozen
+progress, permanent/unknown/throwing failures and explicit exits still stop.
+Sticky raw throttle code/time and current output/peer timing are copied to
+Print Probe, with no tick chat or extra test packets. Gate pings are removed
+from both solo and multiplayer; text/splits/countdown/results audio remain.
+
+Remote prediction follows the peer's own sample cadence with bounded jitter
+headroom, cap2500ms/151cached points per received observation (formerly1250/76).
+No extra UI objects, wire fields, local handling, course/score version or native
+traffic ceiling change. Stale motion freezes even with clock uncertainty.
+Actual offline jitter replay:36held frames→0,40units peak straight error→0;
+UI cases at500/1000/2000ms intervals pass. Unknown turns/braking,0.5Hz turn
+aliasing and gaps beyond the cap remain limitations. Native smoothness NOT RUN.
+
+Executed `scripts/test_lua.py --runtime lua51 --tests live_race session_transport
+presentation ui menu multiplayer_integration`: PASS6modules,93files parsed.
+Regressions include native known enums3/8 at~10s, latest-pose recovery, capped
+backoff, cooldown across new rooms, actual terminal exchange/rematch inheritance,
+independent peer cadence, silent multiple/solo/live gate observations and bounded
+explicit diagnostics. Existing delayed integration and real simulation tapes
+pass. Independent backend review found no blocker. `export_score_catalog.py
+--check`: PASS14boards (with pinned Lupa path). `git diff --check`: PASS.
+`validate_project.py`: FAIL only the same two historical expired computer-use
+skill links in this ledger; no new validator fault. Native check NOT RUN.
+
+Installer preview PASS; actual deployment/backup/ZIP audit follows the source
+commit. Claude checkout staysef0bb58 with its existing untracked outputs;
+no main merge or automatic publication. Next single task: both racers update,
+complete one normal Mirage race beyond10s and Play Again, then Print Probe once
+each. No separate throughput experiment is required for that check.
+
 ## 2026-10-29 — Authorized GitHub publication verified
 
 Normal atomic push to `https://github.com/PhilForever/AzerothKart.git` PASS

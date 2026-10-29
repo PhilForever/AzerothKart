@@ -982,7 +982,7 @@ for _,interrupt in ipairs({
     p.guest:call("Stop","stopped"); detached(p.guest)
 end
 
-for _,outcome in ipairs({"failed","throttled","unknown","throws"}) do
+for _,outcome in ipairs({"failed","unknown","throws"}) do
     local p=livePair()
     drivePair(p,0.2)
     local e=p.host
@@ -999,6 +999,68 @@ for _,outcome in ipairs({"failed","throttled","unknown","throws"}) do
     assertPacing(e)
     for _,message in ipairs(e.output) do assert(not message:find("private",1,true)) end
     p.guest:call("Stop","stopped"); detached(p.guest)
+end
+
+-- The actual native throttle enums are transient backpressure for snapshots.
+-- Refused poses disappear; healthy peer traffic and local driving continue.
+for _,code in ipairs({3,8}) do
+    local p=livePair()
+    drivePair(p,9.4)
+    local e=p.host
+    local tick=e:view().live.vehicle.tick
+    e.sendResult=code
+    p.drop=function(packet) return packet.sender==HOST and e.sendResult~=0 end
+    for _=1,60 do
+        if e:view().traffic.throttled==1 then break end
+        drivePair(p,1/60)
+    end
+    local at,sends=p.now,#e.sends
+    local firstThrottleAtMS=math.floor(at*1000)
+    local v=e:view()
+    assert(v.phase=="racing" and v.live.phase=="running" and e:call("IsActive")
+        and v.live.sendIntervalMS==1000 and v.live.recovering
+        and v.live.counters.throttled==1 and v.traffic.throttled==1
+        and v.traffic.lastSendCode==code and v.traffic.lastSendOutcome=="throttled"
+        and v.traffic.lastThrottleCode==code and v.traffic.lastThrottleAtMS==firstThrottleAtMS
+        and v.traffic.cooldownUntilMS==math.floor((at+1)*1000),
+        "native backpressure around ten seconds cannot manufacture DNF results")
+    e.sendResult=0
+    drivePair(p,0.9)
+    assert(#e.sends==sends,"native cooldown cannot burst or retry a refused sample early")
+    drivePair(p,0.2)
+    v=e:view()
+    assert(#e.sends==sends+1 and v.live.phase=="running" and v.live.vehicle.tick>tick+60
+        and v.traffic.lastSendCode==0 and v.traffic.lastSendOutcome=="accepted"
+        and v.traffic.lastThrottleCode==code and v.traffic.lastThrottleAtMS==firstThrottleAtMS,
+        "successful recovery preserves the preceding native throttle evidence")
+    local latest=assert(e.namespace.LiveProtocol.decode(e.sends[#e.sends].payload))
+    assert(latest.sequence==v.live.sequence and latest.tick>tick,
+        "first accepted packet after cooldown contains current driving, never refused history")
+    -- Repeated backpressure reaches half-Hz, without expanding the old budget.
+    e.sendResult=code
+    for _=1,90 do
+        if e:view().traffic.throttled==2 then break end
+        drivePair(p,1/60)
+    end
+    v=e:view();at=p.now;sends=#e.sends
+    assert(v.live.sendIntervalMS==2000 and v.traffic.liveSendIntervalMS==2000
+        and v.live.counters.throttled==2)
+    -- A different room still has to wait out the real native cooldown.
+    e:call("Stop","stopped");detached(e)
+    e.sendResult=0
+    assert(e:call("Host",GUEST,"DEF456","mirage_raceway"))
+    e:update(at+1.9);assert(#e.sends==sends,"rearming cannot erase native backpressure")
+    e:update(at+2);assert(#e.sends==sends+1)
+    assert(e:view().traffic.liveSendIntervalMS==2000 and e:view().traffic.throttled==2
+        and e:view().traffic.lastThrottleCode==code
+        and e:view().traffic.lastThrottleAtMS==math.floor(at*1000),
+        "a new room retains the native refusal evidence")
+    local copied=e:view();copied.traffic.lastSendCode=999;copied.traffic.liveSendIntervalMS=1
+    assert(e:view().traffic.lastSendCode==0 and e:view().traffic.liveSendIntervalMS==2000,
+        "native diagnostics expose copies only")
+    assertPacing(e);assertPacing(p.guest)
+    e:call("Stop","stopped");p.guest:call("Stop","stopped")
+    detached(e);detached(p.guest)
 end
 
 do
@@ -1203,6 +1265,48 @@ local function nextGo(p)
         p:step(0.1)
     end
     error("next shared round did not reach GO")
+end
+
+do
+    local p=livePair()
+    local e=p.host
+    e.sendResult=3
+    p.drop=function(packet) return packet.sender==HOST and e.sendResult~=0 end
+    for _=1,120 do
+        if e:view().traffic.throttled==2 then break end
+        drivePair(p,1/60)
+    end
+    assert(e:view().live.sendIntervalMS==2000)
+    e.sendResult=0
+    for _,endpoint in ipairs({p.host,p.guest}) do
+        finishAt(endpoint,endpoint:view().live.vehicle.tick+15)
+    end
+    for _=1,600 do
+        if p.host:view().phase=="postrace" and p.guest:view().phase=="postrace" then break end
+        drivePair(p,1/60)
+    end
+    assert(p.host:view().phase=="postrace" and p.guest:view().phase=="postrace"
+        and p.host:view().results.complete and p.guest:view().results.complete,
+        "reduced-cadence terminal exchange retains the same-player result room")
+    assert(p.host:call("Rematch"));nextGo(p)
+    assert(p.host:view().live.sendIntervalMS==2000 and p.host:view().live.recovering
+        and p.host:view().live.counters.throttled==0
+        and p.host:view().traffic.throttled==2
+        and p.guest:view().live.sendIntervalMS==500,
+        "rematch inherits native backoff independently of peer cadence and new-round counters")
+    local first=#p.host.sends
+    drivePair(p,3)
+    local previous
+    for index=first+1,#p.host.sends do
+        local packet=p.host.sends[index]
+        if packet.prefix=="AZKRUN2" then
+            if previous then assert(packet.time-previous>=2,"rematch cannot reset live native cadence") end
+            previous=packet.time
+        end
+    end
+    for _,endpoint in ipairs({p.host,p.guest}) do
+        assertPacing(endpoint);endpoint:call("Stop","stopped");detached(endpoint)
+    end
 end
 
 -- Every dungeon sprint follows the same native adapter/grid/clock/live/result

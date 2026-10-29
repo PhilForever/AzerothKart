@@ -1489,6 +1489,16 @@ local function renderOpponent()
             and not view.remoteStale
         local offsetX,offsetY=Presentation.remoteCorrection(UI.remoteOffsetX or 0,UI.remoteOffsetY or 0,elapsed)
         local oldPath,oldSample=UI.remotePath,UI.remotePathSample
+        local sampleAge=remote.sampleAgeMS or view.remoteAgeMS or 0
+        if type(sampleAge)~="number" or sampleAge~=sampleAge or sampleAge<0 or sampleAge==math.huge then sampleAge=0 end
+        -- Once stale, freeze at the stale boundary even if source-clock
+        -- uncertainty would otherwise leave prediction time available.
+        local receiveAge,staleAfter=view.remoteAgeMS,view.remoteStaleAfterMS or 1500
+        if view.remoteStale and type(receiveAge)=="number" and receiveAge==receiveAge
+            and receiveAge>=0 and receiveAge<math.huge and type(staleAfter)=="number"
+            and staleAfter==staleAfter and staleAfter>=1500 and staleAfter<=2500 then
+            sampleAge=math.max(0,sampleAge-math.max(0,receiveAge-staleAfter))
+        end
         -- Geometry may make a smooth path to the revised estimate impossible.
         -- Do not replenish blocked correction debt forever, including across
         -- healthy packets: reseed the display after a bounded 600ms interval.
@@ -1506,20 +1516,18 @@ local function renderOpponent()
             UI.remotePathAt=remote.receivedAtMS
             UI.remotePathLevel=level
             UI.remotePathSample,UI.remotePathSequence=remote.sampleMS,view.remoteSequence
-            -- Transit time has already consumed part of the forecast. Cover
-            -- one normal 500ms update interval plus 100ms jitter, bounded by
-            -- the presentation cap. No extra packet or receive-time delay.
-            local age=remote.sampleAgeMS or view.remoteAgeMS or 0
-            if type(age)~="number" or age~=age or age<0 or age==math.huge then age=0 end
-            UI.remotePath=Presentation.buildRemotePath(view.remotePrevious,remote,Track,age+600)
+            -- Include the observed peer interval and jitter headroom within
+            -- the bounded path, also when native throttling reduces cadence.
+            local horizon=Presentation.remoteHorizonFor(view.remotePrevious,remote,sampleAge,view.remoteIntervalMS)
+            UI.remotePath=Presentation.buildRemotePath(view.remotePrevious,remote,Track,horizon)
         end
-        wx,wy,heading,predicted=Presentation.remotePose(UI.remotePath,remote.sampleAgeMS or view.remoteAgeMS or 0)
+        wx,wy,heading,predicted=Presentation.remotePose(UI.remotePath,sampleAge)
         if correcting and wx then
             if replaced and oldPath and UI.remotePositionAt and type(oldSample)=="number"
                 and type(remote.sampleMS)=="number" then
                 -- Continue the OLD trajectory at this same timestamp before
                 -- rebasing. Anchoring last frame would freeze every packet.
-                local age=(remote.sampleAgeMS or view.remoteAgeMS or 0)+remote.sampleMS-oldSample
+                local age=sampleAge+remote.sampleMS-oldSample
                 local oldX,oldY=Presentation.remotePose(oldPath,age)
                 if oldX then offsetX,offsetY=oldX+offsetX-wx,oldY+offsetY-wy end
             end
@@ -2313,6 +2321,25 @@ function UI.ReportProbe()
         tostring(type(InCombatLockdown)=="function"),tostring(type(GetCurrentKeyBoardFocus)=="function"),
         tostring(UI.window and type(UI.window.EnableKeyboard)=="function" or false),
         tostring(UI.window and type(UI.window.SetPropagateKeyboardInput)=="function" or false)))
+    -- Explicit diagnostics read copied counters only; never print per tick or
+    -- send a probe packet. A native acceptance is not delivery evidence.
+    local transport=AK.SessionTransport
+    local view=transport and type(transport.GetView)=="function" and transport.GetView()
+    local traffic=view and view.traffic
+    if traffic and (traffic.attempts or 0)>0 then
+        report(("net phase=%s route=%s attempts=%d accepted=%d throttled=%d failed=%d unknown=%d lastCode=%s outcome=%s throttleCode=%s throttleAtMS=%s"):format(
+            tostring(view.phase),tostring(view.route),traffic.attempts,traffic.accepted or 0,
+            traffic.throttled or 0,traffic.failed or 0,traffic.unknown or 0,
+            tostring(traffic.lastSendCode or "NA"),tostring(traffic.lastSendOutcome or "NA"),
+            tostring(traffic.lastThrottleCode or "NA"),tostring(traffic.lastThrottleAtMS or "NA")))
+        local live=view.live
+        report(("net sendIntervalMS=%s cooldownUntilMS=%s peerIntervalMS=%s peerAgeMS=%s sampleAgeMS=%s stale=%s"):format(
+            tostring(traffic.liveSendIntervalMS or (live and live.sendIntervalMS) or 500),
+            tostring(traffic.cooldownUntilMS or "NA"),tostring(live and live.remoteIntervalMS or "NA"),
+            tostring(live and live.remoteAgeMS or "NA"),
+            tostring(live and live.remote and live.remote.sampleAgeMS or "NA"),
+            tostring(live and live.remoteStale or false)))
+    end
 end
 
 function UI.Toggle()

@@ -1445,7 +1445,7 @@ withMock(nil, function(env, UI, Menu)
     local first = UI.checkpoints.lastTick - UI.laps.lapStartTick
     assert(UI.checkpoints.passed == 1 and view.toastName:IsShown() and view.toastPlate:IsShown()
         and view.toastName.text == Track.gates[1].name and view.toastSplit.text == Menu.splitText(first)
-        and env.sounds[#env.sounds] == 3175, "the first gate: its name, the time there and the ping")
+        and #env.sounds == 0, "the first gate shows its name and time silently")
     for _ = 1, 100 do UI.OnUpdate(1 / 60) end
     assert(not view.toastName:IsShown() and not view.toastSplit:IsShown(), "the toast goes after its moment")
     cross(2, 5); cross(3, 5); cross(4, 5)
@@ -1479,14 +1479,14 @@ for _,steps in ipairs({2,5}) do
             "split is the first crossing tick, not the callback's last tick: "..steps)
         local sounds=#env.sounds
         Menu.RefreshRaceHud();Menu.RefreshRaceHud()
-        assert(#env.sounds==sounds and sounds==1,"render does not replay gate sounds")
+        assert(#env.sounds==sounds and sounds==0,"crossing and rendering gates stay silent")
         sameCounts(env,before,"fixed-step gate observation allocates no widgets")
         UI.Stop("exact gate timing")
     end)
 end
 
 -- Two closely spaced fixture gates can pass in one catch-up callback.
--- Each crossing keeps its own tick and sound; the latest toast is visible.
+-- Each crossing keeps its own tick; the latest toast is visible, without sound.
 withMock(nil, function(env, UI, Menu)
     UI.Toggle(); click(Menu.view.homeButtons[1]); click(Menu.view.trackNext); click(Menu.view.race)
     for _=1,200 do UI.OnUpdate(1/60) end
@@ -1505,9 +1505,9 @@ withMock(nil, function(env, UI, Menu)
     assert(UI.checkpoints.passed==2 and view.lapSplits[1]==tick+1-start
         and view.lapSplits[2]==tick+2-start and view.toastName.text==near.name,
         "both fixed-step crossings are retained with their exact ticks")
-    assert(#env.sounds==2 and env.sounds[1]==3175 and env.sounds[2]==3175)
+    assert(#env.sounds==0,"multiple gate crossings stay silent")
     Menu.RefreshRaceHud()
-    assert(#env.sounds==2,"render never repeats either crossing")
+    assert(#env.sounds==0,"rendering the latest gate stays silent")
     sameCounts(env,before,"two passes reuse the toast and gate pool")
     UI.Stop("multiple gate timing")
 end)
@@ -1526,7 +1526,7 @@ withMock(nil, function(env, UI, Menu)
         and Menu.view.lapSplits==nil and Menu.view.lastLapSplits==nil and Menu.sprintSplits==history,
         "live feedback is name-only and never stores approximate split history")
     Menu.RefreshRaceHud()
-    assert(#env.sounds==1,"copied live observation is idempotent")
+    assert(#env.sounds==0,"copied live gate observations stay silent")
     sameCounts(env,before,"live name-only feedback reuses the toast")
     UI.multiplayer,UI.liveActive=false,false
     UI.Stop("live gate feedback")

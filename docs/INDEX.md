@@ -1,5 +1,10 @@
 # Documentation index / reading order
 
+**Latest native race repair (2026-10-29):** [ten-second throttle abort and
+bounded recovery](evidence/2026-10-29-native-throttle.md). Gate pings removed;
+adaptive output/remote timing pass focused offline checks. Native sustained
+capacity and repaired smoothness remain pending.
+
 **Latest multiplayer flow:** [postrace local placements and same-player rematch](MULTIPLAYER_POSTRACE.md),
 [ADR0021](adr/0021-multiplayer-postrace-room.md). Play Again/Change Map reuse
 the selected peer with fresh round sessions; solo actions stay blocked until

@@ -1,5 +1,14 @@
 # Shared integration and deployment status
 
+## Native throttle repair candidate — 2026-10-29
+
+codex/multiplayer-throttle-recovery keeps races running on known temporary
+snapshot throttles, backs off within the existing ceiling and adapts bounded
+remote display timing. Gates are silent. Six focused Lua51 modules pass; native
+repaired behavior remains pending after the prior70532 failure near10s.
+Source commit/install receipt follows in [PROGRESS](PROGRESS.md).
+Claude's checkout/assets are untouched. Main/public release remain unchanged.
+
 ## GitHub publication — 2026-10-29
 
 Combined build is on `origin/codex/ice-drift-gates`; reviewed Claude menu

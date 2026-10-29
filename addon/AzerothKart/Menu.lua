@@ -490,9 +490,7 @@ Menu.SOUNDS = {click="IG_MAINMENU_OPTION", open="IG_MAINMENU_OPEN", checkOn="IG_
     go="UI_BATTLEGROUND_COUNTDOWN_FINISHED", finish="LFG_REWARDS",
     -- The results window's celebrations: a top-ten board place, and a top
     -- three, #1 or a race won (in place of the finish fanfare).
-    top10="IG_QUEST_LIST_COMPLETE", top3="UI_EPICLOOT_TOAST",
-    -- A gate passed in a run: the map's ping.
-    gate="MAP_PING"}
+    top10="IG_QUEST_LIST_COMPLETE", top3="UI_EPICLOOT_TOAST"}
 
 function Menu.Play(name)
     if Menu.prefs and Menu.prefs.sound == false then return end
@@ -1853,7 +1851,6 @@ local function showToast(name, ticks, before)
     view.toastSplit:SetText(Menu.splitText(ticks, before))
     for _,piece in ipairs({view.toastPlate, view.toastName, view.toastSplit}) do piece:Show() end
     view.toastUntil = UI.state.tick + math.floor(Menu.GATE_TOAST / Physics.FIXED_DT + 0.5)
-    Menu.Play("gate")
 end
 
 -- Solo fixed-step presentation observer. It reads the just-updated race
@@ -1894,7 +1891,6 @@ local function refreshGateToast(exactStep)
             view.toastSplit:SetText("Checkpoint passed")
             for _,piece in ipairs({view.toastPlate, view.toastName, view.toastSplit}) do piece:Show() end
             view.toastUntil = tick + math.floor(Menu.GATE_TOAST / Physics.FIXED_DT + 0.5)
-            Menu.Play("gate")
         end
         view.splitPassed, view.splitLaps = progress.passed, laps.completedLaps
         return

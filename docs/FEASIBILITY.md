@@ -1,5 +1,12 @@
 # M0–M2 feasibility — evidence gates
 
+**2026-10-29 native failure:** owner build70532 screenshots show both Mirage
+and Arathi abort near10s with send_throttled, remote stuttering and no dropped
+simulation/hitch frames. The prior candidate fails sustained native racing
+acceptance. New bounded throttle recovery and adaptive remote forecasts have
+offline coverage only; no capacity/smoothness gate is passed. Exact evidence
+and one short next race check: [native throttle](evidence/2026-10-29-native-throttle.md).
+
 **2026-10-27 remote position finding:** owner confirms the friend's kart jumps.
 Heading was reconciled but packet x/y replaced the forecast immediately. Actual
 UI mock replay at2Hz snapshots/350ms transit/60Hz draw measures braking max step

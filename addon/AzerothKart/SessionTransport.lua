@@ -23,6 +23,9 @@ local liveKartId,liveGrid,gridInfo
 local registered, sendAPI, sendSuccess, failedCodes, throttleCodes = {}
 local used, usedCount, attempts, lastAttempt = {}, 0, {}, nil
 local lastDiagnosticAttempt
+-- Native backpressure survives room/round changes just like the call window.
+-- Reduced live cadence never slows timestamped lobby/clock work permanently.
+local liveSendIntervalMS, cooldownUntil = 500, nil
 local traffic = {attempts=0, accepted=0, failed=0, unknown=0, throttled=0,
     payloadBytes=0, prefixBytes=0, windowCalls=0, windowBytes=0}
 local sendNames = {"Success", "InvalidPrefix", "InvalidMessage", "AddonMessageThrottle",
@@ -139,8 +142,9 @@ local function finish(now)
     room=nil
     release()
 end
-local function readyToSend(now, bytes)
-    return (not lastAttempt or now-lastAttempt>=0.5)
+local function readyToSend(now, bytes, intervalMS)
+    return (not cooldownUntil or now>=cooldownUntil)
+        and (not lastAttempt or now-lastAttempt>=(intervalMS or 500)/1000)
         and #attempts<2 and traffic.windowBytes+bytes<=158
 end
 
@@ -237,7 +241,7 @@ local function nativeSend(expected, payload, peer, prefix, stampMS)
     local cap=clockPacket and ClockProtocol.MAX_BYTES or (livePacket and LiveProtocol.MAX_BYTES
         or (gridPacket and Grid.MAX_BYTES or 23))
     if (prefix~=Protocol.PREFIX and not clockPacket and not livePacket and not gridPacket) or type(payload)~="string"
-        or #payload>cap or not readyToSend(now,#payload+#prefix) then
+        or #payload>cap or not readyToSend(now,#payload+#prefix,livePacket and liveSendIntervalMS or nil) then
         hardStop("error"); return "failed"
     end
     -- PING/PONG stamps are formed at the paced update, never at enqueue time.
@@ -254,16 +258,30 @@ local function nativeSend(expected, payload, peer, prefix, stampMS)
     prune(now)
     local sendingFrame=frame
     sendingFrame.akNetworkSending=Transport
+    local raw
     local ok, outcome = pcall(function()
-        return classify(sendAPI(prefix,payload,"WHISPER",peer))
+        raw=sendAPI(prefix,payload,"WHISPER",peer)
+        return classify(raw)
     end)
     if sendingFrame.akNetworkSending==Transport then sendingFrame.akNetworkSending=nil end
+    traffic.lastSendCode=type(raw)=="number" and raw==raw and raw>-math.huge and raw<math.huge and raw or nil
+    traffic.lastSendOutcome=ok and outcome or "error"
     if not ok then
         traffic.failed=traffic.failed+1
         if control==expected then hardStop("send_error") end
         return "failed"
     end
     traffic[outcome]=traffic[outcome]+1
+    if outcome=="throttled" then
+        -- Keep the refusal evidence after later successful snapshots replace
+        -- lastSendCode, including a subsequent race in the same addon load.
+        traffic.lastThrottleCode=traffic.lastSendCode
+        traffic.lastThrottleAtMS=math.floor(now*1000)
+        if livePacket then liveSendIntervalMS=math.min(2000,liveSendIntervalMS*2) end
+        cooldownUntil=now+math.max(1000,liveSendIntervalMS)/1000
+        traffic.cooldownUntilMS=math.floor(cooldownUntil*1000)
+    end
+    traffic.liveSendIntervalMS=liveSendIntervalMS
     return outcome
 end
 
@@ -574,7 +592,7 @@ local function adoptLive(now,expected)
     if control~=expected or not owns() then return false,"closed" end
     local token=Live.new(bundle,view.peer,math.floor(now*1000),{
         Physics=AK.Physics,Race=AK.Race,Checkpoints=AK.Checkpoints,Laps=AK.Laps,
-        Loop=AK.Loop,LiveProtocol=LiveProtocol})
+        Loop=AK.Loop,LiveProtocol=LiveProtocol},liveSendIntervalMS)
     if not token then hardStop("controller_error"); return false,"controller_error" end
     if control~=expected or not owns() then Live.stop(token,math.floor(now*1000),"stopped"); return false,"closed" end
     if not Session.beginRace(expected,now) then
@@ -626,7 +644,7 @@ function Transport.Update()
         local token=liveRun
         local ok,sent,why=pcall(Live.update,token,math.floor(now*1000),function(payload,peer,prefix)
             return nativeSend(expected,payload,peer,prefix)
-        end,readyToSend(now,LiveProtocol.MAX_BYTES+#LiveProtocol.PREFIX))
+        end,readyToSend(now,LiveProtocol.MAX_BYTES+#LiveProtocol.PREFIX,liveSendIntervalMS))
         if not ok then hardStop("controller_error"); busy=false; return false,"controller_error" end
         if liveRun==token and control==expected and (sent or why~="paced") then finishLive(lastNow) end
         busy=false

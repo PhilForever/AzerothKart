@@ -1,5 +1,22 @@
 # Experimental live-race backend
 
+2026-10-29: owner screenshots on70532 establish **failed native acceptance**:
+send_throttled aborts Mirage at10.10s and Arathi at9.58s, with no reported
+dropped simulation time/hitch frames. The repair keeps live driving active
+on known native snapshot throttles, discards refused poses and backs off
+500→1000→2000ms. Shared cooldown and reduced live cadence survive rematches;
+no automatic acceleration, catch-up sends or old-pose queue. Control/grid/clock
+failures and actual5s peer silence/frozen progress still stop. Refused terminal
+poses do not consume the three accepted repeats. Copied diagnostics preserve
+the last raw throttle code/time after later success. This does not establish
+sustainable native capacity. [Evidence/check](evidence/2026-10-29-native-throttle.md).
+
+The remote display now covers observed peer cadence plus jitter, capped2500ms
+and151cached points per observation; no new packet fields or widgets. Stale
+prediction is frozen at the receive-age boundary. Fast unknown turns/braking
+and gaps beyond the cap remain estimates; native smoothness is NOT RUN.
+Gate text/splits remain, but gate sounds are removed at the owner's request.
+
 2026-10-27: all eleven courses now enter the same two-peer flow, including
 one-run Scarlet sprints. Live construction and received terminal progress use
 the actual `track.laps or3`, not a fixed3; exact geometry-derived target is
@@ -15,7 +32,7 @@ or native rematch acceptance is claimed.
 
 
 Current source follow-up,2026-10-25: the opponent display covers mapped packet
-age plus the next update interval, bounded to1250ms, and corrects the previous
+age plus the next update interval, now bounded to2500ms, and corrects the previous
 chord to the current tangent. Same-millisecond packets are distinguished by
 sample/sequence. Existing500ms callers remain compatible. Physics, wire budget,
 first-wall freeze and unverified remote authority stay unchanged. Synthetic
@@ -33,7 +50,7 @@ authority, kart contact, agreed results or release decision is made here.
 ## Ownership and activation
 
 `LiveRace.lua` consumes an actual tick-zero running bundle from
-[`RaceStart`](START_CLOCK.md). `LiveRace.new(bundle, fullPeerName, nowMS, modules)`
+[`RaceStart`](START_CLOCK.md). `LiveRace.new(bundle, fullPeerName, nowMS, modules, sendIntervalMS?)`
 returns an opaque local token or `nil,fixedReason`. `modules` supplies existing
 Physics, Race, Checkpoints, Laps, Loop and LiveProtocol modules. Admission is
 between mapped GO and GO+250ms inclusive, with the negotiated Physics version12/fixed1/60dt,
@@ -77,7 +94,7 @@ calculated, and a remote progress claim never awards a local checkpoint/lap.
 
 Peer silence, or frozen running ticks despite fresh sequence numbers, closes
 at five seconds; stale/duplicate/wrong-session/invalid packets do not renew
-liveness. Age over1500ms marks remoteStale. Presentation may forecast through the read-only geometry helper with a500ms default or optional1250ms maximum horizon; authoritative local simulation is never extrapolated from received poses. Translation stops at first contact; bounded running yaw continues independently even at zero speed. A display-only shortest-arc6rad/s limit reconciles packet heading changes using the copied controller clock, with no extra packet or UI object. Directional sprites remain unrotated. The owner reports smoother native straight-line movement; this turning follow-up is offline-tested only. At most the
+liveness. Age over `max(1500,peerIntervalMS+500)` (at most2500ms) marks remoteStale. Presentation may forecast through the read-only geometry helper with a500ms default or optional2500ms maximum horizon; authoritative local simulation is never extrapolated from received poses. Translation stops at first contact; bounded running yaw continues independently even at zero speed. A display-only shortest-arc6rad/s limit reconciles packet heading changes using the copied controller clock, with no extra packet or UI object. Directional sprites remain unrotated. Historical smoother-straight owner feedback is superseded by the latest stutter report; revised display is offline-tested only. At most the
 latest two observations are kept; there is no packet history allocation. The
 common update/advance deadline check enforces frozen-progress timeout even if
 no further packet arrives. Duration is capped at30minutes/108000 driving ticks.
@@ -110,7 +127,9 @@ Output is latest-only at most every500ms, two calls and158 payload-plus-prefix
 bytes per rolling second, with no ACK per pose, queue replay or catch-up burst.
 Each pose is47bytes including its7-byte prefix:94B/s per peer,188B/s per pair at
 nominal2Hz, before unmeasured native overhead. All attempts, including failures,
-are charged. Unknown/failed/throttled/thrown send outcomes close without retry.
+are charged. Unknown/failed/thrown send outcomes close without retry. Known
+native snapshot throttles discard/back off as above; the optional construction
+interval inherits500/1000/2000ms from the adapter across rounds.
 Reentrant sends/advance are refused; reentrant Stop cannot be undone by a send
 completion. Identical snapshot payloads with new sequences are heartbeat data,
 not proof of movement; running progress timeout still applies.

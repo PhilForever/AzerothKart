@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Native multiplayer throttle recovery (2026-10-29)
+
+- Keep live driving active on a known temporary snapshot throttle; discard
+  that pose and reduce output to1Hz, then0.5Hz if refused again. Preserve
+  cooldown/reduced cadence through rematches and genuine disconnect handling.
+- Extend bounded remote display forecasts for observed peer cadence and
+  uneven arrival times, with stale freeze and copied raw throttle diagnostics.
+- Remove gate ping sounds in solo and multiplayer; visual feedback remains.
+- Focused offline regressions pass. Native repaired racing/turning remains
+  pending; this is not a sustainable throughput or release acceptance claim.
+
 ## Unreleased — Alterac Valley (2026-10-28, `claude/alterac-valley`)
 With Arathi Basin settled, the owner: "Let's get started on Alterac Valley. This is going to be a long sprint. Starting on the horde side - no fences - but allow for driving and drifting a few kart lengths outside the road - after that, our regular speed reduction like grass - and introduce (get help from codex) a new slide mechanic/physics when the karts touch ice in the middle of the map, handling/turning gets way worse on that patch of ice (field of strife)".
 - **Measured from his client:** `scripts/alterac_valley_survey.json` (map PVPZone01): the valley's 19 ground textures' weights, its terrain's height and its water every four units over 2048 × 7168 units, and 3,316 placements; numbers only.

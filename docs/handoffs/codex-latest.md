@@ -1,5 +1,27 @@
 # Codex handoff — production maps and Claude course review
 
+## Native throttle repair ready for install — 2026-10-29 19:20 +0100
+
+Branch codex/multiplayer-throttle-recovery, frombf42367/reservation764fa68.
+LiveRace/SessionTransport now recover only known live snapshot throttles:
+discard the refused pose, back off500→1000→2000ms, retain cooldown/reduced live
+cadence through rooms/rematches, count terminal repetitions on acceptance only.
+Real5s peer timeout/permanent/unknown/throwing errors remain. No packet, physics,
+map, score-context or ceiling change. Copied Print Probe includes sticky raw
+throttle code/time. Presentation/UI forecasts adapt to peer cadence with a
+2500ms/151point hard cap, no new widgets; stale freeze remains bounded. Menu
+gate audio removed, text/splits and other audio remain.
+
+Final Lua51 six-module pass/93parsed: live_race session_transport presentation
+ui menu multiplayer_integration. Catalogue14boards and diff checks PASS.
+Validator retains only two historical broken skill links. Review found no
+backend blocker. Native sustained capacity/turning/finish/rematch NOT RUN on
+repair; previous70532 candidate failed near10s. Next: focused source commit,
+backed-up verified install/ZIP, then the short normal race/rematch check in
+[evidence](../evidence/2026-10-29-native-throttle.md). This is no release or
+eight-player pass. Claude's separate checkout remains untouched; latest gates
+are retained except the owner-requested sound removal. No future push inferred.
+
 ## Active native throttle recovery and stutter fix — 2026-10-29
 
 Owner reports native70532 live races abort at9.58/10.10seconds with

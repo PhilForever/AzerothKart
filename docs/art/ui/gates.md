@@ -1,5 +1,9 @@
 # Gates in the world
 
+**Owner revision (2026-10-29 evening):** gates are silent. Codex removed both
+solo and multiplayer ping calls; the visual toast/splits and other race sounds
+remain. Silence regressions cover render repetition and multiple crossings.
+
 **Codex review (2026-10-29):** approved latest ef0bb58, including Alterac
 v2 bridge placement/dwarven posts. Solo splits now capture the exact fixed
 step; multiplayer has name-only feedback until exact copied pass events are
@@ -52,8 +56,8 @@ picture, not a screenshot.
   across, at half opacity: a start/finish line everyone knows to drive over.
 - **Passing a gate** shows its name and the run's time there at the top of the track for 1.6 seconds,
   with the difference from the last lap at the same gate (a sprint: the last finished run on the track)
-  in green when faster, red when slower, and plays the map's ping (`SOUNDKIT.MAP_PING`, in the pinned
-  interface source). A lap's last gate shows the lap's time; the race's finish leaves it to the results.
+  in green when faster, red when slower, without a sound. A lap's last gate shows the lap's time;
+  the race's finish leaves it to the results.
 
 Every gate of every course (75) was looked at in the preview with its kart just short of it: posts
 past the fences, over canal walls, at the lava's rim and in doorways; Alterac's eight again, both ends
@@ -78,7 +82,7 @@ of each, after the dwarven posts and the bridge's move.
   (`placeGuide` keeps Warsong's wide marker), the pools' and the flashes, writing only on a change.
   A refused kit leaves plain faint lines and no posts, and is not retried.
 - **Menu (race overlay):** the toast (a plate and two labels), `Menu.splitText`, `Menu.GATE_TOAST`,
-  `Menu.sprintSplits` and the `gate` sound. The splits are kept in memory only: nothing is saved or sent.
+  `Menu.sprintSplits`. The splits are kept in memory only: nothing is saved or sent.
 
 Nothing changes where a gate is, what counts as passing it, the race, physics, sessions or scores.
 
@@ -112,7 +116,7 @@ next gate's pulse and the pools' alpha and any flash are written when they chang
   pools move on and the next line pulses; switching courses gives each its own posts and allocates
   nothing; a refused kit leaves plain lines, no posts, pools or band, and is not retried. The lap
   fixture's line colours follow the new looks (flash-aware).
-- `test_menu`: `Menu.splitText`; the first gate's toast and ping; the toast's going; a lap's last gate
+- `test_menu`: `Menu.splitText`; the first gate's silent toast; the toast's going; a lap's last gate
   with the lap's time; faster in green, slower in red; no objects created.
 
 Run on 2026-10-29, in the cloud and on the developer machine: every Lua module (53) PASS under Lua 5.1

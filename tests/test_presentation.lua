@@ -236,10 +236,18 @@ do
     remote(extended,1000,160,30,0,true,"extended horizon advances through transit and the next packet interval")
     remote(extended,4000,160,30,0,true,"a stale extended path freezes at its own cap")
     local longest = P.buildRemotePath(older,latest,straight,1e300)
-    assert(P.MAX_REMOTE_HORIZON_MS==1250 and longest.maxAgeMS==1250 and #longest.points==76,
-        "caller-selected horizons cannot exceed 75 fixed movement segments")
-    remote(longest,1250,185,30,0,true,"maximum supported horizon")
-    remote(longest,5000,185,30,0,true,"maximum horizon also freezes stale observations")
+    assert(P.MAX_REMOTE_HORIZON_MS==2500 and longest.maxAgeMS==2500 and #longest.points==151,
+        "caller-selected horizons cannot exceed 150 fixed movement segments")
+    remote(longest,2500,310,30,0,true,"maximum supported horizon")
+    remote(longest,5000,310,30,0,true,"maximum horizon also freezes stale observations")
+    near(P.remoteHorizonFor(older,latest,350),1350,"normal cadence includes jitter headroom without added render delay")
+    near(P.remoteHorizonFor(older,latest,350,1000),1650,"one-Hz peer cadence extends bounded prediction")
+    near(P.remoteHorizonFor(older,latest,350,2000),2500,"half-Hz peer cadence reaches the hard cap")
+    local slower=copy(latest); slower.sampleMS=1000
+    near(P.remoteHorizonFor(older,slower,350),1650,"source timestamps provide a fallback peer interval")
+    for _,invalid in ipairs({0/0,math.huge,-math.huge,false,"500",{}}) do
+        near(P.remoteHorizonFor(nil,nil,invalid,invalid),1000,"invalid timing cannot poison the forecast horizon")
+    end
     for _,horizon in ipairs({0,-1,100,0/0,math.huge,-math.huge,false,"1000",{}}) do
         local bounded=P.buildRemotePath(older,latest,straight,horizon)
         assert(bounded.maxAgeMS==500 and #bounded.points==31,
@@ -350,6 +358,62 @@ do
         "bounded extended paths remove healthy-stream freezes without adding receive delay")
     print(("offline remote replay (synthetic 2Hz/350ms/60Hz): held=%d->%d maxStep=%.3f->%.3f peakError=%.3f->%.3f; steady-turn error=%.3f"):format(
         oldHeld,held,oldStep,step,oldError,error,turnError))
+
+    -- Arrival jitter, and legitimately reduced sends after throttling, are
+    -- different from packet-frequency rendering. Fixed +600ms headroom can
+    -- expire on a healthy stream even after x/y correction removes jumps.
+    local function pacedMetric(interval,jitter,legacy)
+        local events,delays={},{350,450,250,550,300}
+        for index=0,24 do
+            events[#events+1]={sample=index*interval,at=index*interval+(jitter and delays[index%5+1] or 350)}
+        end
+        local path,sample,at,lastX,ox,oy,cursor=nil,nil,nil,nil,0,0,0
+        local holds,peakError,maxStep=0,0,0
+        for frame=1,600 do
+            local now=frame*1000/60
+            local newest=cursor
+            while events[newest+1] and events[newest+1].at<=now+1e-8 do newest=newest+1 end
+            if newest>0 then
+                ox,oy=P.remoteCorrection(ox,oy,at and now-at or 0)
+                if newest~=cursor then
+                    local oldPath,oldSample=path,sample
+                    cursor=newest; sample=events[cursor].sample
+                    local a={x=(sample-interval)*0.2,y=0,heading=0,speed=200,sampleMS=sample-interval,status="running"}
+                    local b={x=sample*0.2,y=0,heading=0,speed=200,sampleMS=sample,status="running"}
+                    local horizon=legacy and math.min(1250,now-sample+600) or P.remoteHorizonFor(a,b,now-sample)
+                    path=P.buildRemotePath(a,b,straight,horizon)
+                    local targetX,targetY=P.remotePose(path,now-sample)
+                    if oldPath and at then
+                        local oldX,oldY=P.remotePose(oldPath,now-oldSample)
+                        ox,oy=oldX+ox-targetX,oldY+oy-targetY
+                    end
+                end
+                local x=P.remotePose(path,now-sample); x=x+ox
+                if now>=3000 then
+                    if lastX then
+                        local amount=math.abs(x-lastX)
+                        maxStep=math.max(maxStep,amount)
+                        if amount<1e-8 then holds=holds+1 end
+                    end
+                    peakError=math.max(peakError,math.abs(x-now*0.2))
+                end
+                lastX,at=x,now
+            end
+        end
+        return holds,peakError,maxStep
+    end
+    local legacyHolds,legacyError=pacedMetric(500,true,true)
+    local jitterHolds,jitterError,jitterStep=pacedMetric(500,true,false)
+    assert(legacyHolds>25 and legacyError>39,"variable transit reproduces the fixed-headroom freeze")
+    assert(jitterHolds==0 and jitterError<1e-7 and jitterStep<=200/60+1e-8,
+        "bounded jitter headroom removes healthy straight-stream holds without a receive buffer")
+    for _,interval in ipairs({1000,2000}) do
+        local holds,error,step=pacedMetric(interval,interval==1000,false)
+        assert(holds==0 and error<1e-7 and step<=200/60+1e-8,
+            "observed reduced cadence remains smooth within bounded transit allowance: "..interval)
+    end
+    print(("offline remote jitter/cadence replay:2Hz variable250..550ms transit held=%d->%d peakError=%.3f->%.3f;1Hz jitter/0.5Hz350ms transit smooth, capped2500ms/151points"):format(
+        legacyHolds,jitterHolds,legacyError,jitterError))
 
     -- Steering begins/ends between packets. Replacing the old forecast can
     -- otherwise jump by most of a turn even though its ordinary frames move
@@ -517,7 +581,7 @@ do
         "no valid observation draws no invented pose")
     assert(P.remotePose(nil,500)==nil and P.remotePose({points={{x=0/0,y=0,heading=0}}},500)==nil,
         "invalid paths never return NaN to the renderer")
-    print("offline remote presentation: default 500ms/31 points, optional 1250ms/76 points, wall/solid translation stops, bounded independent yaw, read-only observations and scalar angular reconciliation")
+    print("offline remote presentation: default500ms/31points, adaptive cap2500ms/151points, wall/solid translation stops, bounded independent yaw, read-only observations and scalar angular reconciliation")
 end
 
 local config = dofile("addon/AzerothKart/Physics.lua")

@@ -229,12 +229,68 @@ nestedAdvance=new(nil,callbackModules)
 Live.advance(nestedAdvance,10020,{accelerate=true})
 assert(Live.view(nestedAdvance).phase=="closed" and Live.view(nestedAdvance).vehicle.tick==0
     and Live.view(nestedAdvance).race.status=="stopped","simulation callback cannot resurrect stopped state")
-for _,outcome in ipairs({"failed","unknown","throttled","throw"}) do
+for _,outcome in ipairs({"failed","unknown","throw"}) do
     local run=new()
     assert(not Live.update(run,10000,function() if outcome=="throw" then error("private") end; return outcome end))
     local v=Live.view(run)
     assert(v.phase=="closed" and v.counters.attempted==1 and v.counters.accepted==0)
     assert(not Live.update(run,10500,function() error("cannot retry hard send failure") end))
+end
+-- A native throttle charges/discards just that sample and reduces output; it
+-- cannot stop a healthy simulation, reset liveness or replay old positions.
+do
+    local run=new()
+    local attempts={}
+    for ms=0,12000,10 do
+        if ms%500==0 then assert(receive(run,10000+ms,ms/500+1,ms/10+1)) end
+        assert(Live.advance(run,10000+ms,{accelerate=true}))
+        Live.update(run,10000+ms,function(payload)
+            attempts[#attempts+1]={at=ms,message=assert(Protocol.decode(payload))}
+            return (#attempts==3 or #attempts==4) and "throttled" or "accepted"
+        end)
+    end
+    local expected={0,500,1000,2000,4000,6000,8000,10000,12000}
+    assert(#attempts==#expected)
+    for index,attempt in ipairs(attempts) do
+        assert(attempt.at==expected[index] and attempt.message.sequence==index)
+        assert(attempt.message.sampleMS==attempt.at,"post-backoff output is the latest pose")
+    end
+    local view=Live.view(run)
+    assert(view.phase=="running" and view.vehicle.tick==720 and view.race.status=="running"
+        and view.sendIntervalMS==2000 and view.recovering and view.counters.throttled==2
+        and view.counters.attempted==9 and view.counters.accepted==7,
+        "transient backpressure preserves driving with bounded, visible reduced cadence")
+    view.sendIntervalMS=1;view.counters.throttled=999
+    assert(Live.view(run).sendIntervalMS==2000 and Live.view(run).counters.throttled==2)
+end
+do
+    local run=new()
+    for _,now in ipairs({10000,11000,13000}) do
+        local sent,why=Live.update(run,now,function() return "throttled" end)
+        assert(not sent and why=="throttled" and Live.view(run).phase=="running")
+    end
+    assert(Live.view(run).sendIntervalMS==2000 and Live.view(run).counters.throttled==3)
+    assert(not Live.update(run,15000,function() error("timeout cannot send") end)
+        and Live.view(run).reason=="peer_timeout","throttles never refresh genuine peer liveness")
+end
+for _,interval in ipairs({500,1000,2000}) do
+    local run=assert(Live.new(bundle(),"Birch Vale",10000,modules,interval))
+    assert(Live.view(run).sendIntervalMS==interval and Live.view(run).recovering==(interval>500),
+        "a new round may inherit the native adapter's reduced cadence")
+end
+for _,invalid in ipairs({false,0,499,750,2001,math.huge,0/0,"1000",{}}) do
+    assert(not Live.new(bundle(),"Birch Vale",10000,modules,invalid))
+end
+do
+    local run=new()
+    assert(receive(run,10000,1,1,{sampleMS=0}))
+    assert(receive(run,12000,2,121,{sampleMS=2000}))
+    Live.advance(run,14400,{})
+    local v=Live.view(run)
+    assert(v.remoteIntervalMS==2000 and v.remoteStaleAfterMS==2500 and not v.remoteStale,
+        "healthy half-Hz peer cadence does not alternate into stale state")
+    Live.advance(run,14501,{})
+    assert(Live.view(run).remoteStale,"the reduced-cadence stale allowance is still bounded")
 end
 local reentrant=new()
 assert(Live.update(reentrant,10000,function()
@@ -271,6 +327,18 @@ assert(receive(finishing,10200,1,3,{completedLaps=3,status="finished"}))
 for _,now in ipairs({10200,10700,11200}) do assert(Live.update(finishing,now,function() return "accepted" end)) end
 assert(Live.view(finishing).phase=="closed" and Live.view(finishing).reason=="completed_unverified"
     and Live.view(finishing).resultVerified==false,"both reports do not become an official winner")
+do
+    local run=new(finishTrack)
+    assert(Live.advance(run,10100,{accelerate=true})==3)
+    assert(receive(run,10200,1,3,{completedLaps=3,status="finished"}))
+    assert(not Live.update(run,10200,function() return "throttled" end))
+    for _,now in ipairs({11200,12200}) do
+        assert(Live.update(run,now,function() return "accepted" end))
+        assert(Live.view(run).phase=="finishing","refused terminal samples do not consume repetition")
+    end
+    assert(Live.update(run,13200,function() return "accepted" end))
+    assert(Live.view(run).reason=="completed_unverified" and Live.view(run).counters.accepted==3)
+end
 local tied=Live.results(finishing)
 assert(tied.complete and not tied.verified and tied.rows[1].rank==1 and tied.rows[2].rank==1
     and tied.rows[1].tie and tied.rows[2].tie,"equal reported ticks share first place without a verified winner")

@@ -144,13 +144,29 @@ end
 -- allocations at render cadence. It is an estimate, never authoritative state:
 -- unknown braking/steering and clock uncertainty can cause later corrections.
 Presentation.MAX_REMOTE_PREDICTION_MS = 500
-Presentation.MAX_REMOTE_HORIZON_MS = 1250
+Presentation.MAX_REMOTE_HORIZON_MS = 2500
 local remoteStepMS, remoteMaxSpeed, remoteMaxYaw = 1000 / 60, 260, 3.0
 
 local function remoteHorizon(value)
     if not finite(value) then return Presentation.MAX_REMOTE_PREDICTION_MS end
     return math.max(Presentation.MAX_REMOTE_PREDICTION_MS,
         math.min(Presentation.MAX_REMOTE_HORIZON_MS,value))
+end
+
+-- A peer's accepted source timestamps describe its actual update interval,
+-- including reduced traffic during native throttling. Local send cadence is
+-- not evidence of the peer's cadence. Cover that interval plus bounded jitter
+-- without delaying a fresh observation or increasing network traffic.
+function Presentation.remoteHorizonFor(previous, current, ageMS, peerIntervalMS)
+    local interval=peerIntervalMS
+    if not finite(interval) and type(previous)=="table" and type(current)=="table"
+        and finite(previous.sampleMS) and finite(current.sampleMS) then
+        interval=current.sampleMS-previous.sampleMS
+    end
+    if not finite(interval) then interval=500 end
+    interval=math.max(500,math.min(2000,interval))
+    if not finite(ageMS) or ageMS<0 then ageMS=0 end
+    return remoteHorizon(ageMS+math.max(1000,interval+300))
 end
 
 local function remoteObservation(value)
@@ -210,7 +226,7 @@ function Presentation.buildRemotePath(previous, current, track, horizonMS)
 
     local turn = yaw/60
     local cosTurn,sinTurn = math.cos(turn),math.sin(turn)
-    -- At most 75 fixed movement segments, allocated only once per observation.
+    -- At most 150 fixed movement segments, allocated only once per observation.
     -- The optional horizon covers transit plus the next packet interval; the
     -- original three-argument call retains its 500ms/thirty-segment behavior.
     for index=1,math.ceil(path.maxAgeMS/remoteStepMS) do
