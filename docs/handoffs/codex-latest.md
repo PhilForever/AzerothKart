@@ -1,5 +1,16 @@
 # Codex handoff — production maps and Claude course review
 
+## Active native throttle recovery and stutter fix — 2026-10-29
+
+Owner reports native70532 live races abort at9.58/10.10seconds with
+send_throttled and no dropped/hitch frames, plus remote stuttering. Remove
+gate ping. Own codex/multiplayer-throttle-recovery from cleanbf42367 reserves
+LiveRace/SessionTransport cooldown and telemetry, Presentation/UI remote
+forecast cadence plus related tests, Menu gate-sound calls and evidence.
+Do not claim native capacity/smoothness pass from mocks; actual throttle is
+a failed native gate for this build. Preserve explicit exits and real timeout
+behavior, bounded traffic and peer-authority separation.
+
 ## Published combined foundation — 2026-10-29
 
 Owner-authorized reviewed branches are on GitHub: codex/ice-drift-gates,
