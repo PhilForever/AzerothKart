@@ -612,7 +612,7 @@ FAULTS = []
 
 
 PARTY = """local ns = mock.namespace
-    local names = {"Carl Bakke", "Thrall Hellscream", "Jaina Proudmoore", "Vol'jin Darkspear", "Sylvanas Windrunner",
+    local names = {"Fizzle Gearspark", "Thrall Hellscream", "Jaina Proudmoore", "Vol'jin Darkspear", "Sylvanas Windrunner",
         "Anduin Wrynn", "Baine Bloodhoof", "Tyrande Whisperwind"}
     local karts = ns.Presentation.KART_ORDER
     -- Stand-in views of GroupRace.GetView for the party screen's states.
@@ -813,7 +813,7 @@ def main():
         mock.board = function(rank)
             local rows = {}
             for i = 1, 14 do rows[i] = {playerName = "Racer " .. i, totalTicks = 5300 + i * 40, finishedAt = 1000 + i} end
-            rows[rank] = {playerName = "Carl Bakke", totalTicks = UI.race.totalTicks, finishedAt = 9999}
+            rows[rank] = {playerName = "Fizzle Gearspark", totalTicks = UI.race.totalTicks, finishedAt = 9999}
             ns.SoloRecords.GetView = function() return {scope = "community", rows = rows} end
             UI.scoreResult = {saved = true, totalTicks = UI.race.totalTicks, message = (rank <= 3 and "Top 3" or "Top 10")
                 .. " in known shared scores! #" .. rank .. " | Personal best saved: 1:31.92"}
