@@ -361,7 +361,7 @@ do
     assert(select(2, Room.receive(m.room, m.now(), h.name, forged)) == "other_room")
     assert(select(2, Room.receive(m.room, m.now(), "bad|name", forged)) == "invalid")
     -- A result from someone not in the race, or before any race, is not kept.
-    assert(Room.receive(h.room, h.now(), x.name, {kind="M", room="AB12", round=0, kartId="basic", ready=false,
+    assert(Room.receive(h.room, h.now(), x.name, {kind="M", room="AB12", round=0, hash="ZZZZ", kartId="basic", ready=false,
         result={status="finished", ticks=1, completedLaps=3, passed=0}}))
     assert(g5.view(h).results == nil)
     -- A clock that runs backwards closes the room rather than misorder it.

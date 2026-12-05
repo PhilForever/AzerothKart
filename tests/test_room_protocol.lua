@@ -87,15 +87,15 @@ do
 end
 
 -- M: a member's notice, without and with its result.
-local member = {kind="M", room="AB12", round=3, kartId="steam_tank", ready=true}
-assert(round(member, 9) == "1MAB123" .. "2" .. "1")
-member.ready = false; assert(round(member, 9):sub(9) == "0")
+local member = {kind="M", room="AB12", round=3, hash="0Z9Y", kartId="steam_tank", ready=true}
+assert(round(member, 13) == "1MAB123" .. "0Z9Y" .. "2" .. "1")
+member.ready = false; assert(round(member, 13):sub(13) == "0")
 member.result = {status="finished", ticks=7265, completedLaps=3, passed=0}
-assert(round(member, 16) == "1MAB123" .. "2" .. "2" .. "1" .. "05LT" .. "3" .. "0")
+assert(round(member, 20) == "1MAB123" .. "0Z9Y" .. "2" .. "2" .. "1" .. "05LT" .. "3" .. "0")
 member.ready = true
 for _, status in ipairs({"finished", "stopped", "interrupted"}) do
     member.result = {status=status, ticks=P.MAX_TICKS, completedLaps=9, passed=35}
-    round(member, 16)
+    round(member, 20)
 end
 for _, bad in ipairs({{status="lost", ticks=1, completedLaps=0, passed=0}, {status="finished", ticks=-1, completedLaps=0, passed=0},
     {status="finished", ticks=P.MAX_TICKS + 1, completedLaps=0, passed=0}, {status="finished", ticks=1, completedLaps=10, passed=0},
@@ -104,6 +104,9 @@ for _, bad in ipairs({{status="lost", ticks=1, completedLaps=0, passed=0}, {stat
     assert(P.encode(member) == nil)
 end
 member.result = nil
+member.hash = "0z9y"; assert(P.encode(member) == nil, "a hash is four of [0-9A-Z]")
+member.hash = nil; assert(P.encode(member) == nil)
+member.hash = "0Z9Y"
 member.kartId = nil; assert(P.encode(member) == nil)
 
 -- S: the start.
@@ -130,8 +133,8 @@ assert(P.encode({kind="X", room="AB12", round=0, reason="bored"}) == nil and P.e
 
 -- Nothing malformed decodes: sizes, alphabet, version, kind, counts, codes.
 for _, payload in ipairs({"", "1HAB12", "2HAB12001010C310000" .. "00", "1hAB12001010C31000000", "1QAB1200",
-    "1XAB1205", "1XAB12000", "1MAB1232" .. "2", "1MAB123Z1", "1MAB12321" .. "05LT30" .. "0", "1MAB12322" .. "45LT30",
-    "1MAB12322" .. "1ZZZZ30", "1HAB120" .. "4" .. "101" .. "0C" .. "3" .. "1" .. "0000" .. "00",
+    "1XAB1205", "1XAB12000", "1MAB1230Z9Y2" .. "2", "1MAB1230Z9YZ1", "1MAB1230Z9Y21" .. "05LT30" .. "0",
+    "1MAB1230Z9Y22" .. "45LT30", "1MAB1230Z9Y22" .. "1ZZZZ30", "1MAB12321", "1HAB120" .. "4" .. "101" .. "0C" .. "3" .. "1" .. "0000" .. "00",
     "1HAB1200" .. "F01" .. "0C" .. "3" .. "1" .. "0000" .. "00", "1HAB1200" .. "101" .. "0C" .. "3" .. "2" .. "0000" .. "00",
     "1HAB1200" .. "101" .. "0C" .. "3" .. "2" .. "000000" .. "000000", "1HAB1200" .. "101" .. "0C" .. "3" .. "1" .. "0000" .. "08",
     "1SAB121" .. "2030C3" .. "0000" .. "2ZN" .. "2" .. "0A1B9", "1SAB121" .. "2030C3" .. "0000" .. "2ZN" .. "1" .. "0A1BZ",

@@ -8,7 +8,9 @@
 --      racers the host has let in (a 4-character hash of each name, the kart,
 --      whether ready, racing, ended).
 --   M  a member's notice, repeated: its kart and whether it is ready; after a
---      race, how its own run ended (the result it reports for itself).
+--      race, how its own run ended (the result it reports for itself). It
+--      carries the hash of the name its own client gives it, so a client
+--      knows its own notice when the channel names it differently.
 --   S  the start, from the host, a few times: the course, a seed, how long
 --      until GO from the moment the server relays it, and the grid in order.
 --   X  leaving (a member), or closing the room (the host).
@@ -115,7 +117,7 @@ end
 
 local fieldsH = {kind=true, room=true, round=true, phase=true, trackId=true, trackVersion=true, physicsVersion=true,
     laps=true, racers=true}
-local fieldsM = {kind=true, room=true, round=true, kartId=true, ready=true, result=true}
+local fieldsM = {kind=true, room=true, round=true, hash=true, kartId=true, ready=true, result=true}
 local fieldsS = {kind=true, room=true, round=true, trackId=true, trackVersion=true, physicsVersion=true, laps=true,
     seed=true, leadMS=true, grid=true}
 local fieldsX = {kind=true, room=true, round=true, reason=true}
@@ -152,8 +154,10 @@ function Protocol.encode(message)
         if not only(m, fieldsM) then return nil, "invalid_fields" end
         local head, why = header("M", m)
         if not head then return nil, why end
+        if not Protocol.hashOK(m.hash) then return nil, "invalid_hash" end
         if not kartCodes[m.kartId] then return nil, "invalid_kart" end
         if type(m.ready) ~= "boolean" then return nil, "invalid_ready" end
+        head = head .. m.hash
         local result = m.result
         if result == nil then return head .. enc(kartCodes[m.kartId], 1) .. (m.ready and "1" or "0") end
         if not plain(result) or not only(result, fieldsResult) or not statuses[result.status]
@@ -227,15 +231,16 @@ function Protocol.decode(payload)
         message.racers = racers
         return message
     elseif kind == "M" then
-        if #payload ~= 9 and #payload ~= 16 then return nil, "invalid_size" end
-        message.kartId = kartIds[get(payload, 8, 8)]
+        if #payload ~= 13 and #payload ~= 20 then return nil, "invalid_size" end
+        message.hash = payload:sub(8, 11)
+        message.kartId = kartIds[get(payload, 12, 12)]
         if not message.kartId then return nil, "invalid_kart" end
-        local flags = get(payload, 9, 9)
-        if flags > 3 or (flags >= 2) ~= (#payload == 16) then return nil, "invalid_ready" end
+        local flags = get(payload, 13, 13)
+        if flags > 3 or (flags >= 2) ~= (#payload == 20) then return nil, "invalid_ready" end
         message.ready = flags % 2 == 1
         if flags >= 2 then
-            local result = {status=statusNames[get(payload, 10, 10)], ticks=get(payload, 11, 14),
-                completedLaps=get(payload, 15, 15), passed=get(payload, 16, 16)}
+            local result = {status=statusNames[get(payload, 14, 14)], ticks=get(payload, 15, 18),
+                completedLaps=get(payload, 19, 19), passed=get(payload, 20, 20)}
             if not result.status or result.ticks > Protocol.MAX_TICKS or result.completedLaps > 9 then
                 return nil, "invalid_result"
             end

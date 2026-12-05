@@ -53,7 +53,7 @@ local function newGroup(raid)
             if not member.offline then
                 g.order = g.order + 1
                 g.queue[#g.queue + 1] = {at=g.now + sender.latency + member.latency, to=member, prefix=prefix,
-                    payload=payload, channel=channel, sender=sender.identity, order=g.order}
+                    payload=payload, channel=channel, sender=sender.channelName or sender.identity, order=g.order}
             end
         end
         return 0
@@ -333,6 +333,11 @@ untilTrue(g, function()
 end, 300, "every member sees the room")
 for index = 2, 5 do
     local e = party[index]
+    local hints = 0
+    for _, line in ipairs(e.output) do
+        if line:find("Thrall Hellscream opened a race room on Stormwind City Circuit", 1, true) then hints = hints + 1 end
+    end
+    assert(hints == 1, "one local line tells a member about the room: " .. hints)
     assert(e.ns.Menu.view.partyJoin[1].text:find("Join Thrall Hellscream", 1, true)
         and e.ns.Menu.view.partyJoin[1].text:find("Stormwind", 1, true), e.ns.Menu.view.partyJoin[1].text)
     e:click(e.ns.Menu.view.partyJoin[1])
@@ -662,6 +667,61 @@ do
     end
     originalPrint(("Raid of eight: RAID channel, eight on the line, a lost racer shown as lost; %d messages in %.0f s, none refused")
         :format(raid.sent, seconds))
+end
+
+-- ---------------------------------------------------------------------------
+-- A client whose channel name is not the name its own API gives it (a realm
+-- suffix, say): it knows its own messages by their content, takes the
+-- channel's name for itself, and the room works all the same.
+do
+    local odd = newGroup(false)
+    local three = {}
+    for index, name in ipairs({"Amber Stone", "Birch Vale", "Cedar Moss"}) do
+        three[index] = client(odd, name, 0.05, index)
+        three[index].channelName = name .. "-Forever"
+    end
+    for _, e in ipairs(three) do e:click(e.ns.Menu.view.homeButtons[2]) end
+    for _ = 1, 30 do step(odd) end
+    local first = three[1]
+    first:click(first.ns.Menu.view.partyHost)
+    untilTrue(odd, function()
+        local button = three[2].ns.Menu.view.partyJoin[1]
+        return visible(button) and button.enabled and visible(three[3].ns.Menu.view.partyJoin[1])
+    end, 400, "the room is seen")
+    assert(three[2].ns.Menu.view.partyJoin[1].text:find("Amber Stone-Forever", 1, true), "under the channel's name")
+    three[2]:click(three[2].ns.Menu.view.partyJoin[1]); three[3]:click(three[3].ns.Menu.view.partyJoin[1])
+    untilTrue(odd, function()
+        for _, e in ipairs(three) do
+            local view = e:view()
+            if not view.room or view.room.count ~= 3 or not view.room.admitted then return false end
+        end
+        return true
+    end, 900, "all three admitted under their channel names")
+    for _ = 1, 30 do step(odd) end
+    for index, e in ipairs(three) do
+        assert(e:view().me == e.identity .. "-Forever", "the client took the channel's name: " .. tostring(e:view().me))
+        local mine = 0
+        for _, racer in ipairs(e:view().room.racers) do if racer.me then mine = mine + 1 end end
+        assert(mine == 1, "and finds itself in the room")
+        local noted
+        for _, line in ipairs(e.globals.AzerothKartDB.groupLog) do if line:find("identity:", 1, true) then noted = true end end
+        assert(noted, "the difference is in the saved log")
+        e:click(e.ns.Menu.view.partyReady)
+    end
+    untilTrue(odd, function() return first:view().room.readyCount == 3 end, 400, "three ready")
+    first:click(first.ns.Menu.view.partyStart)
+    untilTrue(odd, function()
+        for _, e in ipairs(three) do if not e.ns.UI.liveActive then return false end end
+        return true
+    end, 600, "GO for three")
+    for _ = 1, 240 do step(odd) end
+    for _, e in ipairs(three) do
+        local heardAll = 0
+        for _, racer in ipairs(e.ns.UI.liveView.racers) do if racer.seen then heardAll = heardAll + 1 end end
+        assert(e.ns.UI.active and heardAll == 2 and shownRacers(e) == 2, e.identity .. " races and sees both others")
+    end
+    assert(odd.refused == 0)
+    originalPrint("Party race under channel names that differ from the client's own: admitted, started, seen")
 end
 
 -- ---------------------------------------------------------------------------

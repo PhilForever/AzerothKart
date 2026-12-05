@@ -27,6 +27,8 @@ local stats = {sent=0, accepted=0, throttled=0, refused=0, errors=0, received=0,
     echoes=0, results={}}
 local events = {second=0, count=0}
 local scorePeers = {}            -- racers already introduced to the score exchange, by key
+local hinted, hintedCount = {}, 0 -- rooms already mentioned in the chat frame, by code
+local adopt
 local cache = {at=-1}
 local lastClosed, lastError
 local sendNames = {[0]="Success", "InvalidPrefix", "InvalidMessage", "AddonMessageThrottle", "InvalidChatType",
@@ -521,6 +523,35 @@ local function echo(prefix, payload, now)
     end
 end
 
+-- The group's channel is what every other client sees: when it names this
+-- client differently than the client itself does, its name there is the one
+-- that counts. A lobby is entered again under it (a host's members rejoin by
+-- their next notice); a race in progress is left as it is.
+function adopt(sender, key, now)
+    log(("identity: the group names this client %q, the client said %q"):format(sender, me.name))
+    me = {name=sender, key=key, hash=Protocol.hash(key)}
+    if not room then return end
+    local view = Room.view(room, now)
+    if not view or view.phase ~= "lobby" then return end
+    local token
+    if view.role == "host" then
+        token = Room.open({name=me.name, kartId=view.me.kartId, now=now, code=view.code, track=view.track,
+            modules=modules()})
+    else
+        local announced = heard[Protocol.nameKey(view.hostName) or ""]
+        if announced then
+            token = Room.join({name=me.name, kartId=view.me.kartId, now=now, hostName=announced.name,
+                announce=announced.message, modules=modules()})
+        end
+    end
+    if token then
+        room, cache.at = token, -1
+        Room.setLatency(room, latency())
+        nameGroup()
+        if view.me.ready then Room.setReady(room, now, true) end
+    end
+end
+
 -- CHAT_MSG_ADDON_LOGGED.
 function Group.Message(prefix, payload, channel, sender)
     if not enabled or not plain(prefix) or type(prefix) ~= "string" then return end
@@ -536,21 +567,40 @@ function Group.Message(prefix, payload, channel, sender)
     if events.count > Group.MAX_EVENTS_PER_SECOND then stats.flood = stats.flood + 1; return end
     local key = Protocol.nameKey(sender)
     if not key then return end
-    if key == me.key or key == me.alias then echo(prefix, payload, now); return end
+    if key == me.key then echo(prefix, payload, now); return end
     local sent = pending[prefix]
-    if sent and sent.payload == payload and now - sent.at < 3 and not me.alias then
-        -- This client's own send, under a name the client does not give for
-        -- the player: remember it and say so (the two should be the same).
-        me.alias = key
-        log(("identity: the group names this client %q, the client says %q"):format(sender, me.name))
-        echo(prefix, payload, now)
-        return
+    if sent and sent.payload == payload and now - sent.at < 3 then
+        -- This client's own send coming back under another name than the one
+        -- the client gives for the player. A report or a host's notice is
+        -- unlike anyone else's; a member's notice carries its own hash.
+        local mine = not control
+        if control then
+            local own = Protocol.decode(payload)
+            mine = own ~= nil and (own.kind == "H" or own.kind == "S" or (own.kind == "M" and own.hash == me.hash))
+        end
+        if mine then
+            adopt(sender, key, now)
+            echo(prefix, payload, now)
+            return
+        end
     end
     stats.received = stats.received + 1
     if control then
         local message = Protocol.decode(payload)
         if not message then stats.malformed = stats.malformed + 1; return end
         if message.kind == "H" then
+            if not room and message.phase == "lobby" and not hinted[message.room] then
+                -- One local line, once a room: a friend's room is easy to miss
+                -- with the window closed. Nothing is sent.
+                if hintedCount >= 64 then hinted, hintedCount = {}, 0 end
+                hinted[message.room], hintedCount = true, hintedCount + 1
+                local course = AK.Courses and AK.Courses.get(message.trackId)
+                if DEFAULT_CHAT_FRAME and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then
+                    pcall(DEFAULT_CHAT_FRAME.AddMessage, DEFAULT_CHAT_FRAME,
+                        ("|cffffd100Azeroth Kart:|r %s opened a race room on %s. Type /akart and choose Multiplayer to join.")
+                            :format(sender, course and course.name or "a track"))
+                end
+            end
             heard[key] = {name=sender, at=now, message=message}
         elseif message.kind == "X" and heard[key] and heard[key].message.room == message.room then
             heard[key] = nil

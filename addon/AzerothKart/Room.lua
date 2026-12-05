@@ -583,7 +583,7 @@ function Room.next(room, now)
         if s.dirty or since >= every then return hostNotice(s) end
         -- Its own result goes out as a racer's notice, between the room's.
         if s.phase == "results" and s.myResult and now - (s.resultAt or -math.huge) >= Room.RESULT_BEACON then
-            return {kind="M", room=s.code, round=s.round, kartId=s.me.kartId, ready=false, result={
+            return {kind="M", room=s.code, round=s.round, hash=s.me.hash, kartId=s.me.kartId, ready=false, result={
                 status=s.myResult.status, ticks=s.myResult.ticks, completedLaps=s.myResult.completedLaps,
                 passed=s.myResult.passed}}
         end
@@ -592,7 +592,7 @@ function Room.next(room, now)
     if s.phase == "racing" or s.phase == "countdown" then return nil end -- its reports speak for it
     local every = s.phase == "results" and Room.RESULT_BEACON or Room.MEMBER_BEACON
     if s.dirty or since >= every then
-        return {kind="M", room=s.code, round=s.round, kartId=s.me.kartId, ready=s.me.ready == true,
+        return {kind="M", room=s.code, round=s.round, hash=s.me.hash, kartId=s.me.kartId, ready=s.me.ready == true,
             result=s.phase == "results" and s.myResult and s.myResult.status ~= "lost" and {
                 status=s.myResult.status, ticks=s.myResult.ticks, completedLaps=s.myResult.completedLaps,
                 passed=s.myResult.passed} or nil}
