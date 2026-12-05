@@ -1,4 +1,94 @@
-# Claude handoff — Alterac's gates: dwarven pillars, the bridge's gate at its start (proposal)
+# Claude handoff — Party races for up to eight; score partners without a chat channel (proposal)
+
+Prepared 2026-12-05 at about 20:30 CET by Claude. **Owner-directed across the ownership boundary**: this task changes network and score code that Codex owns. Codex's review is requested before any integration.
+
+**Base:** Codex's installed line `codex/buffered-race-motion` `fc7168d` (runtime `a82ba70`, the multiplayer throttle recovery). **Branch:** `claude/party-race`, no merge commit:
+
+- `d3be0e8`: `Throttle.lua`, `Telemetry.lua` (a sender's own allowance per prefix; the 36-character report);
+- `1c96345`, `44e15e5`: `Ghost.lua` (another racer between its reports; slides along walls, glides across floors);
+- `b9c4b2d`: `RoomProtocol.lua`, `Room.lua`, `PartyRace.lua`;
+- `307b177`: `GroupRace.lua` and its wiring in `Core.lua`, `UI.lua`, `Menu.lua`, both TOCs;
+- `128846f`: `ScoreSharing.lua` (no chat channel; guild and group discovery);
+- `cdf97ef`: `NetCheck.lua` (`/akart check`);
+- `a10ab38`, `a94e4ef`, `91ee1d4`, `d461520`, `7c4c343`: identity under differing channel names, the party screens in the layout review, test follow-ups, Lua 5.4, a made-up sample player in the review sheets;
+- `0e7b292`: the docs ([PARTY_RACE.md](../PARTY_RACE.md), [ADR 0024](../adr/0024-party-races-over-the-group-channel.md), the [contract section](../API_CONTRACTS.md#proposed-party-races-for-up-to-eight-score-partners-without-a-channel-claude-claudeparty-race-2026-12-05-for-codex), the [test plan](../TEST_PLAN.md#current-party-race-slice-proposed-claudeparty-race-2026-12-05), changelog, index, README, decisions);
+- this handoff.
+
+**Nothing is installed, pushed or merged. Nothing has been run in the WoW Forever client.** The developer machine's Claude worktree is on `claude/party-race` at `0e7b292` (from `local-artifacts/bundles/party-race-1.bundle`), clean apart from its untracked `Claude outputs/`; the two later commits follow as `party-race-2.bundle`. The installed addon folders were not touched: the beta client's (`_classic_beta_`) holds Codex's `a82ba70` build (newest file 2026-10-29), the live client's (`_forever_`) an older one (newest file 2026-10-27).
+
+## Owner instructions
+
+2026-12-05: **"Been awhile since we worked on Azeroth Kart. We haven't even published the addon, which is fine. WoW: Forever has been live for a month now. I really want multiplayer to work, with at least 5 people. And global or regional high scores for singleplayer. Tasks: 1. Look for any way to get Multiplayer running smoothly. 2. Make sure high scores/leaderboard works as intended. 3. Look for any painpoints or weaknesses in the addon, and report back to me, anything we can improve? Inspect other popular addons and see what they do perhaps? I know we have separated work between GPT and Claude here, but for now, do what you must."**
+
+Taken without asking, **to be confirmed by him:**
+
+1. **Multiplayer for three to eight needs a party or raid.** One message to the group reaches everyone; a whispered pair cannot grow. The two-player mode by name and code stays as "Two-player duel by name".
+2. **Four addon prefixes carry one racer's reports**, so each stays inside the client's allowance (ten at once, one a second per prefix). If the realm counts differently the addon slows down by itself.
+3. **Karts do not collide; each racer's time is its own client's report**; party race times are shown, not saved as solo high scores.
+4. **The hidden `AzerothKartScores` chat channel is no longer joined**, and a client still in it leaves. Score partners come from a guild beacon (one message every ten minutes), the party or raid, and the racers of a room.
+5. **The host starts the race for the racers that are ready**; the others watch and are in for the next. Anyone leaving, the host included, never ends the race for the rest.
+6. "Do what you must" is read as leave for this task to edit Codex's files, **not** as leave to push, merge to main, install into the live client or claim client results.
+
+## Done
+
+- **Why the old races stopped at ten seconds:** two messages a second on one prefix against an allowance of ten plus one a second.
+- **Party Race:** Multiplayer on the home screen; Open Room, Join in one click, Ready, Start; up to eight; seven other karts drawn with names; "3rd of 6"; results for everyone; Next Race on the same or another course.
+- **Opponents:** each report continued with the real Physics to the viewer's own tick; corrections glide. After measuring the dungeons and Warsong on their routes (`44e15e5`): a ghost turns along a wall met at a slant, stands at one met head on, takes at most three costly wall steps per report, and glides across a change of floor. Thirteen courses, three drivers each, 150 ms of delay: 9.4 units from the kart on average (the first version: 11.9), 30 at the 95th percentile (42), no jump (twelve on Warsong).
+- **Scores:** discovery without a channel; the exchange (AZKSCR2 whispers) is unchanged.
+- **`/akart check`** (thirteen seconds, saved to `AzerothKartDB.netCheck`) and **`/akart party`**; `AzerothKartDB.groupLog` keeps the last 160 events.
+- **Budget:** 121 frames / 233 textures / 232 font strings → **133 / 240 / 283**.
+
+## Scope (changed)
+
+- **New:** `Throttle.lua`, `Telemetry.lua`, `Ghost.lua`, `RoomProtocol.lua`, `Room.lua`, `PartyRace.lua`, `GroupRace.lua`, `NetCheck.lua` and a test for each (`test_throttle`, `test_telemetry`, `test_ghost`, `test_room_protocol`, `test_room`, `test_party_race`, `test_group_race`, `test_net_check`); `docs/PARTY_RACE.md`, ADR 0024, `docs/art/ui/party-race-review.png`.
+- **Claude's:** `Menu.lua` (the Party Race screen, `Menu.partyPresentation`, `Menu.partyPlace`, `Menu.SetPartyBridge`, `Menu.PartyView/PartyNext/PartyLeave/OnPartyClosed/OnPartyRound`, places "of N", results for eight, `layoutResults` taking a count); `UI.lua` visual parts (`drawRacer`, `renderRacers`, the pool `UI.racers`, summary rows); `tests/test_menu.lua`; `scripts/preview_ui.py`; the review sheets.
+- **Codex's, changed on the owner's instruction, flagged for review:**
+  - `Core.lua`: inits for `GroupRace` and `NetCheck`, `GroupRace.Enable()` and the menu bridge at `ADDON_LOADED`, event forwarding, `/akart party`, `/akart check` (19 lines);
+  - `UI.lua`: `UI.Start` (refuses in group mode), `UI.Stop` (group branch: ends the run, keeps the room), `UI.OnUpdate` (advances through `AK.GroupRace.AdvanceLive` in group mode; render alpha clamped to 1), `finishLive` (results source), `UI.SelectKart` (tells the room); new `UI.PartyAction`, `pollGroup`, `leaveGroupMode`;
+  - `ScoreSharing.lua`: `CHANNEL_DISCOVERY=false`, `leaveOldChannel`, `beacon`, `heardBeacon`, the discovery view's `guild`; `tests/test_score_sharing.lua`;
+  - both TOCs (eight files before `Core.lua`; the Notes line); `scripts/validate_project.py`; `tests/run.lua`; `tests/test_ui.lua` (budget constants).
+- Not changed: Physics, Track and every course, Race, Checkpoints, Laps, Highscores, SoloRecords, ScoreSync, ScoreDiscovery, the two-peer stack (`RaceProtocol`, `PeerSession`, `LiveProtocol`, `LiveRace`, `SessionTransport`, the clocks, the probes).
+
+## Tests
+
+| Command | Cloud | Developer machine (Linux VM) |
+|---|---|---|
+| `python scripts/test_lua.py --runtime lua51` (all 61 modules) | PASS at `0e7b292` (1 min 53 s) | PASS at `0e7b292` (2 min 50 s) |
+| `python scripts/test_lua.py --runtime lua54 --tests ghost throttle telemetry room_protocol room party_race group_race net_check ui menu` | PASS | PASS |
+| `python scripts/preview_ui.py --check` | 0 layout faults (stand-in fonts), again at `7c4c343` | 0 layout faults with the client's own fonts (`--client-fonts`) |
+| `python scripts/validate_project.py` | the same 2 pre-existing FAILs (`docs/PROGRESS.md`'s links to `C:/Users/bakke/.codex/...`) | the same |
+| `git diff --check` | clean | not run |
+
+`7c4c343` changes only the preview script's sample name and two pictures; the Lua suite was not rerun for it.
+
+**NOT RUN in the client (everything):** `/akart check`; a party of two to five; a raid of up to eight; the look of seven other karts; GO agreement; guild beacon delivery; leaving the old channel. The [first live test](../PARTY_RACE.md#first-live-test) is the next step and needs the owner and at least one friend. Offline passes do not show any of it.
+
+## For Codex
+
+1. **Review** the [contract section](../API_CONTRACTS.md#proposed-party-races-for-up-to-eight-score-partners-without-a-channel-claude-claudeparty-race-2026-12-05-for-codex) and ADR 0024; the regions of your files listed above; the receive-side checks in `GroupRace.Message`, `PartyRace.receive` and `RoomProtocol.decode`.
+2. **Who owns the new network modules from here** is the owner's call; they were written to your rules (pure, injected modules, explicit time, strict codecs, no send from a receive path, one frame lease).
+3. **Found while auditing, not changed:** `ScoreSharing` stops all sharing when more than 32 partners are in view (`Sync.MAX_PEERS`); a 40-player raid alone does that, and so would a large guild of addon users plus a party. Taking the 32 nearest by name hash would degrade instead of stopping. `Physics.step` costs 1.2 to 1.7 ms while a kart scrapes a wall on the city circuits (7 to 21 µs on open road; build machine, Lua 5.1): `Circuit.lua`'s clearance search. Event arguments in `Core.lua` and `SessionTransport.lua` are compared without a secret-value guard.
+4. **Pending ledger entry for `docs/PROGRESS.md`** (not written here): "2026-12-05 Claude `claude/party-race` (`d3be0e8`..`7c4c343`, on `fc7168d`), owner-directed across ownership: party races for up to eight over logged PARTY/RAID addon messages (four report prefixes and one room prefix under a self-kept allowance of 8 + 0.9/s each; 36-character full-state reports continued with Physics on each viewer; soft-state room notices; host-arranged, self-reported results; the two-peer mode unchanged), score partner discovery through a guild beacon and the group instead of the chat channel, `/akart check` and `/akart party`. Offline: all 61 Lua 5.1 modules PASS on cloud and developer machine, Lua 5.4 focused PASS on both, layout check 0 faults on both (the client's fonts on the developer machine); five- and eight-client integration tests send 869 messages in 81 s and 575 in 27 s with none refused by a mock of the documented throttle. Budget 133/240/283. Client NOT RUN; not installed; not pushed."
+
+## Findings for the owner
+
+The report of 2026-12-05 (a Claude doc in the Azeroth Kart project, "Azeroth Kart: multiplayer, high scores and weak spots") holds the full list. The ones that change a decision: the addon is 321 MB installed and 121 MB zipped (60 uncompressed TGA pictures); global scores need a route outside the game; the live `_forever_` install is an older build (newest file 2026-10-27); trial accounts cannot send addon messages; the title still says "[Dev Prototype]" and the version 0.0.1.
+
+## Push (the owner's; never pushed by Claude)
+
+From the main checkout on the developer machine:
+
+```
+git push -u origin claude/party-race
+```
+
+## Next
+
+1. The owner's `/akart check` on a live realm (one client, thirteen seconds), then the first live test with a friend; read `netCheck` and `groupLog` from the saved variables afterwards.
+2. Tune from what that shows (the allowance per prefix, the report rate, the ghost's settle time).
+3. His decisions: installing this branch into the live client or a ZIP for friends; party times on the solo boards or not; the route for global scores; the name, version and publishing.
+
+# Previous: Alterac's gates: dwarven pillars, the bridge's gate at its start (proposal)
 
 Prepared 2026-10-29 at about 11:20 CET by Claude (rendering/UI/sprites owner).
 
