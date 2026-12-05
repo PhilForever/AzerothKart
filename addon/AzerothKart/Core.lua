@@ -8,6 +8,7 @@ local eventFrame = CreateFrame("Frame")
 AK.TransportProbe.Init(eventFrame) -- Reuse bootstrap; no network registration/traffic on load.
 AK.SessionTransport.Init(eventFrame) -- Exclusive lease; menu actions opt in later.
 if AK.GroupRace then AK.GroupRace.Init(eventFrame) end -- Party races share the lease while in a room.
+if AK.NetCheck then AK.NetCheck.Init(eventFrame) end -- Explicit /akart check only.
 if AK.GroupProbe then AK.GroupProbe.Init(eventFrame) end -- Explicit finite diagnostic only.
 AK.ScoreChannelProbe.Init(eventFrame) -- Explicit channel check; no score publishing.
 local failures = {}
@@ -59,6 +60,7 @@ eventFrame:SetScript("OnEvent",function(_,event,...)
         AK.SessionTransport.HandleEvent(event)
         if AK.GroupProbe then AK.GroupProbe.HandleEvent(event) end
         AK.ScoreChannelProbe.HandleEvent(event)
+        if AK.NetCheck then AK.NetCheck.HandleEvent(event) end
         AK.UI.HandleEvent(event,arg1)
     end
 end)
@@ -76,6 +78,8 @@ SlashCmdList.AZEROTHKART = function(message)
         AK.TransportProbe.Command(argument)
     elseif command == "party" then
         if AK.GroupRace then AK.GroupRace.Report() end
+    elseif command == "check" then
+        if AK.NetCheck then AK.NetCheck.Start() end
     elseif command == "scores" then
         if AK.ScoreSharing and (argument=="" or argument=="status") then AK.ScoreSharing.Report()
         else AK.ScoreChannelProbe.Command(argument) end

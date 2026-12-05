@@ -50,4 +50,5 @@ RoomProtocol.lua
 Room.lua
 PartyRace.lua
 GroupRace.lua
+NetCheck.lua
 Core.lua
