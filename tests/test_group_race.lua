@@ -2,6 +2,7 @@
 -- GroupRace) over a mocked group channel that delays, echoes and throttles
 -- as the client documents (ten messages a prefix at once, one more a
 -- second). Real Physics, real keys through the window. Not Forever evidence.
+local atan2 = math.atan2 or math.atan -- Lua 5.1 (the client) and 5.4
 local originalPrint = print
 local names = {"CreateFrame", "UIParent", "InCombatLockdown", "GetCurrentKeyBoardFocus",
     "IsGameWindowFocused", "GetBuildInfo", "GetFramerate", "GetTime", "GetTimePreciseSec", "debugprofilestop",
@@ -219,7 +220,7 @@ local function drive(e)
         end
         p, guard = path[d.target], guard + 1
     end
-    local delta = (math.atan2(p.y - state.y, p.x - state.x) - state.heading + math.pi) % (2 * math.pi) - math.pi
+    local delta = (atan2(p.y - state.y, p.x - state.x) - state.heading + math.pi) % (2 * math.pi) - math.pi
     e:key("A", delta > 0.10); e:key("D", delta < -0.10)
     e:key("W", math.abs(delta) < 1.2 or state.speed < 90)
     e:key("S", math.abs(delta) > 1.5 and state.speed > 120)

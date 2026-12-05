@@ -2,6 +2,7 @@
 -- on the real courses with reports sent as a race sends them (Telemetry.due
 -- through Throttle) and delayed as a network delays them. Offline: what a
 -- player sees in the client is a client check.
+local atan2 = math.atan2 or math.atan -- Lua 5.1 (the client) and 5.4
 local AK = {}
 for _, name in ipairs({"Track", "MirageRaceway", "Circuit", "CapitalCities", "Dungeon", "LayeredTrack", "ScarletCrusade",
         "Battlegrounds", "ArathiGrass", "Courses", "Physics", "Checkpoints", "Laps", "Race", "Telemetry",
@@ -38,7 +39,7 @@ local function driver(track, seed)
             end
             p, guard = path[d.target], guard + 1
         end
-        local want = math.atan2(p.y - state.y, p.x - state.x) + (rand() - 0.5) * 0.25
+        local want = atan2(p.y - state.y, p.x - state.x) + (rand() - 0.5) * 0.25
         local delta = shortest(want - state.heading)
         local held = d.held
         held.left, held.right = delta > 0.10, delta < -0.10
