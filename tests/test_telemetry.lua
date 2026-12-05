@@ -7,7 +7,7 @@ for _, name in ipairs({"Track", "MirageRaceway", "Circuit", "CapitalCities", "Du
 end
 local T, Physics, Courses, Track, Race, Checkpoints, Laps = AK.Telemetry, AK.Physics, AK.Courses, AK.Track, AK.Race,
     AK.Checkpoints, AK.Laps
-assert(T.VERSION == 1 and T.BYTES == 36 and #T.PREFIXES == 3)
+assert(T.VERSION == 1 and T.BYTES == 36 and #T.PREFIXES == 4)
 for _, prefix in ipairs(T.PREFIXES) do
     assert(#prefix <= 16 and not prefix:find("[^A-Z0-9]"), "a prefix the client registers")
 end
@@ -210,6 +210,24 @@ do
     -- at 600); speed beyond the wire's range is clamped by pack.
     local fast = copy(state); fast.speed = 400
     assert(T.pack("ROOM", 0, fast, {}, race).speedQ == 2600)
+end
+
+-- When a report goes out: at the latest every INTERVAL ticks; sooner when the
+-- steering or drift keys changed, never within MIN_GAP, and only while more
+-- than RESERVE messages of allowance are left.
+do
+    local none, left = {accelerate=true}, {accelerate=true, left=true}
+    assert(T.due(0, nil, none, nil, 0), "the first report goes at once")
+    assert(not T.due(T.INTERVAL - 1, 0, none, none, 32) and T.due(T.INTERVAL, 0, none, none, 0),
+        "the regular report needs no spare allowance")
+    assert(not T.due(T.MIN_GAP - 1, 0, left, none, 32), "not within the least gap")
+    assert(T.due(T.MIN_GAP, 0, left, none, T.RESERVE + 1) and not T.due(T.MIN_GAP, 0, left, none, T.RESERVE),
+        "a key change needs spare allowance")
+    assert(T.due(12, 0, {drift=true}, none, 32) and T.due(12, 0, {right=true}, none, 32))
+    assert(not T.due(12, 0, {brake=true}, none, 32) and not T.due(12, 0, {}, none, 32),
+        "throttle and brake alone wait for the regular report")
+    assert(not T.due(nil, 0, none, none, 32) and not T.due(12, 0, left, nil, 32))
+    assert(T.INTERVAL / 60 * #T.PREFIXES * 0.9 > 1, "the regular reports alone fit the allowance")
 end
 
 print(("Telemetry: 36-character reports, exact layout, bounds and fuzz; %d driven states on %d courses within the wire's steps")

@@ -21,8 +21,12 @@
 --                                     35    completed laps   36  gates passed
 local _, namespace = ...
 local Telemetry = {VERSION=1, BYTES=36, MAX_TICK=108000,
-    -- The race's telemetry goes out over these in turn (Throttle.pick).
-    PREFIXES={"AZKRL1A", "AZKRL1B", "AZKRL1C"}}
+    -- The race's telemetry goes out over these in turn (Throttle.pick). Four
+    -- carry up to 3.6 reports a second under the client's allowance.
+    PREFIXES={"AZKRL1A", "AZKRL1B", "AZKRL1C", "AZKRL1D"},
+    INTERVAL=24,   -- ticks between two reports at the most
+    MIN_GAP=10,    -- and at the least
+    RESERVE=4}     -- messages of allowance kept back for the regular reports
 local digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 local values = {}
 for index = 1, #digits do values[digits:byte(index)] = index - 1 end
@@ -134,6 +138,22 @@ end
 
 local function clamp(value, low, high)
     return value < low and low or (value > high and high or value)
+end
+
+-- Whether a racer sends a report at `tick`: every INTERVAL ticks, and sooner
+-- (never within MIN_GAP) when its steering or drift keys are no longer the
+-- ones last reported, while more than RESERVE messages of allowance are left.
+-- `last` is the tick of the report before (nil: none yet), `lastKeys` the keys
+-- it carried, `allowance` what Throttle.total answers.
+function Telemetry.due(tick, last, keys, lastKeys, allowance)
+    if type(tick) ~= "number" then return false end
+    if type(last) ~= "number" then return true end
+    local since = tick - last
+    if since >= Telemetry.INTERVAL then return true end
+    if since < Telemetry.MIN_GAP or type(keys) ~= "table" or type(lastKeys) ~= "table" then return false end
+    if type(allowance) ~= "number" or allowance <= Telemetry.RESERVE then return false end
+    return (keys.left == true) ~= (lastKeys.left == true) or (keys.right == true) ~= (lastKeys.right == true)
+        or (keys.drift == true) ~= (lastKeys.drift == true)
 end
 
 -- The message for a kart: a Physics state, the keys held for its last step,
