@@ -354,7 +354,9 @@ end, 600, "all five listed by name on every client")
 for index, e in ipairs(party) do
     local rows = e.ns.Menu.view.partyRows
     for step_ = 1, 15 do step(g) end
-    assert(rows[1].name.text:find("Thrall Hellscream", 1, true) and rows[1].name.text:find("(host)", 1, true), rows[1].name.text)
+    assert(rows[1].name.text == "1   Thrall Hellscream", rows[1].name.text)
+    local title = e.ns.Menu.view.partyTitle.text
+    assert(title == (index == 1 and "Your room  |  Race 1" or "Room of Thrall Hellscream  |  Race 1"), title)
     assert(rows[5].name.text ~= "" and rows[6].name.text == "", "five rows are filled")
     local kartsShown = {}
     for position = 1, 5 do kartsShown[rows[position].kart.text] = true end
