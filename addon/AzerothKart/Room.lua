@@ -618,6 +618,14 @@ function Room.sent(room, now, message)
     return true
 end
 
+-- The phase, the GO time (once a start is known) and why it closed, without
+-- making a view: for callers that ask every frame.
+function Room.status(room)
+    local s = rooms[room]
+    if not s then return nil end
+    return s.phase, s.start and s.start.goAt or nil, s.reason
+end
+
 local order = {finished=1, pending=2, stopped=3, interrupted=3, lost=4}
 
 -- A copy for display and for the race's driver.

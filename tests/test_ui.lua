@@ -363,16 +363,22 @@ local GATE_KIT_PIECES=1+2+2*GATE_STRIPS
 -- the first course that has gate posts.
 local GATE_KIT_PATH="Interface\\AddOns\\AzerothKart\\Assets\\UI\\GateKit.tga"
 local GATE_KIT_LOADS=GATE_KIT_PIECES+GATE_STRIPS
-local UI_TEXTURES=112+GATE_STRIPS+EFFECT_TEXTURES+MENU_TEXTURES+ROOF_PIECES+TILE_PIECES+GATE_KIT_PIECES
+-- A party race draws up to seven other racers: a pooled kart and name tag
+-- each, created with the window and hidden outside a party race. Its lobby
+-- screen adds a card, ten buttons, and the labels of eight racer rows; the
+-- results gain six more racer rows (two labels each).
+local PARTY_RACERS=7
+local PARTY_FRAMES,PARTY_FONTS=12,32+12+PARTY_RACERS
+local UI_TEXTURES=112+GATE_STRIPS+EFFECT_TEXTURES+MENU_TEXTURES+ROOF_PIECES+TILE_PIECES+GATE_KIT_PIECES+PARTY_RACERS
 -- The Close results and Kart buttons add two Frames to the earlier nine; the
 -- Settings check "Outline my kart" adds a button and its two lines of text.
 local OUTLINE_CHECK_FRAMES,OUTLINE_CHECK_FONTS=1,2
 -- Cups add no widgets: the pooled track lists show any cup's tracks.
 local SCARLET_CUP_FRAMES,SCARLET_CUP_FONTS=0,0
 local BATTLEGROUNDS_CUP_FRAMES,BATTLEGROUNDS_CUP_FONTS=0,0
-local UI_FRAMES=11+MENU_FRAMES+OUTLINE_CHECK_FRAMES+SCARLET_CUP_FRAMES+BATTLEGROUNDS_CUP_FRAMES
+local UI_FRAMES=11+MENU_FRAMES+OUTLINE_CHECK_FRAMES+SCARLET_CUP_FRAMES+BATTLEGROUNDS_CUP_FRAMES+PARTY_FRAMES
 -- (UI's own 14 font strings include the friend's name tag.)
-local UI_FONTS=14+MENU_FONTS+OUTLINE_CHECK_FONTS+SCARLET_CUP_FONTS+BATTLEGROUNDS_CUP_FONTS
+local UI_FONTS=14+MENU_FONTS+OUTLINE_CHECK_FONTS+SCARLET_CUP_FONTS+BATTLEGROUNDS_CUP_FONTS+PARTY_FONTS
 local PARTICLES_PATH="Interface\\AddOns\\AzerothKart\\Assets\\Effects\\Particles.tga"
 local FLAME_PATH="Interface\\AddOns\\AzerothKart\\Assets\\Effects\\Flame.tga"
 local function effectPieces(UI)
@@ -3882,7 +3888,7 @@ withMock({schemaVersion=1,preferences={version=1,track="test_oval",futureField="
     -- (The menus' pooled track lists and portrait grid, the four pooled roofs,
     -- the guiding arrow and the three pooled tiles are part of the production
     -- pool; see test_menu's budget.)
-    assert(UI.objects.frames==121 and UI.objects.textures==233 and UI.objects.fontStrings==232,
+    assert(UI.objects.frames==133 and UI.objects.textures==240 and UI.objects.fontStrings==283,
         "production pool excludes the 96 Oval bands and two fixture crates")
 end,nil,nil,true)
 

@@ -296,6 +296,27 @@ function Menu.liveRacers(mine, theirs)
     return mine, theirs
 end
 
+-- This racer's place in a party race, and how many race: one more than the
+-- racers ahead of it, by each racer's reported finish or its progress where
+-- its kart is drawn. nil outside a party race. Display only; reuses the two
+-- tables given.
+function Menu.partyPlace(mine, theirs)
+    local live, race, laps, state, track = UI.liveView, UI.race, UI.laps, UI.state, UI.track
+    if not (UI.groupMode and UI.multiplayer and type(live) == "table" and type(live.racers) == "table"
+        and race and laps and state and track) then return nil end
+    mine.out = race.status == "stopped" or race.status == "interrupted"
+    mine.finishTicks = race.status == "finished" and race.totalTicks or nil
+    mine.progress = Presentation.raceProgress(track, laps.completedLaps, laps.checkpoints.passed, state.x, state.y)
+    local place, count = 1, 1
+    for _, racer in ipairs(live.racers) do
+        count = count + 1
+        theirs.finishTicks, theirs.out = racer.finishTicks, racer.out == true
+        theirs.progress = Presentation.raceProgress(track, racer.completedLaps or 0, racer.passed or 0, racer.x, racer.y)
+        if Presentation.ahead(theirs, mine) then place = place + 1 end
+    end
+    return place, count
+end
+
 -- Fixed fonts; each falls back to GameFontNormal when the client lacks it.
 local FONT = {
     logo={"Fancy48Font", "GameFontNormalHuge3", "GameFontNormalHuge"},
@@ -477,6 +498,97 @@ function Menu.lobbyPresentation(view)
     if view.phase == "postrace" then
         copy.host,copy.listen,copy.join,copy.start = false,false,false,false
         copy.you,copy.friendReady = "Not ready","Not ready"
+    end
+    return copy
+end
+
+-- A party race room as its screen shows it (GroupRace.GetView), for any
+-- state: unavailable, not in a group, in a group with or without rooms
+-- announced, and in a room in each of its phases. Pure: `trackNameOf` and
+-- `kartNameOf` turn ids into names.
+local PARTY_CLOSED = {
+    host_left="The host closed the room.", host_timeout="Lost contact with the host.",
+    not_admitted="The room is full, or its host did not answer.",
+    not_in_group="You are no longer in the group.", clock="The room ended: this client's clock jumped.",
+}
+function Menu.partyPresentation(view, trackNameOf, kartNameOf)
+    local copy = {available=false, title="Room", group="", status="", notice="", rows={}, rooms={}, host=false,
+        ready=false, start=false, leave=false, track=false, inRoom=false, readyLabel="Ready",
+        startLabel="Start Race", trackLine=""}
+    if type(view) ~= "table" or view.available ~= true then
+        copy.status = "Party races are not available in this client."
+        return copy
+    end
+    trackNameOf = trackNameOf or tostring
+    kartNameOf = kartNameOf or tostring
+    copy.available = true
+    local room = type(view.room) == "table" and view.room or nil
+    copy.group = view.inGroup and ("In a %s of %d"):format(view.raid and "raid" or "party", view.groupSize or 0)
+        or "Not in a group"
+    if not room then
+        if not view.inGroup then
+            copy.status = "Party races run inside a party (up to 5 players) or a raid (up to 8). "
+                .. "Group up with your friends, then one of you opens a room here."
+        elseif view.busy then
+            copy.status = "Leave the two-player session first."
+        else
+            copy.host = true
+            copy.status = type(view.rooms) == "table" and #view.rooms > 0
+                and "A room is open in your group. Join it, or open your own."
+                or "Open a room: everyone in your group who has Azeroth Kart sees it and joins with one click."
+        end
+        for index, announced in ipairs(type(view.rooms) == "table" and view.rooms or {}) do
+            if index <= 3 then
+                copy.rooms[index] = {host=announced.host, enabled=not announced.full and view.inGroup == true
+                    and view.busy ~= true, label=("Join %s - %s (%d)"):format(tostring(announced.host),
+                    trackNameOf(announced.trackId), announced.count or 0)}
+            end
+        end
+        copy.notice = type(view.closed) == "table" and PARTY_CLOSED[view.closed.reason] or ""
+        return copy
+    end
+    copy.inRoom = true
+    copy.title = (room.role == "host" and "Your room" or ("Room of " .. tostring(room.hostName or "the host")))
+        .. "  |  Race " .. ((room.round or 0) + 1)
+    copy.leave = room.canLeave == true
+    local racing = 0
+    for index, racer in ipairs(room.racers or {}) do
+        local state
+        if room.phase == "lobby" then state = racer.ready and "Ready" or "Not ready"
+        elseif racer.racing then
+            state = racer.ended and "Done" or "Racing"
+            if not racer.ended then racing = racing + 1 end
+        else state = "Next race" end
+        copy.rows[index] = {name=racer.name or "Racer", host=racer.host == true, me=racer.me == true,
+            kart=kartNameOf(racer.kartId), state=state, ready=racer.ready == true}
+    end
+    local track = room.track
+    copy.trackLine = ("%s    %s"):format(trackNameOf(track.id), track.laps == 1 and "Sprint: 1 run" or ("Laps: " .. track.laps))
+    copy.readyLabel = room.me.ready and "Not ready" or "Ready"
+    copy.ready, copy.start, copy.track = view.canSetReady == true, view.canStart == true, view.canSetTrack == true
+    if room.phase == "lobby" then
+        if room.role == "member" and not room.admitted then copy.status = "Asking to join..."
+        elseif room.watching then copy.status = "A race is running. You are in for the next one."
+        elseif view.compatible == false then
+            copy.status = "This course needs the same Azeroth Kart version as the host's."
+        elseif room.role == "host" then
+            copy.status = room.me.ready
+                and ("%d of %d ready. Start Race takes everyone who is ready."):format(room.readyCount or 0, room.count or 0)
+                or "Click Ready, then Start Race. Racers who are not ready sit this race out."
+        else
+            copy.status = room.me.ready and "Ready. The host starts the race." or "Click Ready when you want in."
+        end
+    elseif room.phase == "countdown" then copy.status = "Starting..."
+    elseif room.phase == "racing" then copy.status = "Race in progress."
+    elseif room.phase == "results" then
+        if room.role == "host" then
+            copy.start, copy.startLabel, copy.track = view.canNext == true, "Next Race", view.canNext == true
+            copy.status = view.canNext and "Choose a track if you like, then Next Race."
+                or ("Waiting for %d racer%s to finish."):format(racing, racing == 1 and "" or "s")
+        else
+            copy.status = room.hostGone and "The host left. Leave and open a new room."
+                or "Waiting for the host to start the next race."
+        end
     end
     return copy
 end
@@ -690,7 +802,7 @@ local function buildHome()
     box:Hide()
     local entries = {
         {"Single Player", function() Menu.Show("tracks") end},
-        {"Multiplayer |cffff8c26(soon)|r", function() Menu.Show("multiplayer") end},
+        {"Multiplayer |cffff8c26(soon)|r", function() Menu.Show(Menu.partyBridge and "party" or "multiplayer") end},
         {"Garage", function() Menu.Show("garage") end},
         {"How to Play", function() Menu.Show("help") end},
         {"Settings", function() Menu.Show("settings") end},
@@ -1632,6 +1744,219 @@ function Menu.SetSessionBridge(bridge)
     if Menu.screen == "multiplayer" and refresh.multiplayer then refresh.multiplayer() end
 end
 
+-- ---------------------------------------------------------------------------
+-- Party races: one room for the whole party or raid (GroupRace.lua). The
+-- bridge returns copied views; every command goes through UI.PartyAction.
+
+function Menu.PartyView()
+    local bridge = Menu.partyBridge
+    if not bridge or type(bridge.view) ~= "function" then return nil end
+    local ok, copied = pcall(bridge.view)
+    return ok and type(copied) == "table" and copied or nil
+end
+
+local PARTY_ERRORS = {
+    not_in_group="Join a party or raid first.",
+    busy="Something else is using the race channel. Leave it and try again.",
+    combat="Leave combat first.",
+    window_hidden="Open Azeroth Kart first.",
+    text_focus="Finish typing or close chat, then try again.",
+    focus_lost="Focus the WoW window, then try again.",
+    local_drive="Stop your current run first.",
+    capabilities="This client lacks the addon message API party races need.",
+    prefix_registration="The client refused the race channel's registration.",
+    identity="Your character's name could not be read. Try again in a moment.",
+    track="That track is not available for party races.",
+    track_unavailable="The room's track could not load here.",
+    incompatible="This course needs the same Azeroth Kart version as the host's.",
+    no_room="That room is no longer announced.",
+    not_ready="Click Ready before starting.",
+    not_armed="Click Ready before starting.",
+    host_only="Only the host can do that.",
+    phase="Not now. Check the room's status.",
+    invalid_phase="Not now. Check the room's status.",
+    input_api="Race controls are unavailable in this client.",
+    inactive="You are not in a room.",
+}
+
+local function partyAction(action, argument)
+    local bridge = Menu.partyBridge
+    if not bridge or type(bridge.action) ~= "function" then return false end
+    local ok, accepted, reason = pcall(bridge.action, action, argument)
+    if ok and accepted == true then toast("party", "")
+    else toast("party", PARTY_ERRORS[reason] or "That could not be done right now.") end
+    if ok and accepted == true and action == "next" then
+        -- The host's own way back to the lobby (members follow the room).
+        Menu.partyNextTrack = nil
+        if Menu.screen ~= "party" then Menu.Show("party") end
+    end
+    if refresh.party then refresh.party() end
+    return ok and accepted == true
+end
+
+-- The results' ways on in a party race.
+function Menu.PartyNext()
+    if not UI.groupMode then return false end
+    local view = Menu.PartyView()
+    if not view or view.role ~= "host" or not view.canNext then return false end
+    return partyAction("next", Menu.partyNextTrack)
+end
+
+function Menu.PartyLeave()
+    if not UI.groupMode then return true end
+    return partyAction("leave")
+end
+
+-- The room closed under this client (its host left, or the group did).
+function Menu.OnPartyClosed()
+    if Menu.disabled or not Menu.root then return end
+    Menu.partyNextTrack = nil
+    if Menu.screen == "party" then
+        if refresh.party then refresh.party() end
+    elseif not UI.active and not (UI.summary and UI.summary:IsShown()) then Menu.Show("party") end
+end
+
+-- The host moved everyone on to another race.
+function Menu.OnPartyRound()
+    if Menu.disabled or not Menu.root then return end
+    Menu.partyNextTrack = nil
+    Menu.Show("party")
+end
+
+local function buildParty()
+    local box = screenBox("party", "Party Race")
+    local view = Menu.view
+    view.partyGroup = newText(box, FONT.large, "TOP", 0, -66, "")
+    color(view.partyGroup, SOON)
+    view.partyIntro = wrap(newText(box, FONT.white, "TOP", 0, -94, ""), 700, "CENTER")
+    Menu.partyTrackId = "mirage_raceway"
+    view.partyTrack = newButton(box, "Track: Mirage Raceway", 300, 28, "TOPLEFT", 40, -160, function()
+        local party = Menu.PartyView()
+        local room = party and party.room
+        if room and room.phase == "lobby" then
+            if party.canSetTrack then partyAction("track", Courses.next(room.track.id, true)) end
+        elseif room then
+            if party.canNext then
+                Menu.partyNextTrack = Courses.next(Menu.partyNextTrack or room.track.id, true)
+                refresh.party()
+            end
+        else
+            Menu.partyTrackId = Courses.next(Menu.partyTrackId, true)
+            refresh.party()
+        end
+    end)
+    view.partyHost = newButton(box, "Open Room", 300, 34, "TOPLEFT", 40, -198,
+        function() partyAction("host", Menu.partyTrackId) end, true)
+    view.partyJoin = {}
+    for index = 1, 3 do
+        view.partyJoin[index] = newButton(box, "", 300, 30, "TOPLEFT", 40, -244 - (index - 1) * 36, function()
+            local copy = Menu.partyCopy
+            local announced = copy and copy.rooms[index]
+            if announced then partyAction("join", announced.host) end
+        end)
+    end
+    view.partyHelp = wrap(newText(box, FONT.small, "TOPLEFT", 44, -364,
+        "Everyone needs this version of Azeroth Kart. Karts do not collide, and each racer's time is "
+        .. "its own client's report. Stop or Esc ends your run; you stay in the room for the next race."), 296)
+    view.partyDuel = newButton(box, "Two-player duel by name", 300, 26, "TOPLEFT", 40, -470,
+        function() Menu.Show("multiplayer") end)
+    local card = panel(box, CARD, 380, 380, "TOPRIGHT", -30, -150, 0.04, 0.04, 0.05, 0.95)
+    view.partyTitle = newText(card, FONT.large, "TOP", 0, -14, "Room")
+    view.partyRows = {}
+    for index = 1, Menu.STANDING_ROWS do
+        local y = -46 - (index - 1) * 26
+        local row = {name=newText(card, FONT.white, "TOPLEFT", 16, y, ""),
+            kart=newText(card, FONT.graySmall, "TOPLEFT", 196, y - 2, ""),
+            state=newText(card, FONT.small, "TOPRIGHT", -16, y, "")}
+        row.state:SetJustifyH("RIGHT")
+        view.partyRows[index] = row
+    end
+    view.partyTrackLine = newText(card, FONT.white, "TOPLEFT", 16, -262, "")
+    view.partyStatus = wrap(newText(card, FONT.normal, "TOPLEFT", 16, -286, ""), 348)
+    view.partyReady = newButton(card, "Ready", 108, 26, "BOTTOMLEFT", 16, 16, function()
+        local party = Menu.PartyView()
+        local room = party and party.room
+        if room then partyAction("ready", not room.me.ready) end
+    end)
+    view.partyStart = newButton(card, "Start Race", 108, 26, "BOTTOM", 0, 16, function()
+        local copy = Menu.partyCopy
+        if copy and copy.startLabel == "Next Race" then partyAction("next", Menu.partyNextTrack)
+        else partyAction("start") end
+    end)
+    view.partyLeave = newButton(card, "Leave", 108, 26, "BOTTOMRIGHT", -16, 16, function() partyAction("leave") end)
+    newButton(box, "Back", 150, 30, "BOTTOMLEFT", 30, 26, function()
+        if UI.groupMode and not partyAction("leave") then return end
+        Menu.Show("home")
+    end)
+    local function trackLabel(id)
+        local info = trackInfo(id)
+        return info and info.name or "Unavailable"
+    end
+    refresh.party = function()
+        local party = Menu.PartyView()
+        local copy = Menu.partyPresentation(party, trackLabel, kartName)
+        Menu.partyCopy = copy
+        view.partyGroup:SetText(copy.group)
+        view.partyIntro:SetText(copy.inRoom and "" or copy.status)
+        if copy.notice ~= "" and not copy.inRoom then toast("party", copy.notice) end
+        local room = party and party.room
+        local choosing = room and room.phase ~= "lobby" and Menu.partyNextTrack
+        view.partyTrack:SetText((choosing and "Next track: " or "Track: ")
+            .. trackLabel(choosing or (room and room.track.id) or Menu.partyTrackId))
+        setEnabled(view.partyTrack, copy.available and (copy.track or (not copy.inRoom and copy.host)))
+        setShown(view.partyHost, not copy.inRoom)
+        setEnabled(view.partyHost, copy.host)
+        for index, button in ipairs(view.partyJoin) do
+            local announced = not copy.inRoom and copy.rooms[index]
+            setShown(button, announced and true or false)
+            if announced then
+                button:SetText(announced.label)
+                setEnabled(button, announced.enabled)
+            end
+        end
+        setShown(view.partyDuel, not copy.inRoom)
+        view.partyTitle:SetText(copy.inRoom and copy.title or "No room yet")
+        for index, row in ipairs(view.partyRows) do
+            local racer = copy.rows[index]
+            if racer then
+                row.name:SetText(("%d   %s%s"):format(index, racer.name:gsub("|", "||"),
+                    racer.host and "  |cffffd100(host)|r" or ""))
+                color(row.name, racer.me and GOLD or WHITE)
+                row.kart:SetText(racer.kart)
+                row.state:SetText(racer.state)
+                color(row.state, (racer.state == "Ready" or racer.state == "Done") and {0.4, 1, 0.4} or GRAY)
+            else
+                row.name:SetText(""); row.kart:SetText(""); row.state:SetText("")
+            end
+        end
+        view.partyTrackLine:SetText(copy.inRoom and ("Track: " .. copy.trackLine) or "")
+        view.partyStatus:SetText(copy.inRoom and copy.status or "")
+        view.partyReady:SetText(copy.readyLabel)
+        view.partyStart:SetText(copy.startLabel)
+        setEnabled(view.partyReady, copy.ready)
+        setEnabled(view.partyStart, copy.start)
+        setEnabled(view.partyLeave, copy.leave)
+    end
+    -- The shown screen alone polls its copied view, five times a second.
+    local since = 0
+    box:SetScript("OnUpdate", function(_, elapsed)
+        if Menu.screen ~= "party" or not box:IsShown() then return end
+        since = since + (elapsed or 0)
+        if since >= 0.2 then since = 0; refresh.party() end
+    end)
+end
+
+-- {view, action}: GroupRace.GetView and UI.PartyAction.
+function Menu.SetPartyBridge(bridge)
+    Menu.partyBridge = type(bridge) == "table" and type(bridge.view) == "function"
+        and type(bridge.action) == "function" and bridge or nil
+    if Menu.view.homeButtons then
+        Menu.view.homeButtons[2]:SetText(Menu.partyBridge and "Multiplayer" or (sessionCommands()
+            and "Multiplayer |cffff8c26(experimental)|r" or "Multiplayer |cffff8c26(soon)|r"))
+    end
+    if Menu.screen == "party" and refresh.party then refresh.party() end
+end
+
 local function buildHelp()
     local box = screenBox("help", "How to Play")
     newText(box, FONT.large, "TOPLEFT", 40, -84, "Controls")
@@ -1930,19 +2255,27 @@ local function refreshPlace()
     local view = Menu.view
     if not view.position then return end
     local race, place, tied, estimated = UI.race
+    local total = 2
     if not UI.gridStaged and race then
         if race.status == "running" then
-            local mine, theirs = Menu.liveRacers(view.racerMine, view.racerTheirs)
-            place = mine and (Presentation.ahead(theirs, mine) and 2 or 1) or nil
+            if UI.groupMode then
+                place, total = Menu.partyPlace(view.racerMine, view.racerTheirs)
+            else
+                local mine, theirs = Menu.liveRacers(view.racerMine, view.racerTheirs)
+                place = mine and (Presentation.ahead(theirs, mine) and 2 or 1) or nil
+            end
             estimated = place ~= nil
         elseif UI.multiplayer and race.status == "finished" then
             local results = UI.multiplayerResults
-            for _,row in ipairs(type(results) == "table" and results.rows or {}) do
+            local rows = type(results) == "table" and results.rows or {}
+            for _,row in ipairs(rows) do
                 if row.localPlayer then place, tied = row.rank, row.tie end
             end
+            if UI.groupMode then total = #rows end
         end
     end
-    local key = tostring(place) .. ":" .. tostring(tied) .. ":" .. tostring(estimated)
+    total = total or 2
+    local key = tostring(place) .. ":" .. tostring(tied) .. ":" .. tostring(estimated) .. ":" .. total
     if key == view.shownPlace then return end
     view.shownPlace = key
     if not place then
@@ -1951,7 +2284,7 @@ local function refreshPlace()
     end
     view.position:SetText((tied and "=" or "") .. Presentation.ordinal(place))
     color(view.position, PLACE_COLORS[place] or WHITE)
-    view.positionOf:SetText(estimated and "of 2 (est.)" or "of 2 (reported)")
+    view.positionOf:SetText(("of %d (%s)"):format(total, estimated and "est." or "reported"))
     view.position:Show(); view.positionOf:Show()
 end
 
@@ -1996,6 +2329,7 @@ end
 -- dialog's top edge, falling confetti, and in a two-player race the racers in
 -- their places. Everything is made here, once; showing results makes nothing.
 local RESULT_HEIGHT, CELEBRATION_HEIGHT = 336, 420
+Menu.STANDING_ROWS = 8
 local CONFETTI_COLORS = {{1, 0.82, 0.1}, {0.86, 0.12, 0.14}, {1, 1, 1}, {0.3, 0.78, 0.36}, {0.32, 0.6, 1},
     {1, 0.56, 0.12}}
 -- The banner for each celebration, the art under it, its confetti and sound.
@@ -2009,6 +2343,8 @@ local CELEBRATIONS = {
     tied={banner="JOINT 1st PLACE", art="gold"},
     alone={banner="FINISHED!"},
     waiting={banner="FINISHED!"},
+    third={banner="3rd PLACE", art="bronze"},
+    placed={banner="FINISHED!"},
 }
 
 local function arrangeResults()
@@ -2048,9 +2384,9 @@ local function arrangeResults()
         call(label, "SetShadowColor", 0, 0, 0, 1)
     end
     for _,piece in ipairs({view.rays, view.medal, view.medalRank, view.banner, view.bannerSub}) do piece:Hide() end
-    -- The racers in their places (two-player races).
+    -- The racers in their places (two-player races; up to eight in a party race).
     view.standings = {}
-    for index=1,2 do
+    for index=1,Menu.STANDING_ROWS do
         local y = -156 - (index - 1) * 24
         local row = {left=newText(summary, FONT.white, "TOPLEFT", 44, y, ""),
             right=newText(summary, FONT.white, "TOPRIGHT", -44, y, "")}
@@ -2078,7 +2414,8 @@ local function arrangeResults()
     UI.dismissSummaryButton:SetPoint("BOTTOMRIGHT", summary, "BOTTOMRIGHT", -28, 54)
     UI.dismissSummaryButton:SetSize(128, 28)
     UI.restartButton:SetScript("OnClick", function()
-        if UI.multiplayer then Menu.ReplayResults() else UI.Start() end
+        if UI.groupMode then Menu.PartyNext()
+        elseif UI.multiplayer then Menu.ReplayResults() else UI.Start() end
     end)
     local function leave(screen)
         return function()
@@ -2088,10 +2425,13 @@ local function arrangeResults()
     end
     view.resultChangeKart = newButton(summary, "Change Kart", 128, 26, "BOTTOMLEFT", 28, 20, leave("karts"))
     view.resultChangeTrack = newButton(summary, "Change Track", 128, 26, "BOTTOM", 0, 20, function()
-        if UI.multiplayer then Menu.ReturnLobby() else leave("tracks")() end
+        if UI.groupMode then leave("party")()
+        elseif UI.multiplayer then Menu.ReturnLobby() else leave("tracks")() end
     end)
     view.resultHome = newButton(summary, "Main Menu", 128, 26, "BOTTOMRIGHT", -28, 20, function()
-        if UI.multiplayer and not lobbyAction("leave") then return end
+        if UI.groupMode then
+            if not Menu.PartyLeave() then return end
+        elseif UI.multiplayer and not lobbyAction("leave") then return end
         UI.DismissSummary()
         Menu.Show("home")
     end)
@@ -2122,12 +2462,26 @@ local RESULT_ROWS = {
 }
 local function layoutResults(banner, racers)
     local summary, view = UI.summary, Menu.view
-    local rows = RESULT_ROWS[(banner and "banner" or "plain") .. (racers and "Racers" or "")]
+    racers = racers == true and 2 or (racers or 0)
+    local rows = RESULT_ROWS[(banner and "banner" or "plain") .. (racers > 0 and "Racers" or "")]
     local function place(region, y, anchor, x)
         region:ClearAllPoints()
         region:SetPoint(anchor or "TOP", summary, anchor or "TOP", x or 0, y)
     end
-    summary:SetSize(460, banner and CELEBRATION_HEIGHT or RESULT_HEIGHT)
+    -- More than two racers (a party race): closer rows, the lap line under
+    -- them while there is room, and a taller dialog for the rest.
+    local spacing = racers > 4 and 19 or 24
+    local height = banner and CELEBRATION_HEIGHT or RESULT_HEIGHT
+    local lapsY, scoreY, lapsShown = rows[4], rows[5], true
+    if racers > 2 then
+        local after = rows[3] - racers * spacing - 4
+        lapsShown = racers <= 5
+        lapsY = after
+        if lapsShown then after = after - 22 end
+        scoreY = after
+        height = math.max(height, 126 - after)
+    end
+    summary:SetSize(460, height)
     -- Lower, with the banner: the medal over the top edge stays clear of the
     -- window's header.
     summary:ClearAllPoints()
@@ -2141,11 +2495,13 @@ local function layoutResults(banner, racers)
     UI.summaryDetail:SetJustifyH("CENTER")
     setShown(UI.summaryDetail, not racers)
     for index,row in ipairs(view.standings) do
-        place(row.left, rows[3] - (index - 1) * 24, "TOPLEFT", 44)
-        place(row.right, rows[3] - (index - 1) * 24, "TOPRIGHT", -44)
+        place(row.left, rows[3] - (index - 1) * spacing, "TOPLEFT", 44)
+        place(row.right, rows[3] - (index - 1) * spacing, "TOPRIGHT", -44)
     end
-    place(view.resultLaps, rows[4])
-    place(view.resultScore, rows[5])
+    place(view.resultLaps, lapsY)
+    setShown(view.resultLaps, lapsShown)
+    place(view.resultScore, scoreY)
+    setShown(view.resultScore, racers <= 2)
 end
 
 -- Final rows consume the controller's retained results, not the HUD's
@@ -2189,6 +2545,64 @@ local function refreshStandings()
     view.bannerSub:SetText(theirs and theirs.status == "stopped" and (peer .. " did not finish") or
         ("Waiting for " .. peer .. " to finish"))
     return "waiting"
+end
+
+-- A party race's rows: every racer of the grid in reported order, and the
+-- banner's line for this racer's own result. Returns the celebration kind
+-- and how many rows show.
+local function refreshPartyStandings()
+    local view, results = Menu.view, UI.multiplayerResults
+    local rows = type(results) == "table" and results.rows
+    local mine, shown, pending = nil, 0, 0
+    local dt = Physics.FIXED_DT
+    local function nameOf(racer)
+        local name = racer.localPlayer and (Menu.PlayerName() or racer.name) or racer.name
+        return (type(name) == "string" and name or "Racer"):gsub("|", "||")
+    end
+    for index, row in ipairs(view.standings) do
+        local racer = type(rows) == "table" and rows[index]
+        if type(racer) == "table" then
+            shown = shown + 1
+            local rank = racer.rank and ((racer.tie and "=" or "") .. Presentation.ordinal(racer.rank)) or "--"
+            row.left:SetText(rank .. "   " .. nameOf(racer) .. (racer.localPlayer and " |cff9a9a9a(you)|r" or ""))
+            local time
+            if racer.status == "finished" and type(racer.totalTicks) == "number" then
+                time = Menu.formatTime(racer.totalTicks * dt)
+            elseif racer.status == "pending" then
+                pending = pending + 1
+                time = racer.lost and "|cff9a9a9aNo signal|r" or "|cff9a9a9aRacing|r"
+            elseif racer.status == "lost" then time = "|cff9a9a9aLost connection|r"
+            else time = "|cff9a9a9aDid not finish|r" end
+            row.right:SetText(time)
+            color(row.left, racer.localPlayer and GOLD or WHITE)
+            row.left:Show(); row.right:Show()
+            if racer.localPlayer then mine = racer end
+        else row.left:Hide(); row.right:Hide() end
+    end
+    if shown == 0 or not mine or mine.status ~= "finished" or not mine.rank then return nil, shown end
+    if pending > 0 then
+        view.bannerSub:SetText(("%s so far  |  %d still racing"):format(Presentation.ordinal(mine.rank), pending))
+        return "waiting", shown
+    end
+    if shown == 1 then
+        view.bannerSub:SetText("Nobody else raced this one")
+        return "alone", shown
+    end
+    if mine.rank == 1 then
+        if mine.tie then
+            view.bannerSub:SetText("Equal reported times")
+            return "tied", shown
+        end
+        local second = rows[2]
+        if type(second) == "table" and second.status == "finished" then
+            view.bannerSub:SetText(("%.2fs ahead of %s"):format((second.totalTicks - mine.totalTicks) * dt, nameOf(second)))
+        else view.bannerSub:SetText("The only finisher") end
+        return "won", shown
+    end
+    local first = rows[1]
+    view.bannerSub:SetText(("%s of %d  |  %.2fs behind %s"):format(Presentation.ordinal(mine.rank), shown,
+        (mine.totalTicks - first.totalTicks) * dt, nameOf(first)))
+    return mine.rank == 2 and "second" or (mine.rank == 3 and "third" or "placed"), shown
 end
 
 -- Show the celebration `kind` (CELEBRATIONS), its animation starting over
@@ -2257,7 +2671,22 @@ function Menu.RefreshResults()
     view.resultHome:SetText(multiplayer and "Leave Multiplayer" or "Main Menu")
     setEnabled(view.highscoresButton, not multiplayer)
     local kind, placement
-    if multiplayer then
+    local racers = 0
+    if UI.groupMode then
+        -- A party race: the host moves everyone on; anyone may look at the
+        -- lobby or leave the room.
+        local party = Menu.PartyView()
+        local hosting = party and party.role == "host"
+        UI.restartButton:SetText(hosting and "Next Race" or "Play Again")
+        setEnabled(UI.restartButton, hosting and party.canNext == true or false)
+        view.resultChangeTrack:SetText("Lobby")
+        view.resultHome:SetText("Leave Room")
+        setEnabled(view.resultChangeTrack, true)
+        setEnabled(view.resultHome, true)
+        kind, racers = refreshPartyStandings()
+        view.resultScore:SetText("")
+    elseif multiplayer then
+        racers = 2
         setEnabled(UI.restartButton, commands and room and (host and session.canRematch == true or guest))
         setEnabled(view.resultChangeTrack, commands and room and (guest or host and session.canChangeMap == true))
         setEnabled(view.resultHome, commands)
@@ -2275,7 +2704,7 @@ function Menu.RefreshResults()
     end
     color(view.resultScore, not multiplayer and type(UI.scoreResult) == "table" and UI.scoreResult.saved == true
         and GOLD or {0.5, 0.5, 0.5})
-    layoutResults(kind ~= nil, multiplayer and view.standings[1].left:IsShown() or false)
+    layoutResults(kind ~= nil, multiplayer and view.standings[1].left:IsShown() and math.max(racers, 1) or 0)
     if kind and not multiplayer then call(view.highscoresButton, "LockHighlight")
     else call(view.highscoresButton, "UnlockHighlight") end
     if Menu.celebration.kind ~= kind then
@@ -2381,7 +2810,7 @@ function Menu.RefreshRaceHud()
     view.best:SetText(bestText)
     local gates = UI.track and UI.track.gates
     local gate = ""
-    if UI.gridStaged then gate="Both karts ready | Stop / Esc: leave"
+    if UI.gridStaged then gate=UI.groupMode and "Everyone on the line | Stop / Esc: sit out" or "Both karts ready | Stop / Esc: leave"
     elseif race and status ~= "finished" and gates and gates[nextGate] then
         gate = "Next gate: " .. gates[nextGate].name
     end
@@ -2461,7 +2890,11 @@ end
 function Menu.Show(screen)
     if Menu.disabled or not Menu.root then return end
     if screen and (UI.active or UI.gridStaged) then screen = nil end -- never cover a live run/grid
-    if screen and screen ~= "multiplayer" and UI.multiplayer then screen = "multiplayer" end
+    if UI.groupMode then
+        -- In a party room: its screen, or the karts (the lobby lets a racer
+        -- change kart). Only Leave leaves the room.
+        if screen and screen ~= "party" and screen ~= "karts" then screen = "party" end
+    elseif screen and screen ~= "multiplayer" and UI.multiplayer then screen = "multiplayer" end
     local lists = Menu.view
     if screen == "tracks" and Menu.screen ~= "tracks" and lists.trackList then
         lists.trackList.cup, lists.trackList.page = nil, nil   -- open on the chosen track's cup and page
@@ -2599,6 +3032,7 @@ function Menu.Create(ui)
     buildTracks()
     buildKarts()
     buildMultiplayer()
+    buildParty()
     buildHelp()
     buildSettings()
     applyScale()

@@ -43,4 +43,11 @@ TransportProbe.lua
 SessionTransport.lua
 GroupProbe.lua
 ScoreChannelProbe.lua
+Throttle.lua
+Telemetry.lua
+Ghost.lua
+RoomProtocol.lua
+Room.lua
+PartyRace.lua
+GroupRace.lua
 Core.lua

@@ -7,6 +7,7 @@ AK.events = {}
 local eventFrame = CreateFrame("Frame")
 AK.TransportProbe.Init(eventFrame) -- Reuse bootstrap; no network registration/traffic on load.
 AK.SessionTransport.Init(eventFrame) -- Exclusive lease; menu actions opt in later.
+if AK.GroupRace then AK.GroupRace.Init(eventFrame) end -- Party races share the lease while in a room.
 if AK.GroupProbe then AK.GroupProbe.Init(eventFrame) end -- Explicit finite diagnostic only.
 AK.ScoreChannelProbe.Init(eventFrame) -- Explicit channel check; no score publishing.
 local failures = {}
@@ -35,6 +36,18 @@ eventFrame:SetScript("OnEvent",function(_,event,...)
                     return AK.UI.MultiplayerAction(name,...)
                 end})
         end
+        -- Party races: listen for rooms announced in the group (no traffic
+        -- until the player opens or joins one), and give the menus their bridge.
+        if AK.GroupRace then
+            AK.GroupRace.Enable()
+            if AK.Menu and type(AK.Menu.SetPartyBridge)=="function" then
+                AK.Menu.SetPartyBridge({view=AK.GroupRace.GetView,
+                    action=function(name,...)
+                        if type(AK.UI.PartyAction)~="function" then return false,"unavailable" end
+                        return AK.UI.PartyAction(name,...)
+                    end})
+            end
+        end
         eventFrame:UnregisterEvent("ADDON_LOADED")
     elseif event == "CHAT_MSG_ADDON_LOGGED" then
         AK.TransportProbe.Message(...)
@@ -61,6 +74,8 @@ SlashCmdList.AZEROTHKART = function(message)
         AK.UI.PerformanceCommand(argument)
     elseif command == "net" then
         AK.TransportProbe.Command(argument)
+    elseif command == "party" then
+        if AK.GroupRace then AK.GroupRace.Report() end
     elseif command == "scores" then
         if AK.ScoreSharing and (argument=="" or argument=="status") then AK.ScoreSharing.Report()
         else AK.ScoreChannelProbe.Command(argument) end

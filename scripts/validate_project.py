@@ -125,6 +125,10 @@ REQUIRED=[
  'tests/test_input.lua','tests/test_loop.lua','tests/test_ui.lua','tests/test_handling.lua','scripts/test_lua.py',
  'requirements-dev.txt','docs/experiments/network-ledger.csv',
  'scripts/install_local.ps1','tests/test_install_local.ps1',
+ 'addon/AzerothKart/Throttle.lua','addon/AzerothKart/Telemetry.lua','addon/AzerothKart/Ghost.lua',
+ 'addon/AzerothKart/RoomProtocol.lua','addon/AzerothKart/Room.lua','addon/AzerothKart/PartyRace.lua',
+ 'addon/AzerothKart/GroupRace.lua','tests/test_throttle.lua','tests/test_telemetry.lua','tests/test_ghost.lua',
+ 'tests/test_room_protocol.lua','tests/test_room.lua','tests/test_party_race.lua','tests/test_group_race.lua',
 ]
 errors=[]
 for name in REQUIRED:
@@ -136,7 +140,7 @@ for tocname in ('AzerothKart.toc','AzerothKart_Camelot.toc'):
  if '## Interface: 16001' not in lines: errors.append(f'{tocname}: unexpected interface')
  if '## SavedVariables: AzerothKartDB' not in lines: errors.append(f'{tocname}: missing SavedVariables')
  loads=[x.strip() for x in lines if x.strip() and not x.startswith('##')]
- if loads!=['Track.lua','MirageRaceway.lua','Circuit.lua','CapitalCities.lua','Dungeon.lua','LayeredTrack.lua','ScarletCrusade.lua','Battlegrounds.lua','ArathiGrass.lua','Courses.lua','Physics.lua','Input.lua','Loop.lua','Performance.lua','Presentation.lua','Checkpoints.lua','Laps.lua','Race.lua','Highscores.lua','SoloRecords.lua','ScoreSync.lua','ScoreDiscovery.lua','ScoreSharing.lua','UI.lua','Menu.lua','RaceProtocol.lua','PeerSession.lua','ClockProtocol.lua','StartClock.lua','RaceStart.lua','LiveProtocol.lua','LiveRace.lua','RaceGrid.lua','NetworkProbe.lua','TransportProbe.lua','SessionTransport.lua','GroupProbe.lua','ScoreChannelProbe.lua','Core.lua']:
+ if loads!=['Track.lua','MirageRaceway.lua','Circuit.lua','CapitalCities.lua','Dungeon.lua','LayeredTrack.lua','ScarletCrusade.lua','Battlegrounds.lua','ArathiGrass.lua','Courses.lua','Physics.lua','Input.lua','Loop.lua','Performance.lua','Presentation.lua','Checkpoints.lua','Laps.lua','Race.lua','Highscores.lua','SoloRecords.lua','ScoreSync.lua','ScoreDiscovery.lua','ScoreSharing.lua','UI.lua','Menu.lua','RaceProtocol.lua','PeerSession.lua','ClockProtocol.lua','StartClock.lua','RaceStart.lua','LiveProtocol.lua','LiveRace.lua','RaceGrid.lua','NetworkProbe.lua','TransportProbe.lua','SessionTransport.lua','GroupProbe.lua','ScoreChannelProbe.lua','Throttle.lua','Telemetry.lua','Ghost.lua','RoomProtocol.lua','Room.lua','PartyRace.lua','GroupRace.lua','Core.lua']:
   errors.append(f'{tocname}: unexpected source load order: {loads}')
  for f in loads:
   if not (ADDON/f).is_file():errors.append(f'{tocname}: missing {f}')

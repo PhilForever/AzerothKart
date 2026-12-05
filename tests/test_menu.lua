@@ -278,8 +278,10 @@ withMock({schemaVersion=1, custom={keep=true}}, function(env, UI, Menu)
     -- A two-floor course's four pooled roofs and its guiding arrow, and a
     -- tiled course's three pooled tiles, are created with the window (hidden on
     -- every other course).
-    assert(UI.objects.frames == 121 and UI.objects.textures == 233 and UI.objects.fontStrings == 232,
-        ("explicit budget 121/233/232, got %d/%d/%d"):format(UI.objects.frames, UI.objects.textures,
+    -- Party races: seven pooled racers (a kart and a name tag each), the lobby
+    -- screen (a card, ten buttons, 32 labels) and six more result rows.
+    assert(UI.objects.frames == 133 and UI.objects.textures == 240 and UI.objects.fontStrings == 283,
+        ("explicit budget 133/240/283, got %d/%d/%d"):format(UI.objects.frames, UI.objects.textures,
             UI.objects.fontStrings))
     assert(AzerothKartDB.preferences == nil, "creation saves nothing")
     local before = counts(env)
@@ -295,9 +297,11 @@ withMock({schemaVersion=1, custom={keep=true}}, function(env, UI, Menu)
     for _,button in ipairs(Menu.view.homeButtons) do labels[#labels + 1] = button.text end
     local experimental = Menu.bridge and type(Menu.bridge.action) == "function"
     local mpLabel = experimental and "Multiplayer |cffff8c26(experimental)|r" or "Multiplayer |cffff8c26(soon)|r"
+    -- With party races wired, the button is plain "Multiplayer" and opens their screen.
+    if Menu.partyBridge then mpLabel = "Multiplayer" end
     assert(table.concat(labels, ",") == "Single Player," .. mpLabel .. ",Garage,How to Play,Settings,Highscores",
         "the main menu offers clear choices: " .. table.concat(labels, ","))
-    for _,screen in ipairs({"multiplayer", "help", "settings", "garage", "tracks", "karts", "highscores", "home"}) do
+    for _,screen in ipairs({"multiplayer", "party", "help", "settings", "garage", "tracks", "karts", "highscores", "home"}) do
         Menu.Show(screen)
         assert(Menu.screen == screen and Menu.screens[screen]:IsShown(), screen .. " shows")
         local shown, seen = 0, {}
@@ -1114,6 +1118,7 @@ end)
 -- A read-only/absent bridge never enables a command ------------------------------
 withMock(nil, function(env, UI, Menu)
     Menu.SetSessionBridge(nil)
+    Menu.SetPartyBridge(nil) -- without party races the button opens the two-player screen
     UI.Toggle()
     click(Menu.view.homeButtons[2])
     local view = Menu.view

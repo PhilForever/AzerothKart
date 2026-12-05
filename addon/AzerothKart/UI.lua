@@ -21,6 +21,9 @@ local UI = {
 }
 AK.UI = UI
 local render, pollLive, finishLive, applyLiveView
+-- Party races (GroupRace.lua): up to seven other racers on the canvas.
+local pollGroup, renderRacers
+local MAX_RACERS = 7
 local function resetRemotePosition()
     UI.remoteX,UI.remoteY,UI.remoteOffsetX,UI.remoteOffsetY,UI.remotePositionAt=nil,nil,nil,nil,nil
     UI.remoteBlockedSince=nil
@@ -319,7 +322,7 @@ local function refreshSummary()
     local resultsKey=""
     if results and type(results.rows)=="table" then
         resultsKey=tostring(results.session)..":"..tostring(results.complete)
-        for index=1,2 do
+        for index=1,UI.groupMode and 8 or 2 do
             local row=results.rows[index]
             if type(row)=="table" then
                 resultsKey=resultsKey..":"..tostring(row.name)..":"..tostring(row.status)
@@ -332,10 +335,15 @@ local function refreshSummary()
         UI.summaryResultsKey=resultsKey
         local sprint = race.targetLaps == 1
         if UI.multiplayer and results and type(results.rows)=="table" then
-            UI.summaryTitle:SetText(results.complete and "LOCAL PLACEMENTS — UNVERIFIED" or
-                (race.status=="finished" and "FINISHED — WAITING FOR FRIEND" or "MULTIPLAYER RESULTS"))
+            if UI.groupMode then
+                UI.summaryTitle:SetText(results.complete and "RACE RESULTS" or
+                    (race.status=="finished" and "FINISHED — OTHERS STILL RACING" or "RACE RESULTS SO FAR"))
+            else
+                UI.summaryTitle:SetText(results.complete and "LOCAL PLACEMENTS — UNVERIFIED" or
+                    (race.status=="finished" and "FINISHED — WAITING FOR FRIEND" or "MULTIPLAYER RESULTS"))
+            end
             local lines={}
-            for index=1,2 do
+            for index=1,UI.groupMode and 8 or 2 do
                 local row=results.rows[index]
                 if type(row)=="table" then
                     local rank=row.rank and ((row.tie and "=" or "")..tostring(row.rank)) or "—"
@@ -370,8 +378,9 @@ local function refreshSummary()
                     race.laps.currentLapTicks*Physics.FIXED_DT,bestLapText(race.laps)))
             end
         end
-        UI.summaryHint:SetText(UI.multiplayer and "Local observations | Unverified placements" or
-            "Restart or close results to view the track")
+        UI.summaryHint:SetText(UI.groupMode and "Times as each racer's own client reports them" or
+            (UI.multiplayer and "Local observations | Unverified placements" or
+            "Restart or close results to view the track"))
     end
     if AK.Menu and type(AK.Menu.RefreshResults)=="function" then AK.Menu.RefreshResults() end
     UI.summary:Show()
@@ -407,7 +416,8 @@ local function refreshHud()
         UI.hud:SetText("Starting grid | Simulation and race clock begin at GO")
         UI.lapHud:SetText("Laps: 0 | Current: 0.00s")
         UI.checkpointHud:SetText("Hold W/Up for GO | Stop / Esc: leave")
-        UI.driftHud:SetText("Both karts are staged | Waiting for the shared start")
+        UI.driftHud:SetText(UI.groupMode and "Everyone is on the start line | Waiting for the shared start"
+            or "Both karts are staged | Waiting for the shared start")
         if AK.Menu then AK.Menu.Sync() end
         return
     end
@@ -489,8 +499,29 @@ function UI.ReleaseInput()
 end
 
 function UI.Stop(reason)
-    local pending=pendingNativeLive()
-    if UI.liveArmed or UI.liveActive or (UI.multiplayer and UI.liveSession) or pending then
+    local pending=not UI.groupMode and pendingNativeLive()
+    if UI.groupMode then
+        -- A party race: Stop ends this client's run (or its place on the
+        -- start line) and keeps it in the room. Only Leave leaves the room.
+        local party=AK.GroupRace
+        if party and (UI.liveArmed or UI.liveActive or UI.gridStaged) then
+            UI.active,UI.liveActive,UI.gridStaged = false,false,false
+            UI.ReleaseInput()
+            local view=party.GetView()
+            if view.phase=="racing" or view.phase=="starting" then
+                party.StopRun(reason=="Game interrupted by combat" and "combat" or "stopped")
+            elseif UI.liveArmed then party.Ready(false) end
+            if reason=="PLAYER_LEAVING_WORLD" or reason=="PLAYER_LOGOUT" then party.LeaveRoom("world") end
+            UI.liveArmed=false
+            view=party.GetView()
+            if view.live and applyLiveView then
+                applyLiveView(view.live)
+                UI.result={status=UI.race.status,reason=reason or "Stopped",tick=UI.state.tick,
+                    totalTicks=UI.race.totalTicks,completedLaps=UI.laps.completedLaps,resultVerified=false}
+            end
+            UI.multiplayerResults=view.results or UI.multiplayerResults
+        end
+    elseif UI.liveArmed or UI.liveActive or (UI.multiplayer and UI.liveSession) or pending then
         UI.liveSession=UI.liveSession or (pending and pending.session)
         UI.active,UI.liveArmed,UI.liveActive,UI.gridStaged = false,false,false,false
         UI.ReleaseInput() -- release before a paced Leave checks the local-drive guard
@@ -533,8 +564,9 @@ function UI.Stop(reason)
     -- Inactive OnUpdate does no work; a fresh Start creates a new clock.
     refreshHud()
     refreshSummary()
-    if UI.status then UI.status:SetText(UI.stopReason .. (UI.multiplayer and
-        " | Multiplayer ended | Return to lobby or Leave Multiplayer" or " | Start a new run or choose a track")) end
+    if UI.status then UI.status:SetText(UI.stopReason .. (UI.groupMode and " | Still in the party room" or
+        (UI.multiplayer and " | Multiplayer ended | Return to lobby or Leave Multiplayer"
+        or " | Start a new run or choose a track"))) end
     if UI.startButton then UI.startButton:Enable() end
     if UI.stopButton then UI.stopButton:Disable() end
     if UI.trackButton then UI.trackButton:Enable() end
@@ -1339,6 +1371,7 @@ function UI.SelectKart(id)
     render()
     if UI.kartButton then UI.kartButton:SetText(kartLabel()) end
     if AK.Menu then AK.Menu.OnKartChanged() end -- remember a deliberate choice
+    if selected and UI.groupMode and AK.GroupRace then AK.GroupRace.SetKart(id) end
     return selected
 end
 
@@ -1661,8 +1694,122 @@ local function renderOpponent()
     end
 end
 
+-- One other racer of a party race into pool entry `entry`: its kart's sheet
+-- (loaded once per kart, the cyan primitive if refused), the frame for its
+-- heading, and its name over it; off the canvas, the name alone along the
+-- edge toward it with the distance. `racer` is nil on the start line.
+local function drawRacer(entry,index,pose,kartId,name,racer)
+    local piece,tag=entry.kart,entry.tag
+    kartId=type(kartId)=="string" and kartId or "basic"
+    if entry.assetId~=kartId then
+        entry.assetId,entry.frame,entry.phase=kartId,nil,nil
+        local sprite=Presentation.KART_SPRITES[kartId]
+        if sprite and applyKartSprite(sprite,0,nil,piece) then
+            entry.sprite,entry.frame,entry.rotation=sprite,sprite.frames and 0 or nil,true
+        else
+            entry.sprite=nil
+            if type(piece.SetTexCoord)=="function" then pcall(piece.SetTexCoord,piece,0,1,0,1) end
+            if type(piece.SetVertexColor)=="function" then pcall(piece.SetVertexColor,piece,1,1,1,1) end
+            entry.rotation=type(piece.SetRotation)=="function" and pcall(piece.SetRotation,piece,0)
+            piece:SetColorTexture(0.18,0.85,1,1)
+        end
+    end
+    local sprite=entry.sprite
+    local wx,wy,heading,level=pose.x,pose.y,pose.heading,pose.level or 0
+    local x,y=Presentation.project(UI.view,wx,wy)
+    local scale=UI.view.scale
+    local width,height=sprite and sprite.quadWidth or 36,sprite and sprite.quadHeight or 36
+    local cx,cy=x+(sprite and sprite.pivotX or 0)*scale,y+(sprite and sprite.pivotY or 0)*scale
+    local visible=cx>=width*scale/2 and cx<=800-width*scale/2 and cy>=height*scale/2 and cy<=480-height*scale/2
+    local faded=racer and (racer.out or racer.stale)
+    if visible then
+        piece:SetSize((sprite and sprite.quadWidth or 17)*scale,(sprite and sprite.quadHeight or 31)*scale)
+        piece:ClearAllPoints()
+        piece:SetPoint("CENTER",UI.canvas,"BOTTOMLEFT",cx,cy)
+        if sprite and sprite.frames then
+            local frame=Presentation.kartFrame(sprite,heading)
+            local phase=0
+            if sprite.wings and racer and racer.status=="running" and not faded and UI.state then
+                -- Each winged racer beats on the race's clock, out of step with the others.
+                phase=Presentation.wingPhase(sprite,UI.state.tick*Physics.FIXED_DT+sprite.wings.beat*index/MAX_RACERS,
+                    racer.boosting==true)
+            end
+            if frame~=entry.frame or phase~=(entry.phase or 0) then
+                entry.frame,entry.phase=frame,phase
+                piece:SetTexCoord(Presentation.kartFrameCoords(sprite,frame,phase))
+            end
+        elseif entry.rotation then
+            entry.rotation=pcall(piece.SetRotation,piece,heading-math.pi/2)
+        end
+        -- Under the roofs on the ground, over them on floor 1 or a ramp.
+        local sublevel=0
+        if Track.layered then
+            sublevel=(Presentation.drawnHigh(Track,wx,wy,level) and KART_LAYERS.high or KART_LAYERS.low).kart
+        end
+        if (entry.sublevel or 0)~=sublevel and type(piece.SetDrawLayer)=="function"
+            and pcall(piece.SetDrawLayer,piece,"OVERLAY",sublevel) then entry.sublevel=sublevel end
+        piece:SetAlpha(faded and 0.35 or 1)
+        piece:Show()
+    else piece:Hide() end
+    local label=type(name)=="string" and name or "Racer"
+    local caption=label
+    local tagX,tagY=cx,cy+height*scale/2+4
+    if not visible then
+        local mine=UI.gridStaged and UI.gridView and UI.gridView.localPose or UI.state
+        -- Tens of units: the text changes a few times a second, not every frame.
+        local away=math.floor(math.sqrt((wx-mine.x)^2+(wy-mine.y)^2)/10+0.5)*10
+        tagX,tagY=math.max(70,math.min(730,cx)),math.max(8,math.min(456,cy))
+        if entry.away~=away or entry.awayOf~=label then
+            entry.away,entry.awayOf,entry.awayText=away,label,("%s (%d away)"):format(label,away)
+        end
+        caption=entry.awayText
+    end
+    if racer and racer.lost then caption=label.." (lost)" end
+    if caption~=entry.shownCaption then
+        entry.shownCaption=caption
+        tag:SetText(caption)
+    end
+    tag:ClearAllPoints()
+    tag:SetPoint("BOTTOM",UI.canvas,"BOTTOMLEFT",tagX,tagY)
+    if type(tag.SetAlpha)=="function" then tag:SetAlpha(faded and 0.45 or 1) end
+    tag:Show()
+end
+
+-- The other racers of a party race: on the start line before GO, then where
+-- GroupRace's view draws them. Display only; a pool of MAX_RACERS made once.
+renderRacers = function()
+    local pool=UI.racers
+    if not pool then return end
+    local shown=0
+    if UI.groupMode and UI.multiplayer then
+        local grid=UI.gridStaged and UI.gridView
+        if grid and type(grid.racers)=="table" and type(grid.poses)=="table" then
+            for slot,entry in ipairs(grid.racers) do
+                if slot~=grid.slot and shown<#pool and grid.poses[slot] then
+                    shown=shown+1
+                    drawRacer(pool[shown],shown,grid.poses[slot],entry.kartId,entry.name,nil)
+                end
+            end
+        elseif UI.liveView and type(UI.liveView.racers)=="table" then
+            for _,racer in ipairs(UI.liveView.racers) do
+                if shown<#pool and racer.x then
+                    shown=shown+1
+                    drawRacer(pool[shown],shown,racer,racer.kartId,racer.name,racer)
+                end
+            end
+        end
+    end
+    for index=shown+1,#pool do
+        local entry=pool[index]
+        if entry.visible~=false then entry.kart:Hide(); entry.tag:Hide() end
+        entry.visible=false
+    end
+    for index=1,shown do pool[index].visible=true end
+end
+
 render = function()
     local alpha = UI.active and UI.clock and UI.clock.accumulator/UI.clock.dt or 1
+    if alpha > 1 then alpha = 1 end -- a party race catching up after a stall
     local gridPose=UI.gridStaged and UI.gridView and UI.gridView.localPose
     local x,y,heading
     if gridPose then x,y,heading=gridPose.x,gridPose.y,gridPose.heading
@@ -1732,6 +1879,7 @@ render = function()
         tintKart(tint)
     end
     renderOpponent()
+    renderRacers()
     refreshMeter()
     refreshCheckpoints()
     refreshCountdown()
@@ -1835,6 +1983,18 @@ function UI.Create()
     UI.opponentTag = text(UI.canvas,"BOTTOM",0,0,"",
         _G.GameFontHighlightSmallOutline ~= nil and "GameFontHighlightSmallOutline" or "GameFontHighlightSmall")
     UI.opponentTag:Hide()
+    -- The other racers of a party race: MAX_RACERS karts and name tags, once.
+    UI.racers = {}
+    for index=1,MAX_RACERS do
+        local piece = texture(UI.canvas,"OVERLAY")
+        piece:SetColorTexture(0.18,0.85,1,1)
+        piece:Hide()
+        local tag = text(UI.canvas,"BOTTOM",0,0,"",
+            _G.GameFontHighlightSmallOutline ~= nil and "GameFontHighlightSmallOutline" or "GameFontHighlightSmall")
+        tag:Hide()
+        UI.racers[index] = {kart=piece,tag=tag,visible=false,
+            rotation=type(piece.SetRotation)=="function" and pcall(piece.SetRotation,piece,0)}
+    end
     createEffects(UI.canvas)
     layoutTrack()
     UI.state = Physics.new(Track)
@@ -2037,14 +2197,16 @@ finishLive = function(reason)
     UI.stopReason=reason or "Experimental race ended"
     UI.result={status=UI.race.status,reason=UI.stopReason,tick=UI.state.tick,
         totalTicks=UI.race.totalTicks,completedLaps=UI.laps.completedLaps,resultVerified=false}
-    if AK.SessionTransport then
-        local view=AK.SessionTransport.GetView()
+    local source=UI.groupMode and AK.GroupRace or AK.SessionTransport
+    if source then
+        local view=source.GetView()
         UI.multiplayerResults=view.results or UI.multiplayerResults
     end
     render()
     refreshHud()
     refreshSummary()
-    UI.status:SetText(UI.stopReason .. " | Experimental result, unverified")
+    UI.status:SetText(UI.stopReason .. (UI.groupMode and " | Watching the others | Times are each racer's own report"
+        or " | Experimental result, unverified"))
     UI.startButton:Disable()
     UI.restartButton:Disable()
     UI.stopButton:Disable()
@@ -2141,7 +2303,187 @@ pollLive = function()
     end
 end
 
+-- Party races. The menus call these by name through their bridge; the room,
+-- its messages and the race belong to GroupRace.lua. Ready is the one action
+-- with a local side: it loads the room's course and checks that the keyboard
+-- can be taken at GO.
+local function leaveGroupMode()
+    UI.groupMode=false
+    UI.liveArmed,UI.liveActive,UI.gridStaged=false,false,false
+    UI.multiplayer,UI.liveSession,UI.liveView,UI.multiplayerResults,UI.gridView=false,nil,nil,nil,nil
+    UI.startButton:Enable(); UI.restartButton:Enable(); UI.trackButton:Enable()
+    if UI.kartButton then UI.kartButton:Enable(); UI.kartButtonActive=false end
+    renderRacers()
+end
+
+function UI.PartyAction(action,...)
+    local party=AK.GroupRace
+    if not party then return false,"unavailable" end
+    if action=="leave" then
+        if not UI.groupMode then return false,"inactive" end
+        if UI.active or UI.liveArmed or UI.gridStaged then UI.Stop("Stopped") end
+        party.LeaveRoom()
+        UI.DismissSummary()
+        leaveGroupMode()
+        return true
+    end
+    if UI.active then return false,"local_drive" end
+    if not UI.window or not UI.window:IsShown() then return false,"window_hidden" end
+    if inCombat() then return false,"combat" end
+    local accepted,reason
+    if action=="host" or action=="join" then
+        if UI.groupMode or UI.multiplayer or UI.liveArmed or livePending() or pendingNativeLive() then return false,"busy" end
+        if action=="host" then accepted,reason=party.Host((...),UI.kartId or "basic")
+        else accepted,reason=party.Join((...),UI.kartId or "basic") end
+        if accepted then
+            UI.groupMode=true
+            UI.liveArmed,UI.liveActive,UI.liveSession=false,false,nil
+            UI.multiplayer,UI.liveView,UI.multiplayerResults=false,nil,nil
+            UI.gridStaged,UI.gridView=false,nil
+        end
+        return accepted,reason
+    end
+    if not UI.groupMode then return false,"inactive" end
+    if action=="ready" then
+        local ready=...
+        if type(ready)~="boolean" then return false,"ready" end
+        if ready then
+            local eligible,why=captureEligibility()
+            if not eligible then return false,why end
+            local view=party.GetView()
+            local id=view.offer and view.offer.trackId
+            if view.phase~="lobby" or not view.canSetReady then
+                return false,view.compatible==false and "incompatible" or "invalid_phase"
+            end
+            if not Courses.multiplayer(id) then return false,"track" end
+            liveTrackSelection=id
+            local loaded,selected=pcall(UI.SelectTrack,id)
+            liveTrackSelection=nil
+            if not loaded or not selected then return false,"track_unavailable" end
+        end
+        accepted,reason=party.Ready(ready)
+        if accepted then
+            UI.liveArmed=ready
+            UI.liveSession=ready and party.GetView().session or nil
+        end
+    elseif action=="start" then
+        if not UI.liveArmed then return false,"not_armed" end
+        accepted,reason=party.Start()
+    elseif action=="track" then accepted,reason=party.SetTrack((...))
+    elseif action=="next" then
+        accepted,reason=party.NextRound((...))
+        if accepted then
+            UI.liveArmed,UI.liveActive,UI.gridStaged,UI.liveSession=false,false,false,nil
+            UI.multiplayer,UI.liveView,UI.multiplayerResults=false,nil,nil
+            UI.DismissSummary()
+            UI.startButton:Enable(); UI.trackButton:Enable()
+            if UI.kartButton then UI.kartButton:Enable(); UI.kartButtonActive=false end
+            renderRacers()
+        end
+    else return false,"action" end
+    return accepted,reason
+end
+
+pollGroup = function()
+    local party=AK.GroupRace
+    if not party then leaveGroupMode(); return end
+    local view=party.GetView()
+    if view.phase=="idle" then
+        -- The room is gone: closed by its host, timed out, or the group left.
+        if UI.gridStaged then UI.Stop("The room closed") end
+        local results=UI.multiplayerResults
+        leaveGroupMode()
+        UI.groupClosed=view.closed and view.closed.reason or "closed"
+        if UI.race and UI.race.status~="countdown" and UI.race.status~="running" and results then
+            -- Keep the last results on screen; they are read without a room.
+            UI.multiplayerResults=results
+        end
+        if AK.Menu and type(AK.Menu.OnPartyClosed)=="function" then AK.Menu.OnPartyClosed(UI.groupClosed) end
+        return
+    end
+    if UI.multiplayer then UI.multiplayerResults=view.results or UI.multiplayerResults end
+    -- The room took this client's ready back (another course, a new round).
+    if UI.liveArmed and view.phase=="lobby" and not view.localReady then UI.liveArmed,UI.liveSession=false,nil end
+    local grid,live=view.grid,view.live
+    if UI.liveArmed and view.phase=="starting" and grid and grid.staged and grid.localPose then
+        local eligible,why=captureEligibility()
+        if not eligible then
+            if why=="combat" then UI.InterruptCombat() else UI.Stop("Live start unavailable") end
+            return
+        end
+        UI.gridView=grid
+        if not UI.gridStaged then
+            UI.gridStaged,UI.multiplayer=true,true
+            UI.liveSession=view.session
+            UI.state=Physics.new(Track)
+            UI.previousState=UI.state
+            UI.laps=Laps.new(Track,Checkpoints,0)
+            UI.checkpoints=UI.laps.checkpoints
+            UI.race,UI.clock=nil,nil
+            UI.soloRun,UI.scoreResult=nil,nil
+            UI.result,UI.summaryRace,UI.dismissedSummaryRace=nil,nil,nil
+            UI.liveView,UI.multiplayerResults=nil,nil
+            UI.summary:Hide()
+            resetEffects()
+            UI.ReleaseInput()
+            UI.window:SetPropagateKeyboardInput(false)
+            UI.window:EnableKeyboard(true)
+            UI.startButton:Disable(); UI.stopButton:Enable(); UI.trackButton:Disable(); UI.kartButton:Disable()
+            UI.kartButtonActive=true
+            UI.status:SetText("Start line | Hold W/Up for GO | Stop / Esc: sit this race out")
+        end
+        render()
+        refreshHud()
+    elseif UI.gridStaged and view.phase~="starting" and view.phase~="racing" then
+        UI.Stop("Start session ended"); return
+    end
+    if live and view.phase=="racing" and (UI.liveArmed or UI.gridStaged) and not UI.liveActive then
+        local eligible=captureEligibility()
+        if not eligible or live.trackId~=UI.trackId then UI.Stop("Live start unavailable"); return end
+        applyLiveView(live)
+        local staged=UI.gridStaged
+        UI.multiplayer,UI.liveActive,UI.active,UI.liveArmed,UI.gridStaged=true,true,true,false,false
+        UI.liveSession=view.session
+        UI.result,UI.summaryRace,UI.dismissedSummaryRace=nil,nil,nil
+        UI.hudElapsed=0
+        UI.performance=UI.performanceEnabled and Performance.new() or nil
+        UI.summary:Hide()
+        -- Keys held on the start line stay held through GO.
+        if not staged then
+            UI.ReleaseInput()
+            UI.window:SetPropagateKeyboardInput(false)
+            UI.window:EnableKeyboard(true)
+        end
+        UI.stopReason="Party race"
+        UI.startButton:Disable(); UI.stopButton:Enable(); UI.trackButton:Disable()
+        render()
+        refreshHud()
+        UI.status:SetText(("Party race | %d racers | Stop / Esc: end your run"):format(live.count or 1))
+    elseif UI.multiplayer and live and not UI.active then
+        -- This client's run is over: keep watching the others.
+        UI.liveView=live
+        renderRacers()
+    end
+    if UI.multiplayer and not UI.active and not UI.gridStaged and view.phase=="lobby" then
+        -- The host moved everyone on to another race: back to the lobby.
+        UI.multiplayer,UI.liveView,UI.liveSession=false,nil,nil
+        UI.DismissSummary()
+        UI.multiplayerResults=nil
+        UI.startButton:Enable(); UI.trackButton:Enable()
+        if UI.kartButton then UI.kartButton:Enable(); UI.kartButtonActive=false end
+        renderRacers()
+        if AK.Menu and type(AK.Menu.OnPartyRound)=="function" then AK.Menu.OnPartyRound() end
+    end
+    if UI.multiplayer and not UI.active then
+        UI.startButton:Disable(); UI.trackButton:Disable(); UI.kartButton:Disable()
+        refreshSummary()
+    end
+end
+
 function UI.Start()
+    if UI.groupMode then
+        refuseStart("Leave the party room before a solo run"); return
+    end
     if UI.multiplayer then
         refuseStart("Return to the multiplayer lobby, or Leave Multiplayer first"); return
     end
@@ -2222,7 +2564,10 @@ local function step(dt)
 end
 
 function UI.OnUpdate(elapsed)
-    if not UI.active then pollLive(); return end
+    if not UI.active then
+        if UI.groupMode then pollGroup() else pollLive() end
+        return
+    end
     if inCombat() then UI.InterruptCombat(); return end
     if GetCurrentKeyBoardFocus() then UI.Stop("Text input has focus"); return end
     if type(IsGameWindowFocused) == "function" and not IsGameWindowFocused() then
@@ -2236,12 +2581,14 @@ function UI.OnUpdate(elapsed)
     local steps
     if UI.liveActive then
         Input.sample(UI.keys,UI.input)
-        local live,reason=AK.SessionTransport.AdvanceLive(UI.input)
+        local live,reason=(UI.groupMode and AK.GroupRace or AK.SessionTransport).AdvanceLive(UI.input)
         if not live then UI.Stop(reason or "Live update failed"); return end
         local previousTick=UI.state.tick
         applyLiveView(live)
         steps=UI.state.tick-previousTick
-        if live.phase~="running" then finishLive(live.reason or "Local finish — waiting for friend"); return end
+        if live.phase~="running" then
+            finishLive(live.reason or (UI.groupMode and "Finished" or "Local finish — waiting for friend")); return
+        end
     else
         local droppedBefore = UI.clock.droppedSeconds
         steps = Loop.advance(UI.clock,elapsed,step)
