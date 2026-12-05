@@ -539,9 +539,13 @@ function Menu.partyPresentation(view, trackNameOf, kartNameOf)
         end
         for index, announced in ipairs(type(view.rooms) == "table" and view.rooms or {}) do
             if index <= 3 then
-                copy.rooms[index] = {host=announced.host, enabled=not announced.full and view.inGroup == true
-                    and view.busy ~= true, label=("Join %s - %s (%d)"):format(tostring(announced.host),
-                    trackNameOf(announced.trackId), announced.count or 0)}
+                -- The host's name always; the course while the button has room for it.
+                local label = "Join " .. tostring(announced.host)
+                local long = ("%s - %s"):format(label, trackNameOf(announced.trackId))
+                if announced.full then label, long = label .. " (full)", long .. " (full)" end
+                if #long <= 40 then label = long end
+                copy.rooms[index] = {host=announced.host, label=label, trackId=announced.trackId,
+                    count=announced.count or 0, enabled=not announced.full and view.inGroup == true and view.busy ~= true}
             end
         end
         copy.notice = type(view.closed) == "table" and PARTY_CLOSED[view.closed.reason] or ""
@@ -1860,7 +1864,7 @@ local function buildParty()
         .. "its own client's report. Stop or Esc ends your run; you stay in the room for the next race."), 296)
     view.partyDuel = newButton(box, "Two-player duel by name", 300, 26, "TOPLEFT", 40, -470,
         function() Menu.Show("multiplayer") end)
-    local card = panel(box, CARD, 380, 380, "TOPRIGHT", -30, -150, 0.04, 0.04, 0.05, 0.95)
+    local card = panel(box, CARD, 380, 360, "TOPRIGHT", -30, -150, 0.04, 0.04, 0.05, 0.95)
     view.partyTitle = newText(card, FONT.large, "TOP", 0, -14, "Room")
     view.partyRows = {}
     for index = 1, Menu.STANDING_ROWS do
@@ -1892,9 +1896,13 @@ local function buildParty()
         local info = trackInfo(id)
         return info and info.name or "Unavailable"
     end
+    local function shortLabel(id)
+        local course = Courses.get(id)
+        return course and (course.short or course.name) or "Unavailable"
+    end
     refresh.party = function()
         local party = Menu.PartyView()
-        local copy = Menu.partyPresentation(party, trackLabel, kartName)
+        local copy = Menu.partyPresentation(party, shortLabel, kartName)
         Menu.partyCopy = copy
         view.partyGroup:SetText(copy.group)
         view.partyIntro:SetText(copy.inRoom and "" or copy.status)
@@ -1919,8 +1927,7 @@ local function buildParty()
         for index, row in ipairs(view.partyRows) do
             local racer = copy.rows[index]
             if racer then
-                row.name:SetText(("%d   %s%s"):format(index, racer.name:gsub("|", "||"),
-                    racer.host and "  |cffffd100(host)|r" or ""))
+                row.name:SetText(("%d   %s"):format(index, (racer.name:gsub("|", "||"))))
                 color(row.name, racer.me and GOLD or WHITE)
                 row.kart:SetText(racer.kart)
                 row.state:SetText(racer.state)
@@ -1931,6 +1938,15 @@ local function buildParty()
         end
         view.partyTrackLine:SetText(copy.inRoom and ("Track: " .. copy.trackLine) or "")
         view.partyStatus:SetText(copy.inRoom and copy.status or "")
+        -- Announced rooms in full, under the buttons' short labels.
+        if not copy.inRoom and copy.rooms[1] then
+            local lines = {}
+            for index, announced in ipairs(copy.rooms) do
+                lines[index] = ("%s: %s, %d racer%s"):format(tostring(announced.host), trackLabel(announced.trackId),
+                    announced.count, announced.count == 1 and "" or "s")
+            end
+            view.partyStatus:SetText(table.concat(lines, "\n"))
+        end
         view.partyReady:SetText(copy.readyLabel)
         view.partyStart:SetText(copy.startLabel)
         setEnabled(view.partyReady, copy.ready)
@@ -2493,7 +2509,7 @@ local function layoutResults(banner, racers)
     place(view.resultLine, rows[2])
     place(UI.summaryDetail, rows[3])
     UI.summaryDetail:SetJustifyH("CENTER")
-    setShown(UI.summaryDetail, not racers)
+    setShown(UI.summaryDetail, racers == 0)
     for index,row in ipairs(view.standings) do
         place(row.left, rows[3] - (index - 1) * spacing, "TOPLEFT", 44)
         place(row.right, rows[3] - (index - 1) * spacing, "TOPRIGHT", -44)
@@ -2677,7 +2693,7 @@ function Menu.RefreshResults()
         -- lobby or leave the room.
         local party = Menu.PartyView()
         local hosting = party and party.role == "host"
-        UI.restartButton:SetText(hosting and "Next Race" or "Play Again")
+        UI.restartButton:SetText(hosting and "Next Race" or "Waiting for host")
         setEnabled(UI.restartButton, hosting and party.canNext == true or false)
         view.resultChangeTrack:SetText("Lobby")
         view.resultHome:SetText("Leave Room")

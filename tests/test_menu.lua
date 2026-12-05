@@ -2029,6 +2029,195 @@ withMock({schemaVersion=1}, function(env, UI, Menu, AK)
     assert(not view.position.shown and not view.positionOf.shown,"no place outside multiplayer")
 end)
 
+-- Party races: the lobby screen, the place of N, results for up to eight -----------
+withMock({schemaVersion=1}, function(env, UI, Menu, AK)
+    UI.Toggle()
+    local view, P = Menu.view, AK.Presentation
+    -- The screen's copy for every state of the copied view (pure).
+    local function name(id) return "<" .. tostring(id) .. ">" end
+    local copy = Menu.partyPresentation(nil, name, name)
+    assert(not copy.available and not copy.host and not copy.ready and copy.status:find("not available", 1, true))
+    copy = Menu.partyPresentation({available=true, inGroup=false, rooms={}}, name, name)
+    assert(copy.available and copy.group == "Not in a group" and not copy.host and copy.status:find("party", 1, true)
+        and #copy.rooms == 0 and not copy.inRoom)
+    copy = Menu.partyPresentation({available=true, inGroup=true, raid=false, groupSize=4, closed={reason="host_left"},
+        rooms={{host="Amber Stone", code="AB12", trackId="t1", count=2, phase="lobby"},
+            {host="A Very Long Character Name Indeed", code="CD34", trackId="thunder_bluff_skyway", count=8, full=true},
+            {host="C", trackId="t", count=1}, {host="D", trackId="t", count=1}}}, name, name)
+    assert(copy.group == "In a party of 4" and copy.host and #copy.rooms == 3, "at most three rooms are offered")
+    assert(copy.rooms[1].label == "Join Amber Stone - <t1>" and copy.rooms[1].enabled and copy.rooms[1].host == "Amber Stone")
+    assert(copy.rooms[2].label == "Join A Very Long Character Name Indeed (full)" and not copy.rooms[2].enabled,
+        "a long label drops the course; a full room cannot be joined: " .. copy.rooms[2].label)
+    assert(copy.notice == "The host closed the room.")
+    copy = Menu.partyPresentation({available=true, inGroup=true, raid=true, groupSize=8, busy=true, rooms={}}, name, name)
+    assert(copy.group == "In a raid of 8" and not copy.host and copy.status:find("two-player", 1, true))
+    local function room(changes, top)
+        local r = {role="member", code="AB12", round=1, phase="lobby", hostName="Amber Stone", admitted=true,
+            watching=false, canLeave=true, count=3, readyCount=1, track={id="t1", version=1, physics=12, laps=3},
+            me={name="Birch Vale", kartId="k2", ready=false},
+            racers={{name="Amber Stone", kartId="k1", ready=true, host=true}, {name="Birch Vale", kartId="k2", me=true},
+                {kartId="k3", racing=false}}}
+        for key, value in pairs(changes or {}) do r[key] = value end
+        local v = {available=true, inGroup=true, groupSize=3, rooms={}, room=r, role=r.role, compatible=true,
+            canSetReady=true, canLeave=true}
+        for key, value in pairs(top or {}) do v[key] = value end
+        return Menu.partyPresentation(v, name, name)
+    end
+    copy = room()
+    assert(copy.inRoom and copy.title == "Room of Amber Stone  |  Race 2" and copy.ready and not copy.start and copy.leave
+        and copy.readyLabel == "Ready" and copy.trackLine == "<t1>    Laps: 3" and copy.status == "Click Ready when you want in.")
+    assert(#copy.rows == 3 and copy.rows[1].state == "Ready" and copy.rows[1].host and copy.rows[2].me
+        and copy.rows[2].state == "Not ready" and copy.rows[3].name == "Racer" and copy.rows[3].kart == "<k3>")
+    assert(room({admitted=false}).status == "Asking to join..." and room({watching=true}).status:find("next one", 1, true))
+    assert(room(nil, {compatible=false, canSetReady=false}).status:find("same Azeroth Kart version", 1, true))
+    assert(room({track={id="t9", version=1, physics=12, laps=1}}).trackLine == "<t9>    Sprint: 1 run")
+    copy = room({role="host", me={name="Birch Vale", kartId="k2", ready=true}}, {canStart=true, canSetTrack=true})
+    assert(copy.title == "Your room  |  Race 2" and copy.start and copy.track and copy.readyLabel == "Not ready"
+        and copy.status == "1 of 3 ready. Start Race takes everyone who is ready.")
+    copy = room({phase="results", racers={{name="A", racing=true, ended=true}, {name="B", racing=true}, {name="C"}}})
+    assert(copy.rows[1].state == "Done" and copy.rows[2].state == "Racing" and copy.rows[3].state == "Next race"
+        and copy.status == "Waiting for the host to start the next race." and not copy.start)
+    assert(room({phase="results", hostGone=true}).status:find("host left", 1, true))
+    copy = room({phase="results", role="host", racers={{name="A", racing=true, ended=true}, {name="B", racing=true}}}, {canNext=false})
+    assert(copy.startLabel == "Next Race" and not copy.start and copy.status == "Waiting for 1 racer to finish.")
+    copy = room({phase="results", role="host"}, {canNext=true})
+    assert(copy.start and copy.track and copy.status:find("Next Race", 1, true))
+
+    -- The screen itself over a bridge: what is enabled, and which command each control sends.
+    local state, commands = {available=true, inGroup=true, raid=false, groupSize=3, rooms={
+        {host="Amber Stone", code="AB12", trackId="stormwind_city", count=2, phase="lobby"}}}, {}
+    Menu.SetPartyBridge({view=function() return state end, action=function(action, argument)
+        commands[#commands + 1] = action .. ":" .. tostring(argument)
+        if action == "leave" and not state.refuse then UI.groupMode, UI.multiplayer = false, false end -- as UI.PartyAction does
+        return state.refuse == nil, state.refuse
+    end})
+    click(view.homeButtons[2])
+    assert(Menu.screen == "party" and view.partyGroup.text == "In a party of 3" and view.partyHost.enabled
+        and visible(view.partyJoin[1]) and view.partyJoin[1].text == "Join Amber Stone - Stormwind City"
+        and not visible(view.partyJoin[2]) and not view.partyReady.enabled and not view.partyStart.enabled
+        and not view.partyLeave.enabled and view.partyTitle.text == "No room yet" and visible(view.partyDuel))
+    assert(view.partyStatus.text == "Amber Stone: Stormwind City Circuit, 2 racers", view.partyStatus.text)
+    local before = counts(env)
+    click(view.partyTrack); click(view.partyHost); click(view.partyJoin[1])
+    assert(table.concat(commands, " ") == "host:stormwind_city join:Amber Stone", table.concat(commands, " "))
+    state.refuse = "not_in_group"
+    click(view.partyHost)
+    assert(Menu.messages.party.text == "Join a party or raid first.", "a refusal is explained")
+    state.refuse = nil
+    -- In a room of three as its host.
+    UI.groupMode = true
+    state.role, state.canSetReady, state.canStart, state.canLeave, state.canSetTrack, state.compatible = "host", true,
+        true, true, true, true
+    state.room = {role="host", code="AB12", round=0, phase="lobby", hostName="Lene Conradi", admitted=true, canLeave=true,
+        count=3, readyCount=2, track={id="stormwind_city", version=3, physics=12, laps=3},
+        me={name="Lene Conradi", kartId="steam_tank", ready=true},
+        racers={{name="Lene Conradi", kartId="steam_tank", ready=true, me=true, host=true},
+            {name="Amber | Stone", kartId="gyrocopter", ready=true}, {name="Birch Vale", kartId="dwarven_biker"}}}
+    commands = {}
+    Menu.Show("party")
+    assert(not visible(view.partyHost) and not visible(view.partyJoin[1]) and not visible(view.partyDuel)
+        and view.partyTitle.text == "Your room  |  Race 1" and view.partyReady.text == "Not ready"
+        and view.partyStart.text == "Start Race" and view.partyStart.enabled and view.partyLeave.enabled
+        and view.partyTrack.enabled and view.partyTrack.text == "Track: Stormwind City Circuit")
+    assert(view.partyRows[1].name.text == "1   Lene Conradi" and view.partyRows[2].name.text == "2   Amber || Stone"
+        and view.partyRows[2].kart.text == "Gyrocopter" and view.partyRows[3].state.text == "Not ready"
+        and view.partyRows[4].name.text == "" and view.partyTrackLine.text == "Track: Stormwind City    Laps: 3")
+    click(view.partyReady); click(view.partyStart); click(view.partyTrack)
+    assert(table.concat(commands, " ") == "ready:false start:nil track:ironforge_gp", table.concat(commands, " "))
+    -- Any other screen leads back to the room; the karts stay reachable.
+    Menu.Show("tracks"); assert(Menu.screen == "party")
+    Menu.Show("karts"); assert(Menu.screen == "karts")
+    Menu.Show("home"); assert(Menu.screen == "party")
+    sameCounts(env, before, "the party screen reuses its widgets")
+
+    -- The HUD's place among eight, from each racer's progress where it is drawn.
+    AK.SoloRecords = {GetView=function() return {rows={}} end, PlayerName=function() return "Lene Conradi" end}
+    local track = UI.track
+    local racers = {}
+    for index = 1, 7 do
+        racers[index] = {name="Racer " .. index, kartId="basic", x=track.gates[1].ax, y=track.gates[1].ay,
+            completedLaps=index <= 3 and 2 or 0, passed=0, status="running"}
+    end
+    UI.multiplayer, UI.liveView = true, {phase="running", count=8, racers=racers}
+    UI.race = {status="running", targetLaps=3, totalTicks=600, laps={completedLaps=1, checkpoints={passed=1}}}
+    UI.laps = UI.race.laps
+    UI.state.x, UI.state.y = track.gates[2].ax, track.gates[2].ay
+    Menu.RefreshRaceHud()
+    assert(view.position.text == "4th" and view.position.shown and view.positionOf.text == "of 8 (est.)",
+        "three racers a lap ahead: 4th of 8, got " .. tostring(view.position.text) .. " " .. tostring(view.positionOf.text))
+    racers[1].out, racers[2].finishTicks, racers[2].status = true, 5000, "finished"
+    Menu.RefreshRaceHud()
+    assert(view.position.text == "3rd", "a racer out of the race is behind everyone still in it")
+    local place, total = Menu.partyPlace({}, {})
+    assert(place == 3 and total == 8)
+
+    -- Results: every racer of the grid, the banner for this racer's own place.
+    local function rows(mineRank, pending)
+        local list = {}
+        for position = 1, 8 do
+            local finished = position <= 8 - pending - 1
+            list[position] = {name=position == mineRank and "Lene Conradi" or ("Racer " .. position),
+                localPlayer=position == mineRank, status=finished and "finished" or (position == 8 and "stopped" or "pending"),
+                totalTicks=finished and 5000 + position * 60 or nil, rank=finished and position or nil}
+        end
+        return {rows=list, complete=pending == 0}
+    end
+    UI.race = {status="finished", targetLaps=3, totalTicks=5060, laps={completedLaps=3, lastLapTicks=1700,
+        checkpoints={passed=0}}}
+    UI.laps = UI.race.laps
+    UI.multiplayerResults = rows(1, 2)
+    UI.summary:Show()
+    assert(view.banner.text == "FINISHED!" and view.bannerSub.text == "1st so far  |  2 still racing", view.bannerSub.text)
+    for index = 1, 8 do assert(visible(view.standings[index].left) and visible(view.standings[index].right)) end
+    assert(view.standings[1].left.text:find("1st   Lene Conradi", 1, true) and view.standings[1].right.text == "1:24.33"
+        and view.standings[6].right.text:find("Racing", 1, true) and view.standings[8].right.text:find("Did not finish", 1, true))
+    assert(UI.summary.height <= 472, "eight rows fit the canvas: " .. UI.summary.height)
+    assert(UI.restartButton.text == "Next Race" and not UI.restartButton.enabled and view.resultChangeTrack.text == "Lobby"
+        and view.resultHome.text == "Leave Room" and not visible(view.resultScore) and not view.highscoresButton.enabled)
+    UI.multiplayerResults = rows(1, 0); Menu.RefreshResults()
+    assert(view.banner.text == "1st PLACE!" and view.bannerSub.text == "1.00s ahead of Racer 2", view.bannerSub.text)
+    UI.multiplayerResults = rows(2, 0); Menu.RefreshResults()
+    assert(view.banner.text == "2nd PLACE" and view.bannerSub.text == "2nd of 8  |  1.00s behind Racer 1", view.bannerSub.text)
+    UI.multiplayerResults = rows(3, 0); Menu.RefreshResults()
+    assert(view.banner.text == "3rd PLACE")
+    UI.multiplayerResults = rows(6, 0); Menu.RefreshResults()
+    assert(view.banner.text == "FINISHED!" and view.bannerSub.text == "6th of 8  |  5.00s behind Racer 1", view.bannerSub.text)
+    Menu.RefreshRaceHud()
+    assert(view.position.text == "6th" and view.positionOf.text == "of 8 (reported)")
+    local tied = rows(1, 0)
+    tied.rows[2].totalTicks, tied.rows[2].rank, tied.rows[1].tie, tied.rows[2].tie = tied.rows[1].totalTicks, 1, true, true
+    UI.multiplayerResults = tied; Menu.RefreshResults()
+    assert(view.banner.text == "JOINT 1st PLACE" and view.standings[2].left.text:find("=1st", 1, true))
+    -- The host may move on; a member waits. The buttons send the room's commands.
+    state.room.phase, state.canNext = "results", true
+    Menu.RefreshResults()
+    assert(UI.restartButton.enabled)
+    commands = {}
+    click(UI.restartButton)
+    assert(commands[1] == "next:nil" and Menu.screen == "party", "Next Race: " .. tostring(commands[1]))
+    state.role, state.room.role, state.canNext = "member", "member", false
+    UI.summary:Hide(); UI.summary:Show()
+    assert(UI.restartButton.text == "Waiting for host" and not UI.restartButton.enabled)
+    click(view.resultChangeTrack)
+    assert(Menu.screen == "party" and not visible(UI.summary), "Lobby closes the results and shows the room")
+    commands = {}
+    UI.summary:Show()
+    click(view.resultHome)
+    assert(commands[1] == "leave:nil" and Menu.screen == "home", "Leave Room: " .. tostring(commands[1]))
+    -- Two racers of a party race use the two-player layout's height; solo results are as before.
+    UI.groupMode, UI.multiplayer = true, true
+    UI.multiplayerResults = {rows={{name="Lene Conradi", localPlayer=true, status="finished", totalTicks=5000, rank=1},
+        {name="Racer 2", status="finished", totalTicks=5100, rank=2}}, complete=true}
+    UI.summary:Hide(); UI.summary:Show()
+    assert(UI.summary.height == 420 and not visible(view.standings[3].left))
+    UI.groupMode, UI.multiplayer, UI.liveView, UI.multiplayerResults = false, false, nil, nil
+    UI.summary:Hide(); UI.summary:Show()
+    assert(UI.summary.height == 336 and visible(UI.summaryDetail) and visible(view.resultScore)
+        and UI.restartButton.text == "Restart", "solo results keep their layout and their detail text")
+    sameCounts(env, before, "party results and HUD reuse pooled pieces")
+    Menu.SetPartyBridge(nil)
+end)
+
 -- The Gryphon Rider's wings -------------------------------------------------------
 -- The garage beats its wings and glides; a run beats them on its own clock and
 -- glides while boosting, the outline following; with no run, the rest pose; a

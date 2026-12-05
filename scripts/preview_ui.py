@@ -611,6 +611,84 @@ def lint(layout, name, skip=()):
 FAULTS = []
 
 
+PARTY = """local ns = mock.namespace
+    local names = {"Carl Bakke", "Thrall Hellscream", "Jaina Proudmoore", "Vol'jin Darkspear", "Sylvanas Windrunner",
+        "Anduin Wrynn", "Baine Bloodhoof", "Tyrande Whisperwind"}
+    local karts = ns.Presentation.KART_ORDER
+    -- Stand-in views of GroupRace.GetView for the party screen's states.
+    mock.partyView = function(state)
+        if state == "nogroup" then
+            return {mode = "group", available = true, inGroup = false, raid = false, groupSize = 0, rooms = {}, phase = "idle"}
+        elseif state == "rooms" then
+            return {mode = "group", available = true, inGroup = true, raid = false, groupSize = 5, phase = "idle",
+                rooms = {{host = "Thrall Hellscream", code = "AB12", trackId = "stormwind_city", count = 3, phase = "lobby"},
+                    {host = "Tyrande Whisperwind", code = "CD34", trackId = "thunder_bluff_skyway", count = 8,
+                        phase = "racing", full = true}},
+                closed = {reason = "host_left"}}
+        end
+        local results = state == "results"
+        local racers = {}
+        for i, name in ipairs(names) do
+            racers[i] = {hash = "H" .. i, name = name, kartId = karts[(i - 1) % #karts + 1], ready = not results and i ~= 4 and i ~= 7,
+                racing = results and i ~= 7, ended = results and i ~= 5, me = i == 1, host = i == 2}
+        end
+        return {mode = "group", available = true, inGroup = true, raid = true, groupSize = 8, role = "member",
+            phase = results and "postrace" or "lobby", session = "AB120", rooms = {},
+            room = {role = "member", code = "AB12", round = 0, phase = results and "results" or "lobby",
+                hostName = names[2], admitted = true, watching = false, canLeave = true, count = 8, readyCount = results and 0 or 6,
+                track = {id = "stormwind_city", version = 3, physics = 12, laps = 3},
+                me = {name = names[1], hash = "H1", kartId = karts[1], ready = not results}, racers = racers},
+            offer = {trackId = "stormwind_city", laps = 3}, compatible = true, localReady = not results,
+            canSetReady = not results, canStart = false, canLeave = true, canSetTrack = false, canNext = false}
+    end
+    mock.party = function(state)
+        ns.Menu.SetPartyBridge({view = function() return mock.partyView(state) end, action = function() return false end})
+        ns.UI.groupMode = state == "lobby" or state == "results"
+        ns.Menu.Show("party")
+    end
+    mock.partyOff = function()
+        ns.UI.groupMode = false
+        ns.Menu.SetPartyBridge({view = function() return mock.partyView("nogroup") end, action = function() return false end})
+    end
+    -- Seven other racers round the player's kart, as PartyRace.view lists them.
+    mock.partyRace = function()
+        local UI = ns.UI
+        local s = UI.state
+        local racers = {}
+        for i = 2, 8 do
+            local along, across = ({90, 62, 30, -28, -55, 140, 420})[i - 1], ({-30, 26, -14, 30, -34, 8, 0})[i - 1]
+            racers[i - 1] = {hash = "H" .. i, name = names[i], kartId = karts[(i - 1) % #karts + 1], slot = i,
+                x = s.x + along * math.cos(s.heading) - across * math.sin(s.heading),
+                y = s.y + along * math.sin(s.heading) + across * math.cos(s.heading), heading = s.heading + (i % 3 - 1) * 0.12,
+                level = 0, status = "running", completedLaps = 0, passed = 0, seen = true, stale = i == 6, lost = false,
+                out = false, boosting = i == 3, drifting = false, driftTier = 0, speed = 180}
+        end
+        UI.groupMode, UI.multiplayer = true, true
+        UI.liveView = {phase = "running", count = 8, racers = racers, slot = 1}
+    end
+    mock.partyResults = function()
+        local UI, Menu = ns.UI, ns.Menu
+        UI.active = false
+        UI.race = {status = "finished", targetLaps = 3, totalTicks = 5512, laps = {completedLaps = 3,
+            lastLapTicks = 1830, bestLapTicks = 1818, checkpoints = {passed = 0}}}
+        UI.laps = UI.race.laps
+        Menu.view.lapTimes = {1864, 1818, 1830}
+        local order = {2, 1, 3, 4, 6, 8, 5, 7}
+        local rows = {}
+        for position, i in ipairs(order) do
+            local finished = position <= 6
+            rows[position] = {hash = "H" .. i, name = names[i], localPlayer = i == 1, slot = i,
+                status = finished and "finished" or (position == 7 and "pending" or "stopped"),
+                totalTicks = finished and (5400 + position * 56) or nil, rank = finished and position or nil}
+        end
+        rows[2].totalTicks = 5512
+        UI.multiplayerResults = {rows = rows, complete = false, verified = false}
+        UI.summaryTitle:SetText("FINISHED — OTHERS STILL RACING")
+        UI.summaryHint:SetText("Times as each racer's own client reports them")
+        UI.summary:Hide(); Menu.fanfareRace = nil; UI.summary:Show(); Menu.AnimateResults(0.6)
+    end"""
+
+
 def capture(lua, name, out_dir, check=False):
     layout = Layout(snapshot(lua))
     if check:
@@ -649,6 +727,11 @@ def check_all(lua):
     for screen in ("multiplayer", "help", "credits", "settings"):
         run(f"mock.namespace.Menu.Show('{screen}')")
         look(screen)
+    # The party screen in each of its states (stand-in views).
+    for state in ("nogroup", "rooms", "lobby", "results"):
+        run(f"mock.party('{state}')")
+        look(f"party/{state}")
+    run("mock.partyOff()")
     run("mock.namespace.Menu.Show('highscores')")
     tracks = int(lua.eval("#mock.namespace.Menu.TRACKS"))
     for i in range(1, tracks + 1):
@@ -665,6 +748,8 @@ def main():
     parser.add_argument("--screens", help="also write each full-size screen into this folder")
     parser.add_argument("--race-out", help="the race screens' sheet (default docs/art/ui/race-screens-review.png; "
                         "with --check none unless given)")
+    parser.add_argument("--party-out", help="the party race screens' sheet (default docs/art/ui/party-race-review.png; "
+                        "with --check none unless given)")
     parser.add_argument("--client-fonts", help="a folder with the client's frizqt__.ttf and morpheus.ttf")
     parser.add_argument("--check", action="store_true",
                         help="report overlapping or escaping text and controls on every screen; exit 1 on any")
@@ -672,6 +757,7 @@ def main():
     if not args.check:
         args.out = args.out or str(ROOT / "docs" / "art" / "ui" / "front-end-review.png")
         args.race_out = args.race_out or str(ROOT / "docs" / "art" / "ui" / "race-screens-review.png")
+        args.party_out = args.party_out or str(ROOT / "docs" / "art" / "ui" / "party-race-review.png")
     if args.client_fonts:
         for face, file in CLIENT_FACES.items():
             path = Path(args.client_fonts) / file
@@ -689,6 +775,8 @@ def main():
     shots = []
     run = lua.execute
     run("mock.namespace.UI.Toggle(); mock.namespace.UI.SelectTrack('mirage_raceway'); mock.namespace.Menu.Show('home')")
+    run(PARTY)
+    run("mock.partyOff()")
     if args.check:
         check_all(lua)
     check = args.check
@@ -699,6 +787,12 @@ def main():
         if screen == "karts":
             run("mock.namespace.Menu.view.stage.scripts = nil")
         shots.append((screen, capture(lua, screen, out_dir)))
+    party = []
+    for state, label in (("nogroup", "party: no group"), ("rooms", "party: rooms announced"), ("lobby", "party: lobby of eight")):
+        run(f"mock.party('{state}')")
+        party.append((label, capture(lua, "party-" + state, out_dir)))
+    run("mock.partyOff(); mock.namespace.Menu.Show('home')")
+    shots.extend(party)
     run("mock.namespace.Menu.Show('garage'); mock.namespace.Menu.ChooseKart('steam_tank')")
     shots.append(("garage", capture(lua, "garage", out_dir)))
     run("mock.namespace.Menu.ChooseKart('goblin_mortar_trike'); mock.namespace.Menu.Show(nil)")
@@ -768,6 +862,23 @@ def main():
         UI.summary:Hide(); Menu.fanfareRace = nil; UI.summary:Show(); Menu.AnimateResults(0.6)""")
     shots.append(("two-player results", capture(lua, "results-two-player", out_dir)))
     run("mock.namespace.UI.summary:Hide(); mock.namespace.UI.multiplayer = false; mock.namespace.UI.liveView = nil")
+    # A party race of eight as the canvas and HUD show it (stand-in racers
+    # round the player's kart), then its results with one racer still out.
+    run("""local ns = mock.namespace
+        local UI, Menu = ns.UI, ns.Menu
+        UI.SelectTrack('mirage_raceway'); Menu.Show(nil); UI.Start(); mock.step(180)
+        mock.key('OnKeyDown', 'W'); mock.step(70)
+        mock.partyRace(); mock.step(1)""")
+    party.append(("party race of eight", capture(lua, "race-party", out_dir)))
+    run("""mock.key('OnKeyUp', 'W')
+        mock.namespace.Menu.SetPartyBridge({view = function() return mock.partyView('results') end,
+            action = function() return false end})
+        mock.partyResults()""")
+    party.append(("party results", capture(lua, "results-party", out_dir)))
+    shots.extend(party[-2:])
+    run("""local UI = mock.namespace.UI
+        UI.summary:Hide(); UI.multiplayer, UI.groupMode, UI.liveView, UI.multiplayerResults = false, false, nil, nil
+        mock.partyOff(); mock.step(1)""")
     # The Capital Cities Cup: the track list with Stormwind chosen, then a
     # drive up the Valley of Heroes on its follow camera.
     run("mock.namespace.UI.SelectTrack('stormwind_city'); mock.namespace.Menu.Show('tracks')")
@@ -806,6 +917,21 @@ def main():
         out = Path(args.race_out)
         out.parent.mkdir(parents=True, exist_ok=True)
         race.save(out, optimize=True)
+        print(f"wrote {out}")
+    # The party screens, larger: a sheet of their own.
+    if args.party_out:
+        scale = 0.75
+        w, h = round(SCREEN_W * scale), round(SCREEN_H * scale)
+        sheet = Image.new("RGB", (2 * w + 24, 3 * (h + 26) + 8), (24, 26, 30))
+        draw = ImageDraw.Draw(sheet)
+        label = ImageFont.truetype(FACES["friz"], 18)
+        for i, (name, image) in enumerate(party):
+            x, y = 8 + (i % 2) * (w + 8), 8 + (i // 2) * (h + 26)
+            draw.text((x, y), name, font=label, fill=(230, 230, 230))
+            sheet.paste(image.resize((w, h), Image.LANCZOS), (x, y + 22))
+        out = Path(args.party_out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        sheet.save(out, optimize=True)
         print(f"wrote {out}")
     if args.check:
         faults = sorted(set(FAULTS))
