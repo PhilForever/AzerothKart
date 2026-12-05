@@ -26,6 +26,7 @@ local rtt = {}                   -- recent echo round trips, seconds
 local stats = {sent=0, accepted=0, throttled=0, refused=0, errors=0, received=0, malformed=0, flood=0,
     echoes=0, results={}}
 local events = {second=0, count=0}
+local scorePeers = {}            -- racers already introduced to the score exchange, by key
 local cache = {at=-1}
 local lastClosed, lastError
 local sendNames = {[0]="Success", "InvalidPrefix", "InvalidMessage", "AddonMessageThrottle", "InvalidChatType",
@@ -558,6 +559,14 @@ function Group.Message(prefix, payload, channel, sender)
             local ok, event = Room.receive(room, now, sender, message)
             if ok then
                 cache.at = -1
+                -- Racers of one room exchange their solo scores afterwards.
+                if not scorePeers[key] then
+                    scorePeers[key] = true
+                    local sharing = AK.ScoreSharing
+                    if type(sharing) == "table" and type(sharing.RememberPeer) == "function" then
+                        pcall(sharing.RememberPeer, sender)
+                    end
+                end
                 if event == "abandoned" or event == "round" then
                     dropRun("Stopped")
                     if event == "abandoned" then log("the host moved on; run abandoned") end

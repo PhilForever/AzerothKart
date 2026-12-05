@@ -4,7 +4,7 @@ local GLOBALS={"AzerothKartDB","C_ChatInfo","Enum","GetTime","GetServerTime",
     "InCombatLockdown","NameUtil","UnitNameUnmodified","Constants","issecretvalue",
     "CreateFrame","JoinPermanentChannel","GetChannelName","GetNumDisplayChannels","GetChannelDisplayInfo",
     "DEFAULT_CHAT_FRAME","SetSelectedDisplayChannel","GetSelectedDisplayChannel",
-    "ListChannelByName","date","GetNumGroupMembers","IsInRaid"}
+    "ListChannelByName","date","GetNumGroupMembers","IsInRaid","IsInGuild","LeaveChannelByName"}
 local function pack(...) return {n=select("#",...),...} end
 local function using(client,fn,...)
     local prior={}
@@ -72,6 +72,11 @@ local function bus()
             assert(channel=="AzerothKartScores")
             return client.joined and 6 or 0,channel
         end
+        g.LeaveChannelByName=function(channel)
+            assert(channel=="AzerothKartScores","only its own old channel is ever left")
+            client.leaves=(client.leaves or 0)+1;client.joined=false
+        end
+        g.IsInGuild=function() return client.guild~=nil end
         g.GetNumDisplayChannels=function() return client.joined and 3 or 2 end
         g.GetChannelDisplayInfo=function(index)
             if index==1 then return "Channels",true,true,nil,nil,false end
@@ -92,6 +97,21 @@ local function bus()
                 return network:roster()[index],false,false,"unused-guid"
             end,
             SendAddonMessageLogged=function(prefix,payload,route,target)
+                if prefix=="AZKSCB1" then
+                    -- The guild notice: one character, to the guild's addon channel.
+                    assert(route=="GUILD" and payload=="1" and target==nil and client.guild,"a guild notice and nothing else")
+                    assert(client.core.akNetworkOwner==client.namespace.ScoreSharing
+                        and client.core.akNetworkSending==client.namespace.ScoreSharing)
+                    client.beacons=client.beacons or {}
+                    client.beacons[#client.beacons+1]=network.now
+                    if client.guildRefuses then return 10 end
+                    for _,member in ipairs(network.ordered) do
+                        if member.guild==client.guild then
+                            network.queue[#network.queue+1]={to=member,prefix=prefix,payload=payload,route=route,sender=name}
+                        end
+                    end
+                    return 0
+                end
                 assert(prefix=="AZKSCR2" and route=="WHISPER","only the current bounded logged whisper route")
                 assert(#prefix+#payload<=158,"every attempt respects the shared byte ceiling")
                 local previous=client.sends[#client.sends]
@@ -122,6 +142,9 @@ local function bus()
             end
             client.namespace.Menu={OnScoresChanged=function() client.refreshes=client.refreshes+1 end}
             client.namespace.SoloRecords.Init()
+            -- These scenarios exercise the retained channel-roster source,
+            -- which is off by default (see the guild scenarios at the end).
+            client.namespace.ScoreSharing.CHANNEL_DISCOVERY=network.channelDiscovery~=false
             client.namespace.ScoreSharing.Init(client.core)
         end)
         assert(#client.frames==1,"initialization creates only one score receiver/update frame")
@@ -624,6 +647,66 @@ do
     n.now=n.now+16
     a:fire("CHAT_MSG_ADDON_LOGGED",hello.prefix,hello.payload,hello.route,hello.sender)
     assert(a:view().lastReceived==previous,"a pending group cannot keep receiving beyond its15second lease")
+end
+
+-- The default: no chat channel is joined, and a client still sitting in the
+-- old one (from an earlier build) leaves it. Guildmates find each other by a
+-- one-character notice on the guild's addon channel and then exchange scores
+-- by whisper; someone outside the guild hears nothing.
+do
+    local n=bus()
+    n.channelDiscovery=false
+    local a,b,c=n:client("Guild Alpha"),n:client("Guild Bravo"),n:client("Stranger Charlie")
+    a.guild,b.guild="Kart Club","Kart Club"
+    a.joined=true -- an older build joined the channel on this character
+    assert(a.namespace.ScoreSharing.CHANNEL_DISCOVERY==false and a.namespace.ScoreSharing.BEACON_PREFIX=="AZKSCB1")
+    assert(a:finish(700).saved and b:finish(650).saved and c:finish(600).saved)
+    a:fire("PLAYER_ENTERING_WORLD");c:fire("PLAYER_ENTERING_WORLD");n:flush()
+    n:step(5)
+    assert(a.leaves==1 and not a.joined and a.joins==0 and c.joins==0 and (c.leaves or 0)==0,
+        "the old channel is left once and never joined")
+    assert(a:view().discovery.channel=="left" and c:view().discovery.channel=="retired"
+        and a:view().publication=="Waiting for other racers (guild, party or raid)", a:view().publication)
+    n:step(20)
+    assert(#a.beacons==1 and c.beacons==nil and #a.sends==0,"one notice to the guild; nothing to anyone else")
+    -- A guildmate logs in later: it announces itself, the first answers soon,
+    -- and their boards converge by whisper.
+    b:fire("PLAYER_ENTERING_WORLD");n:flush()
+    n:untilTrue(function() return a:view().connected==1 and b:view().connected==1 end,120)
+    assert(#a.beacons==2 and #b.beacons<=2,"the newcomer's notice is answered once: "..#a.beacons.." and "..#b.beacons)
+    assert(a.beacons[2]-a.beacons[1]>=a.namespace.ScoreSharing.BEACON_REPLY,"never two notices within a minute")
+    n:step(180)
+    assert(#a.beacons==2 and #b.beacons==2,"known guildmates do not answer each other again")
+    n:untilTrue(function() return #a:view().rows==2 and #b:view().rows==2 end,60)
+    for _,client in ipairs({a,b}) do
+        local rows=client:view().rows
+        assert(rows[1].playerName==b.name and rows[1].totalTicks==650 and rows[2].playerName==a.name
+            and rows[2].totalTicks==700,"guildmates share one board")
+    end
+    assert(#c:view().rows==1 and #c.sends==0 and c:view().connected==0,"the stranger was never contacted")
+    -- A new best spreads to the guildmate without another notice.
+    local noticesBefore=#a.beacons+#b.beacons
+    assert(a:finish(640).saved)
+    n:untilTrue(function() return b:view().rows[1].totalTicks==640 end,20)
+    assert(#a.beacons+#b.beacons==noticesBefore,"scores travel by whisper, not by notices")
+    -- The notice is rare: once every BEACON_SECONDS while both stay online.
+    local before={#a.beacons,#b.beacons}
+    n:step(a.namespace.ScoreSharing.BEACON_SECONDS)
+    assert(#a.beacons-before[1]<=2 and #b.beacons-before[2]<=2 and #a.beacons>before[1],
+        "about one notice each ten minutes")
+    -- A realm that refuses guild addon messages: the client backs off and
+    -- the other sources still work.
+    local m=bus()
+    m.channelDiscovery=false
+    local d,e=m:client("Guild Delta"),m:client("Guild Echo")
+    d.guild,e.guild,d.guildRefuses,e.guildRefuses="Quiet","Quiet",true,true
+    d:fire("PLAYER_ENTERING_WORLD");e:fire("PLAYER_ENTERING_WORLD");m:flush()
+    m:step(120)
+    assert(#d.beacons<=2 and d:view().discovery.guild=="refused" and d:view().connected==0,
+        "a refused notice is retried rarely: "..#d.beacons)
+    group({d,e},{d.name,e.name})
+    m:untilTrue(function() return d:view().connected==1 and e:view().connected==1 end,30)
+    assert(d.joins==0 and e.joins==0,"party discovery needs no channel either")
 end
 
 originalPrint("score sharing: automatic native-roster whispers, finish notices, quiet catch-up/reload, bounded pacing and preserved saves (mock APIs)")
