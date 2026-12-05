@@ -51,9 +51,18 @@ local function driver(track, seed)
     end
 end
 
+-- The way round for the driver: a circuit's centerline; a dungeon's or a
+-- layered course's reviewed route (a few points a corridor, so this driver
+-- cuts its corners and scrapes its walls, as a new player does).
+local function pathOf(courseId, track)
+    if track.centerline then return track end
+    local definition = (AK.ScarletCrusade and AK.ScarletCrusade[courseId]) or (AK.Battlegrounds and AK.Battlegrounds[courseId])
+    return {centerline=assert(definition and definition.route, courseId .. " has no route"), open=true}
+end
+
 local function drive(courseId, kart, ticks, script)
     local track = Courses.build(courseId, Track.crossesGate)
-    local keysFor = script or driver(track, 7)
+    local keysFor = script or driver(pathOf(courseId, track), 7)
     local state = Physics.new(track)
     local race = Race.newRunning(track, Checkpoints, Laps, 0)
     local states, keys, races = {[0]=state}, {}, {[0]=race}
@@ -135,7 +144,7 @@ local function watch(track, kart, states, deliveries)
     for _, e in ipairs(errors) do sum = sum + e end
     return {mean=sum / #errors, p95=percentile(errors, 0.95), max=errors[#errors], accel95=percentile(accel, 0.95),
         accelMax=accel[#accel], moveMax=moves[#moves], steps=ghost.steps / #states, snaps=ghost.snaps,
-        wallStops=ghost.wallStops, reports=ghost.reports}, ghost
+        wallStops=ghost.wallStops, wallContacts=ghost.wallContacts, slides=ghost.slides, reports=ghost.reports}, ghost
 end
 
 -- What a ghost needs is checked when it is made.
@@ -308,14 +317,20 @@ do
     assert(Ghost.observe(early, ended, 10) == true and early.base.status == "finished")
 end
 
--- Walls. A ghost about to run into one steers for the open side; one that
--- does hit stops there until the next report; a report on a wall, or off the
--- course, is shown where it says and never continued.
+-- Walls. A ghost about to run into one steers for the open side. One that
+-- meets a wall at a slant turns along it and drives on for half a second;
+-- one that meets it head on stops there until the next report. A report
+-- allows WALL_STEPS wall contacts (the costly physics steps), no more. A
+-- report from off the course is shown where it says and never continued.
 do
     local track, states, keys, races = drive("stormwind_city", "basic", 1500)
+    local function onCourse(x, y)
+        local kind = track.surfaceAt(x, y)
+        return kind ~= nil and kind ~= "wall"
+    end
     -- Aim a standing-start report at the nearest wall: straight on, the kart
-    -- would hit; the ghost turns away or stops, and never passes through.
-    local hits, avoided, stops = 0, 0, 0
+    -- would hit; the ghost turns away, slides or stops, and never passes through.
+    local hits, avoided, slid, stops = 0, 0, 0, 0
     for _, tick in ipairs({300, 420, 560, 700, 840, 980, 1120, 1260}) do
         local message = report(states[tick], {accelerate=true}, races[tick])
         local state = T.unpack(message, track)
@@ -327,28 +342,111 @@ do
         end
         local ghost = assert(Ghost.new(track, "basic", modules))
         assert(Ghost.observe(ghost, message, tick))
-        Ghost.advance(ghost, tick + Ghost.MAX_AHEAD)
-        local x, y, _, info = Ghost.pose(ghost, 1)
-        assert(track.surfaceAt(x, y) ~= nil, "the ghost stays on the course")
+        for at = tick + 1, tick + Ghost.MAX_AHEAD do
+            Ghost.advance(ghost, at)
+            local x, y = Ghost.pose(ghost, 1)
+            assert(onCourse(x, y), "the ghost stays on the course")
+        end
+        local _, _, _, info = Ghost.pose(ghost, 1)
+        assert(ghost.wallContacts <= Ghost.WALL_STEPS, "costly steps per report: " .. ghost.wallContacts)
         if hit then
             hits = hits + 1
-            if info.blocked then
-                stops = stops + 1
-                local steps = ghost.steps
-                Ghost.advance(ghost, tick + Ghost.MAX_AHEAD + 30)
-                assert(ghost.steps == steps, "a stopped ghost takes no more steps")
-            else avoided = avoided + 1 end
+            if ghost.wallContacts == 0 then avoided = avoided + 1
+            elseif ghost.slides > 0 then slid = slid + 1
+            else stops = stops + 1 end
+        end
+        if info.blocked then
+            local steps = ghost.steps
+            Ghost.advance(ghost, tick + Ghost.MAX_AHEAD + 30)
+            assert(ghost.steps == steps, "a stopped ghost takes no more steps")
         end
     end
-    assert(hits >= 3 and avoided >= 1 and avoided + stops == hits)
-    -- A report on a wall.
-    local onWall = report(states[500], keys[500], races[500])
-    onWall.wall = true
-    local ghost = assert(Ghost.new(track, "basic", modules))
-    assert(Ghost.observe(ghost, onWall, 510))
+    assert(hits >= 3 and avoided >= 1 and avoided + slid + stops == hits)
+
+    -- A kart that really scraped a wall: every tick at which the driven kart
+    -- touched one becomes a report, continued for half a second. The ghost
+    -- drives on along the wall, its drawn heading never jumps, and it ends
+    -- nearer the kart than a ghost left standing at the wall would be.
+    local cases, slides, nearer, standing = 0, 0, 0, 0
+    local _, wallStates, wallKeys, wallRaces = drive("stormwind_city", "goblin_mortar_trike", 3600)
+    for tick = 2, #wallStates - 40 do
+        if wallStates[tick].impacts > wallStates[tick - 1].impacts and wallStates[tick - 1].impacts == wallStates[tick - 2].impacts then
+            local message = report(wallStates[tick], wallKeys[tick], wallRaces[tick])
+            assert(message.wall, "the report says the kart is at a wall")
+            local ghost = assert(Ghost.new(track, "goblin_mortar_trike", modules))
+            assert(Ghost.observe(ghost, message, tick))
+            local _, _, last = Ghost.pose(ghost, 1)
+            for at = tick + 1, tick + 30 do
+                Ghost.advance(ghost, at)
+                local x, y, heading = Ghost.pose(ghost, 1)
+                assert(onCourse(x, y), "a sliding ghost stays on the course")
+                assert(math.abs(shortest(heading - last)) < 0.4, "the drawn heading turns, it does not jump")
+                last = heading
+            end
+            assert(ghost.wallContacts <= Ghost.WALL_STEPS)
+            local x, y = Ghost.pose(ghost, 1)
+            local truth = wallStates[tick + 30]
+            cases, slides = cases + 1, slides + (ghost.slides > 0 and 1 or 0)
+            nearer = nearer + dist(x, y, truth.x, truth.y)
+            standing = standing + dist(message.x, message.y, truth.x, truth.y)
+        end
+    end
+    assert(cases >= 5 and slides >= 3, ("wall contacts driven: %d, slid: %d"):format(cases, slides))
+    assert(nearer < 0.6 * standing, ("half a second after a wall: %.0f units from the kart on average, %.0f if left standing")
+        :format(nearer / cases, standing / cases))
+
+    -- A slide is not followed for long: SLIDE_TICKS after the first one the
+    -- ghost stands, whatever the report's age.
+    do
+        local found
+        for tick = 2, #wallStates - 100 do
+            if wallStates[tick].impacts > wallStates[tick - 1].impacts then
+                local ghost = assert(Ghost.new(track, "goblin_mortar_trike", modules))
+                assert(Ghost.observe(ghost, report(wallStates[tick], wallKeys[tick], wallRaces[tick]), tick))
+                Ghost.advance(ghost, tick + Ghost.MAX_AHEAD)
+                if ghost.slides > 0 and ghost.wallStops == 0 then
+                    local _, _, _, info = Ghost.pose(ghost, 1)
+                    assert(info.blocked and info.ahead <= Ghost.SLIDE_TICKS + Ghost.WALL_STEPS + 1,
+                        "continued " .. info.ahead .. " ticks after a slide")
+                    found = true
+                    break
+                end
+            end
+        end
+        assert(found, "a slide that ran its time")
+    end
+
+    -- Head on (a plain wall across the way, on a course that only answers
+    -- what the ground is): one contact, and the ghost stands.
+    local plain = {surfaceAt=function(x) return x < 400 and "road" or "wall" end}
+    local toward = {}
+    for key, value in pairs(states[500]) do toward[key] = value end
+    toward.x, toward.y, toward.heading, toward.speed, toward.surface = 380, 100, 0, 150, "road"
+    toward.steering, toward.slipAngle, toward.drifting, toward.driftDirection, toward.driftTicks = 0, 0, false, 0, 0
+    local facing = report(toward, {accelerate=true}, races[500])
+    local ghost = assert(Ghost.new(plain, "basic", modules))
+    assert(Ghost.observe(ghost, facing, 500))
     Ghost.advance(ghost, 560)
-    local x, y, _, info = Ghost.pose(ghost, 1)
-    assert(ghost.steps == 0 and info.blocked and dist(x, y, onWall.x, onWall.y) < 1e-9)
+    local x, _, _, info = Ghost.pose(ghost, 1)
+    assert(info.blocked and ghost.wallStops == 1 and ghost.wallContacts == 1 and ghost.slides == 0 and x < 400)
+    -- The wire rounds a place to a quarter unit: a kart reported touching a
+    -- wall from a hair inside it is continued from the open ground beside it;
+    -- one reported deeper, or not said to touch a wall, is not continued, so
+    -- Physics never starts inside a wall.
+    local function beside(x, touching)
+        toward.x, toward.heading, toward.surface = x, pi / 2, touching and "wall" or "road"
+        local g = assert(Ghost.new(plain, "basic", modules))
+        assert(Ghost.observe(g, report(toward, {accelerate=true}, races[500]), 500))
+        Ghost.advance(g, 520)
+        local gx, _, _, ginfo = Ghost.pose(g, 1)
+        return gx, ginfo.blocked, g.steps
+    end
+    local gx, stopped, steps = beside(400.25, true)
+    assert(not stopped and steps == 20 and gx < 400 and gx > 399.5, "taken as beside the wall: " .. gx)
+    gx, stopped, steps = beside(401, true)
+    assert(stopped and steps == 0 and gx == 401)
+    gx, stopped, steps = beside(400.25, false)
+    assert(stopped and steps == 0 and gx == 400.25)
     -- A report from outside the course (a valid message all the same).
     local outside = report(states[500], keys[500], races[500])
     outside.x, outside.y = 1.25, 1.25
@@ -356,11 +454,13 @@ do
     ghost = assert(Ghost.new(track, "basic", modules))
     assert(Ghost.observe(ghost, outside, 510))
     Ghost.advance(ghost, 560)
+    local y
     x, y, _, info = Ghost.pose(ghost, 1)
     assert(ghost.steps == 0 and info.blocked and x == 1.25 and y == 1.25)
 end
 
--- A correction too long to glide is a jump at once; so is a change of floor.
+-- A correction too long to glide is a jump at once. A change of floor is
+-- not: the kart glides, only its layer changes at once.
 do
     local track, states, keys, races = drive("mirage_raceway", "basic", 1200)
     local ghost = assert(Ghost.new(track, "basic", modules))
@@ -381,10 +481,15 @@ do
     local low = report(states[100], keys[100], races[100])
     local high = report(states[104], keys[104], races[104])
     high.level = 1
-    assert(Ghost.observe(layered, low, 100) and Ghost.observe(layered, high, 104))
+    assert(Ghost.observe(layered, low, 100) and Ghost.advance(layered, 104))
+    local wasX, wasY = Ghost.pose(layered, 1)
+    assert(Ghost.observe(layered, high, 104))
     local lx, ly, _, info = Ghost.pose(layered, 1)
-    assert(layered.snaps == 1 and info.level == 1 and lx == high.x and ly == high.y,
-        "the other floor is drawn at once")
+    assert(layered.snaps == 0 and info.level == 1 and dist(lx, ly, wasX, wasY) < 1e-9,
+        "the other floor's layer at once, the kart where it was drawn")
+    Ghost.advance(layered, 140)
+    lx, ly = Ghost.pose(layered, 1)
+    assert(dist(lx, ly, layered.state.x, layered.state.y) < 0.01, "and glided to its place")
     -- A track Physics will not take: reports are shown as they come, nothing raises.
     local broken = assert(Ghost.new({surfaceAt=function() error("no such place") end}, "basic", modules))
     assert(Ghost.observe(broken, low, 100) and Ghost.advance(broken, 130))
@@ -398,9 +503,14 @@ end
 local shown = {}
 for _, case in ipairs({
     {course="mirage_raceway", mean=8, p95=23},
-    {course="stormwind_city", mean=14, p95=62},
+    {course="stormwind_city", mean=9.5, p95=28},
     {course="thunder_bluff_skyway", mean=11, p95=28},
     {course="alterac_valley", mean=9, p95=27},
+    {course="undercity_slime", mean=11, p95=31},
+    -- A dungeon's corridors and a course on two floors, with the route
+    -- driver scraping their walls: rougher, and never a jump.
+    {course="scarlet_cathedral", mean=20, p95=62, walls=true},
+    {course="warsong_gulch", mean=17, p95=46, walls=true},
 }) do
     local kart = "goblin_mortar_trike"
     local track, states, keys, races = drive(case.course, kart, 3600)
@@ -417,15 +527,26 @@ for _, case in ipairs({
         ("%s: drawn speed changes %.2f (95%%), %.2f at most; longest move in a tick %.2f")
             :format(case.course, good.accel95, good.accelMax, good.moveMax))
     assert(good.snaps == 0 and good.steps < 3, case.course .. " physics steps a tick: " .. good.steps)
+    -- The costly steps: a few per report at the very most, a handful a minute in practice.
+    assert(good.wallContacts <= Ghost.WALL_STEPS * ghost.reports and good.wallContacts < 0.03 * #states,
+        case.course .. " wall contacts: " .. good.wallContacts)
     assert(ghost.reports >= #sent - 2 and ghost.reports <= #sent, "every report that arrived in time was used")
     local poor = watch(track, kart, states, deliver(sent, 300, 150, 0.08))
-    assert(poor.mean < 2.6 * case.mean and poor.accelMax < 11 and poor.moveMax < 9.2 and poor.snaps == 0,
-        ("%s on a poor network: mean %.1f, change %.2f, move %.2f"):format(case.course, poor.mean, poor.accelMax, poor.moveMax))
+    local told = ("%s on a poor network: mean %.1f, change %.2f, move %.2f, jumps %d")
+        :format(case.course, poor.mean, poor.accelMax, poor.moveMax, poor.snaps)
+    assert(poor.mean < 2.6 * case.mean, told)
+    if case.walls then
+        -- Reports lost in a row behind a corner can leave the ghost further
+        -- off than a glide covers (SNAP_DISTANCE): then it jumps, rarely.
+        assert(poor.snaps <= 1 and (poor.snaps > 0 or (poor.accelMax < 11 and poor.moveMax < 9.2)), told)
+    else
+        assert(poor.accelMax < 11 and poor.moveMax < 9.2 and poor.snaps == 0, told)
+    end
     -- The same deliveries draw the same kart.
     local again = watch(track, kart, states, deliver(sent, 150, 80))
     assert(again.mean == good.mean and again.max == good.max and again.steps == good.steps)
     shown[#shown + 1] = ("%s %.1f/%.1f"):format(case.course, good.mean, good.p95)
 end
 
-print("Ghost: physics-continued opponents; exact while keys hold, smooth corrections, waiting, stale, ended, walls, "
-    .. "snaps; mean/95% units at 150+80 ms: " .. table.concat(shown, ", "))
+print("Ghost: physics-continued opponents; exact while keys hold, smooth corrections, waiting, stale, ended, slides "
+    .. "along walls, head-on stops, floors, snaps; mean/95% units at 150+80 ms: " .. table.concat(shown, ", "))

@@ -16,11 +16,13 @@
 -- tick waits its turn.
 --
 -- Bounds: a ghost is continued at most MAX_AHEAD ticks past its last report
--- (then it stands, stale); it stops at the first wall it does hit and waits
--- for a report (a wall contact is the one costly physics step on the city
--- circuits); a report on a wall or off the drivable ground is shown where it
--- says and not continued. Nothing here feeds back into the viewer's kart,
--- race or scores.
+-- (then it stands, stale). A wall it meets at a slant turns it along the
+-- wall for half a second, as its driver would steer off it; a wall met head
+-- on, or the third contact since its last report, stops it there until the
+-- next one (a wall contact is the one costly physics step on the city
+-- circuits, so a ghost takes at most WALL_STEPS of them per report). A
+-- report from off the drivable ground is shown where it says and not
+-- continued. Nothing here feeds back into the viewer's kart, race or scores.
 local _, namespace = ...
 local Ghost = {
     MAX_AHEAD=90,          -- ticks a report is continued
@@ -36,9 +38,15 @@ local Ghost = {
     PROBE_MIN=18,          -- and at least this far, world units
     PROBE_ANGLE=0.55,      -- the two side looks, radians
     KEEP_TO_ROAD=true,     -- a kart reported on the road looks for the road's edge
+    WALL_STEPS=3,          -- wall contacts a ghost is continued through per report
+    SLIDE_MIN=0.4,         -- a contact that still moves this far in a tick is a slide,
+    SLIDE_ALONG=0.2,       -- if it moves forward (cosine between heading and movement)
+    SLIDE_AWAY=0.35,       -- how far a sliding ghost turns off the wall (tangent of the angle)
+    SLIDE_TICKS=30,        -- and how long it is continued after its first slide
 }
 local tau, pi = 2 * math.pi, math.pi
 local DT = 1 / 60
+local atan2 = math.atan2 or math.atan -- Lua 5.1 (the client) and 5.4 (tests)
 
 local function finite(value)
     return type(value) == "number" and value == value and value > -math.huge and value < math.huge
@@ -54,7 +62,7 @@ function Ghost.new(track, kartId, modules)
     end
     return {track=track, kartId=kartId, physics=modules.Physics, telemetry=modules.Telemetry,
         waiting={}, keys={}, offsetX=0, offsetY=0, offsetVX=0, offsetVY=0, offsetHeading=0, offsetHeadingV=0,
-        reports=0, steps=0, corrections=0, snaps=0, wallStops=0}
+        reports=0, steps=0, corrections=0, snaps=0, wallStops=0, wallSteps=0, wallContacts=0, slides=0}
 end
 
 local function shortest(angle)
@@ -82,9 +90,11 @@ end
 -- The keys a ghost drives with at its next step.
 local function keysFor(ghost)
     local base, state, keys = ghost.input, ghost.state, ghost.keys
-    keys.accelerate, keys.brake, keys.drift = base.accelerate, base.brake, base.drift
-    local held = state.tick - ghost.base.tick < Ghost.STEER_TICKS
-    if not held and base.drift and state.drifting then
+    -- After a slide along a wall the steering and drift keys count as let go.
+    local free = not ghost.released
+    keys.accelerate, keys.brake, keys.drift = base.accelerate, base.brake, free and base.drift
+    local held = free and state.tick - ghost.base.tick < Ghost.STEER_TICKS
+    if free and not held and base.drift and state.drifting then
         -- A drift in progress is steered into for as long as it lasts.
         held = (base.left and state.driftDirection == 1) or (base.right and state.driftDirection == -1)
     end
@@ -115,30 +125,77 @@ local function keysFor(ghost)
     return keys
 end
 
--- One physics step. A hit, or anything Physics will not take, stops the
--- ghost where it is until the next report.
+-- One physics step. Anything Physics will not take stops the ghost where it
+-- is until the next report; so does a wall met head on, and the last wall
+-- contact a report allows. A wall met at a slant turns the ghost along it:
+-- the driver is steering off it, and a kart standing at the wall until the
+-- next report would be the worse guess.
 local function step(ghost)
     if ghost.blocked then return false end
-    local ok, nextState = pcall(ghost.physics.step, ghost.state, keysFor(ghost), DT, ghost.track, ghost.kartId)
+    local before = ghost.state
+    if ghost.slideUntil and before.tick >= ghost.slideUntil then
+        -- Where the driver went after the wall is a guess: no further than this.
+        ghost.blocked = true
+        return false
+    end
+    local ok, nextState = pcall(ghost.physics.step, before, keysFor(ghost), DT, ghost.track, ghost.kartId)
     ghost.steps = ghost.steps + 1
     if not ok or type(nextState) ~= "table" or not finite(nextState.x) or not finite(nextState.y)
         or not finite(nextState.heading) then
         ghost.blocked = true
         return false
     end
-    ghost.previous, ghost.state = ghost.state, nextState
-    if nextState.surface == "wall" then
-        -- Shown at the wall; never slid along it.
+    ghost.previous, ghost.state = before, nextState
+    if nextState.surface ~= "wall" then return true end
+    ghost.wallSteps, ghost.wallContacts = ghost.wallSteps + 1, ghost.wallContacts + 1
+    local mx, my = nextState.x - before.x, nextState.y - before.y
+    local moved = math.sqrt(mx * mx + my * my)
+    local hx, hy = math.cos(nextState.heading), math.sin(nextState.heading)
+    local along = moved > 0 and (hx * mx + hy * my) / moved or 0
+    if ghost.wallSteps >= Ghost.WALL_STEPS or moved < Ghost.SLIDE_MIN or along < Ghost.SLIDE_ALONG
+        or not (finite(nextState.speed) and nextState.speed > 0) then
         ghost.blocked, ghost.wallStops = true, ghost.wallStops + 1
         return false
     end
+    -- Along the wall, and a little off it: the heading's part that points
+    -- into the wall is turned round.
+    local ux, uy = mx / moved, my / moved
+    local wx, wy = hx - along * ux, hy - along * uy
+    local into = math.sqrt(wx * wx + wy * wy)
+    local tx, ty = ux, uy
+    if into > 1e-6 then tx, ty = ux - Ghost.SLIDE_AWAY * wx / into, uy - Ghost.SLIDE_AWAY * wy / into end
+    local turned = shortest(atan2(ty, tx) - nextState.heading)
+    nextState.heading = nextState.heading + turned
+    nextState.steering, nextState.slipAngle = 0, 0
+    -- The drawn kart turns smoothly: its heading's offset takes the turn.
+    ghost.offsetHeading = ghost.offsetHeading - turned
+    ghost.released, ghost.slides = true, ghost.slides + 1
+    ghost.slideUntil = ghost.slideUntil or nextState.tick + Ghost.SLIDE_TICKS
     return true
 end
 
--- Whether a report's kart may be continued: running, on ground Physics can
--- drive from (not a wall, not outside the course).
-local function drivable(ghost, message)
-    return message.status == "running" and not message.wall and open(ghost, message.x, message.y, message.level)
+-- Whether a report's kart may be continued: running, and on ground Physics
+-- can drive from (not inside a wall, not outside the course). A kart reported
+-- touching a wall is continued like any other; the wire rounds its place to
+-- a fraction of a unit, which can put it just inside that wall, so the open
+-- ground within half a unit is taken as its place. Physics is never asked to
+-- continue a kart from inside a wall.
+local NEAR_X = {1, 0, -1, 0, 0.7071, -0.7071, -0.7071, 0.7071}
+local NEAR_Y = {0, 1, 0, -1, 0.7071, 0.7071, -0.7071, -0.7071}
+local function drivable(ghost, message, state)
+    if message.status ~= "running" then return false end
+    if open(ghost, state.x, state.y, state.level) then return true end
+    if message.wall ~= true then return false end
+    for radius = 0.25, 0.5, 0.25 do
+        for index = 1, 8 do
+            local x, y = state.x + NEAR_X[index] * radius, state.y + NEAR_Y[index] * radius
+            if open(ghost, x, y, state.level) then
+                state.x, state.y = x, y
+                return true
+            end
+        end
+    end
+    return false
 end
 
 local function continueTo(ghost, tick)
@@ -162,18 +219,18 @@ local function adopt(ghost, message, tick)
         oldVX, oldVY = oldX - ghost.previousX, oldY - ghost.previousY
         oldVH = shortest(oldHeading - ghost.previousHeading)
     end
-    local oldLevel = ghost.level
     local state, input = ghost.telemetry.unpack(message, ghost.track)
     ghost.base, ghost.state, ghost.previous, ghost.input = message, state, nil, input
-    ghost.blocked = not drivable(ghost, message)
-    ghost.onRoad = Ghost.KEEP_TO_ROAD and not ghost.blocked and open(ghost, message.x, message.y, message.level, true)
+    ghost.blocked = not drivable(ghost, message, state)
+    ghost.wallSteps, ghost.released, ghost.slideUntil = 0, false, nil
+    ghost.onRoad = Ghost.KEEP_TO_ROAD and not ghost.blocked and open(ghost, state.x, state.y, state.level, true)
     ghost.reports = ghost.reports + 1
     continueTo(ghost, tick)
     state = ghost.state
-    ghost.level = state.level or 0
     local dx, dy = 0, 0
     if hadState then dx, dy = oldX - state.x, oldY - state.y end
-    if hadState and oldLevel == ghost.level and dx * dx + dy * dy <= Ghost.SNAP_DISTANCE * Ghost.SNAP_DISTANCE then
+    -- A kart on another floor glides like any other: only its layer changes at once.
+    if hadState and dx * dx + dy * dy <= Ghost.SNAP_DISTANCE * Ghost.SNAP_DISTANCE then
         -- The new base's own speed at this tick, per tick.
         local vx, vy, vh
         local previous = ghost.previous
