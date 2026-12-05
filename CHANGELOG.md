@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Party races for up to eight; score partners without a chat channel (2026-12-05, `claude/party-race`)
+The owner, a month after WoW Forever went live: "I really want multiplayer to work, with at least 5 people. And global or regional high scores for singleplayer ... I know we have separated work between GPT and Claude here, but for now, do what you must." Proposed; offline tests only; not installed; **nothing run in the client**. [How it works and the first live test](docs/PARTY_RACE.md), [ADR 0024](docs/adr/0024-party-races-over-the-group-channel.md).
+- **Why two-player races stopped after ten seconds:** the client allows each addon-message prefix ten messages at once and one more a second; the race sent two a second on one prefix.
+- **Party Race (Multiplayer on the home screen):** in a party or raid, one racer opens a room, the others join with one click, everyone readies, the host starts. Up to eight racers, seven other karts on the track with names, the place as "3rd of 6", results for everyone, Next Race on the same or another course. Nobody types a name or a code. A racer or the host leaving never ends the race for the rest.
+- **How it stays under the limit:** one logged addon message to the group reaches everyone; a racer's reports go over four prefixes in turn and the addon spends from its own smaller allowance first (`Throttle.lua`), so the client is not asked for more than it gives; it slows down by itself if a realm allows less.
+- **Smoother opponents:** a report carries the kart's whole driving state and keys (36 characters, `Telemetry.lua`); each client continues it with the real physics to its own race tick, steers a ghost off walls, and settles differences as a damped offset (`Ghost.lua`). A ghost turns along a wall it meets at a slant, as a driver would, and glides across a change of floor. Offline, with 150 ms of delay, a drawn kart is 6 to 9 units from the real one on average on the raceway, the cities and the open battlegrounds and 11 to 17 in Warsong and the Scarlet corridors (the forecast it replaces, on the same drives: 9 to 30 at the two messages a second the client refuses, 18 to 81 at the one a second it falls back to).
+- **The room** (`RoomProtocol.lua`, `Room.lua`, `PartyRace.lua`, `GroupRace.lua`): repeated short notices instead of acknowledged messages; a shared GO from each client's own measured latency; a start line across the road with equal distance to the first gate; karts do not collide; times are each racer's own report and are not saved as solo high scores.
+- **The two-player mode** by name and code is unchanged, as "Two-player duel by name".
+- **Scores:** the addon no longer joins the hidden `AzerothKartScores` chat channel (and leaves it if an earlier build joined). Score partners are found through a rare guild beacon, the party or raid, and the racers of a room; the exchange itself is unchanged. Reach is the guild and the people it races with, not the whole realm.
+- **`/akart check`:** thirteen seconds that measure what the realm really allows (messages at once and a second, a second prefix, echo latency, group and guild channels) and save it for reading afterwards. **`/akart party`:** the room's counters.
+- **Budget:** 121 frames / 233 textures / 232 font strings → 133 / 240 / 283.
+- **Tests:** `test_throttle`, `test_telemetry`, `test_ghost`, `test_room_protocol`, `test_room`, `test_party_race`, `test_group_race` (five and eight complete clients), `test_net_check` (all new); `test_score_sharing`, `test_ui`, `test_menu`; the layout check with the party screens.
+
 ## Unreleased — Native multiplayer throttle recovery (2026-10-29)
 
 - Keep live driving active on a known temporary snapshot throttle; discard

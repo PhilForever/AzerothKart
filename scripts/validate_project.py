@@ -130,6 +130,7 @@ REQUIRED=[
  'addon/AzerothKart/GroupRace.lua','tests/test_throttle.lua','tests/test_telemetry.lua','tests/test_ghost.lua',
  'tests/test_room_protocol.lua','tests/test_room.lua','tests/test_party_race.lua','tests/test_group_race.lua',
  'addon/AzerothKart/NetCheck.lua','tests/test_net_check.lua',
+ 'docs/PARTY_RACE.md','docs/adr/0024-party-races-over-the-group-channel.md','docs/art/ui/party-race-review.png',
 ]
 errors=[]
 for name in REQUIRED:

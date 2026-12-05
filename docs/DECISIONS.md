@@ -47,3 +47,13 @@ New decisions enter `docs/adr/NNNN-...md` when architecture or product feasibili
 [ADR0023](adr/0023-mixed-version-score-sync.md) accepts bounded AZKSCR2/schema2
 for Warsong Physics13 alongside the existing Physics12 boards. Native delivery
 acceptance remains pending; stored contexts/schemas and traffic budgets stay intact.
+
+## Party races and score partners without a channel (proposed)
+
+[ADR 0024](adr/0024-party-races-over-the-group-channel.md), 2026-12-05, on
+`claude/party-race`: a second multiplayer mode for up to eight racers in one
+party or raid over logged group addon messages, kept under the client's
+per-prefix allowance; the two-peer mode is unchanged. Score partners are found
+through guild and group; the chat channel is no longer joined. Offline tests
+only; native delivery, limits and feel are pending.
+[How it works](PARTY_RACE.md).

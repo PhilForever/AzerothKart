@@ -1,5 +1,7 @@
 # Documentation index / reading order
 
+**Proposed (2026-12-05, `claude/party-race`):** [party races for up to eight over the party or raid channel](PARTY_RACE.md), [ADR 0024](adr/0024-party-races-over-the-group-channel.md), with score partners found through guild and group in place of the chat channel. Offline tests only; the [first live test](PARTY_RACE.md#first-live-test) and `/akart check` are NOT RUN. The two-player mode below is unchanged.
+
 **Latest native race repair (2026-10-29):** [ten-second throttle abort and
 bounded recovery](evidence/2026-10-29-native-throttle.md). Gate pings removed;
 adaptive output/remote timing pass focused offline checks. Native sustained
