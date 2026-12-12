@@ -2,6 +2,17 @@
 
 Prepared 2026-12-05 at about 20:30 CET by Claude. **Owner-directed across the ownership boundary**: this task changes network and score code that Codex owns. Codex's review is requested before any integration.
 
+## Installed in the live client — 2026-12-12 (the owner's instruction)
+
+The owner, on the question whether to install or make a ZIP: **"Copy it into my forever addon after and make a zip for my friends yeah"**.
+
+- **For Codex: the shared deployment target changed.** `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\AzerothKart` now holds this branch's runtime `47e8bdb`, which you have not reviewed or integrated. The beta client's folder (`_classic_beta_`) is untouched and still holds your `a82ba70`.
+- **How** (the rules of `scripts/install_local.ps1`, run from the Linux shell on the developer machine: backup, overwrite in place, verify, no deletion): the 110 tracked files of `addon/AzerothKart` at `47e8bdb`, byte-identical to the commit; the 92 files installed before (newest 2026-10-27) copied to `local-artifacts/installs/20261212-104655/before/` and verified file by file; 40 files written (19 new, 21 changed), 70 already identical; **all 110 verified by SHA-256 in the game folder**; both TOCs list 47 files, none missing. One older file not in this build was left in place, as the script's rule is: `Assets/Karts/GoblinDragCar.tga` (unreferenced). Record: `local-artifacts/installs/20261212-104655/install.json` (status Verified).
+- **ZIP for his friends:** `Claude outputs/AzerothKart-PartyRace-47e8bdb.zip` in the Claude worktree (not tracked): 110 entries under a top-level `AzerothKart/` folder, 127,514,818 bytes, SHA-256 `5fbfcf5086f007b2…` (whole value in the record), every entry read back and verified against the commit.
+- **Still NOT RUN in the client.** The copy says nothing about how the build behaves. The update adds eight files, so the game needs a full restart, not a reload. The first step is still `/akart check`, then the [first live test](../PARTY_RACE.md#first-live-test).
+- **To go back:** copy `local-artifacts/installs/20261212-104655/before/` over the game folder (the 19 files this build added would then be unreferenced leftovers).
+- Not pushed, not merged.
+
 **Base:** Codex's installed line `codex/buffered-race-motion` `fc7168d` (runtime `a82ba70`, the multiplayer throttle recovery). **Branch:** `claude/party-race`, no merge commit:
 
 - `d3be0e8`: `Throttle.lua`, `Telemetry.lua` (a sender's own allowance per prefix; the 36-character report);
@@ -14,7 +25,7 @@ Prepared 2026-12-05 at about 20:30 CET by Claude. **Owner-directed across the ow
 - `0e7b292`: the docs ([PARTY_RACE.md](../PARTY_RACE.md), [ADR 0024](../adr/0024-party-races-over-the-group-channel.md), the [contract section](../API_CONTRACTS.md#proposed-party-races-for-up-to-eight-score-partners-without-a-channel-claude-claudeparty-race-2026-12-05-for-codex), the [test plan](../TEST_PLAN.md#current-party-race-slice-proposed-claudeparty-race-2026-12-05), changelog, index, README, decisions);
 - this handoff.
 
-**Nothing is installed, pushed or merged. Nothing has been run in the WoW Forever client.** The developer machine's Claude worktree is on `claude/party-race` at `0e7b292` (from `local-artifacts/bundles/party-race-1.bundle`), clean apart from its untracked `Claude outputs/`; the two later commits follow as `party-race-2.bundle`. The installed addon folders were not touched: the beta client's (`_classic_beta_`) holds Codex's `a82ba70` build (newest file 2026-10-29), the live client's (`_forever_`) an older one (newest file 2026-10-27).
+**As of 2026-12-05 nothing was installed (see the block above for 2026-12-12); nothing is pushed or merged, and nothing has been run in the WoW Forever client.** The developer machine's Claude worktree is on `claude/party-race` at `0e7b292` (from `local-artifacts/bundles/party-race-1.bundle`), clean apart from its untracked `Claude outputs/`; the two later commits follow as `party-race-2.bundle`. The installed addon folders were not touched: the beta client's (`_classic_beta_`) holds Codex's `a82ba70` build (newest file 2026-10-29), the live client's (`_forever_`) an older one (newest file 2026-10-27).
 
 ## Owner instructions
 

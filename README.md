@@ -1,9 +1,10 @@
 # Azeroth Kart — top-down arcade racing inside WoW Forever
 
-**Proposed, not yet integrated or installed (2026-12-05, `claude/party-race`):**
+**Proposed, not yet integrated (2026-12-05, `claude/party-race`):**
 party races for up to eight racers in the same party or raid, joined with one
 click, and score partners found through guild and group instead of a chat
-channel. Offline tests only; nothing has been run in the client.
+channel. Offline tests only; nothing has been run in the client. Copied into
+the owner's live client on 2026-12-12 at his request for the first live test.
 [How it works and the first live test](docs/PARTY_RACE.md).
 
 **Updated menus:** track and Highscores browsers use cup tabs and paged

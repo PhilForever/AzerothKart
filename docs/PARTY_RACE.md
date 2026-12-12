@@ -1,6 +1,6 @@
 # Party races (up to eight racers)
 
-**Status (2026-12-05):** built on `claude/party-race`, tested offline only. **Not run in the WoW Forever client.** Every claim below about the client or the realm is an expectation until [the first live test](#first-live-test) has been done. Decision record: [ADR 0024](adr/0024-party-races-over-the-group-channel.md).
+**Status (2026-12-12):** built on `claude/party-race`, tested offline only, and copied into the owner's live client on 2026-12-12 for the first live test. **Not run in the WoW Forever client.** Every claim below about the client or the realm is an expectation until [the first live test](#first-live-test) has been done. Decision record: [ADR 0024](adr/0024-party-races-over-the-group-channel.md).
 
 ## What a player does
 
