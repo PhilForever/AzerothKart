@@ -1,5 +1,11 @@
 # Verification and QA plan
 
+## Release package (1.0.0, 2026-12-20)
+
+`python tests/test_release_package.py -q` (numpy; lupa and Pillow widen it): the DXT1 encoder against its own decoder (a painted test picture above 33 dB, more effort never worse, two representable colours exact, any flat colour within two steps, blocks in reading order, never DXT1's transparent index); the BLP2 file's exact header and offsets; Pillow reading the same picture and telling an upside-down one apart; the policy over the real addon (17 candidates of 60 pictures, all opaque with power-of-two sides, the kept one among them); `Courses.lua` rewritten in exactly 17 names and, executed under Lua 5.1 after the modules before it, giving the same catalogue but for those names. `python scripts/build_release.py` itself re-decodes every picture it writes, checks every file's copy, that every picture the Lua names is packaged and the reverse, and reads the ZIP back.
+
+**NOT RUN in the client:** whether it loads the BLP files, and how the tracks look with them. That needs the owner's eyes on each track of the installed package; Mirage Raceway is the control (its picture is unchanged).
+
 ## Current party race slice (proposed, `claude/party-race`, 2026-12-05)
 
 Focused command: `python scripts/test_lua.py --runtime lua51 --tests throttle telemetry ghost room_protocol room party_race group_race net_check score_sharing ui menu` (about a minute); layout: `python scripts/preview_ui.py --check`. The new drivers also run on Lua 5.4 (`--runtime lua54`, without `score_sharing`, which was 5.1-only before this work).

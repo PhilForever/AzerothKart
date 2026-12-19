@@ -1,7 +1,7 @@
 local addonName, AK = ...
 assert(type(AK) == "table", "addon namespace required")
 _G.AzerothKart = AK -- only bootstrap exports the public diagnostics namespace
-AK.version = "0.0.1"
+AK.version = "1.0.0"
 AK.events = {}
 
 local eventFrame = CreateFrame("Frame")

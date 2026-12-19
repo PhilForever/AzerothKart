@@ -1,4 +1,4 @@
--- Azeroth Kart front end: the main menu, track and kart choice, the experimental
+-- Azeroth Kart front end: the main menu, track and kart choice, the two-player
 -- two-player lobby, help, settings, the race HUD overlay and the results
 -- dialog. Presentation only: it calls UI's public commands (Start,
 -- SelectTrack, SelectKart, DismissSummary, SetEffectsEnabled) and never writes
@@ -458,7 +458,7 @@ local CLOCK_PHASES = {
 local PENDING = {INVITE="Sending invite", JOIN="Joining", READY="Sending ready", START="Starting", CANCEL="Leaving"}
 
 function Menu.lobbyPresentation(view)
-    local copy = {available=false, title="Coming soon", status="Not connected",
+    local copy = {available=false, title="Not available", status="Not connected",
         host=false, join=false, ready=false, start=false, leave=false, readyLabel="Ready",
         you="Not ready", friend="Open slot", friendReady=""}
     if type(view) ~= "table" or (view.phase ~= "closed" and not PHASES[view.phase]) then return copy end
@@ -811,7 +811,7 @@ local function buildHome()
     box:Hide()
     local entries = {
         {"Single Player", function() Menu.Show("tracks") end},
-        {"Multiplayer |cffff8c26(soon)|r", function() Menu.Show(Menu.partyBridge and "party" or "multiplayer") end},
+        {"Multiplayer", function() Menu.Show(Menu.partyBridge and "party" or "multiplayer") end},
         {"Garage", function() Menu.Show("garage") end},
         {"How to Play", function() Menu.Show("help") end},
         {"Settings", function() Menu.Show("settings") end},
@@ -1659,10 +1659,10 @@ end
 local function buildMultiplayer()
     local box = screenBox("multiplayer", "Multiplayer")
     local view = Menu.view
-    local badge = newText(box, FONT.large, "TOP", 0, -66, "COMING SOON")
+    local badge = newText(box, FONT.large, "TOP", 0, -66, "TWO-PLAYER DUEL")
     color(badge, SOON)
     wrap(newText(box, FONT.white, "TOP", 0, -96,
-        "Experimental two-player racing. Karts do not collide; results have no agreed winner. " ..
+        "Two-player racing by name, without a group. Karts do not collide; results have no agreed winner. " ..
         "Both players need this build. The guest listens first; the host then sends the invite."), 700, "CENTER")
     newText(box, FONT.small, "TOPLEFT", 44, -150, "Friend's full Forever character name")
     local function input(y, maxLetters)
@@ -1719,7 +1719,7 @@ local function buildMultiplayer()
     refresh.multiplayer = function()
         local session = sessionView()
         local copy, commands = Menu.lobbyPresentation(session), sessionCommands()
-        badge:SetText(commands and "EXPERIMENTAL: TWO PLAYERS" or "COMING SOON")
+        badge:SetText(commands and "TWO-PLAYER DUEL" or "NOT AVAILABLE")
         view.lobbyTitle:SetText(copy.available and copy.title or "Lobby preview")
         view.youKart:SetText(kartName())
         view.youReady:SetText(copy.you)
@@ -1770,10 +1770,6 @@ end
 -- copied diagnostics, but never enables a command without an action handler.
 function Menu.SetSessionBridge(bridge)
     Menu.bridge = type(bridge) == "table" and bridge or nil
-    if Menu.view.homeButtons then
-        Menu.view.homeButtons[2]:SetText(sessionCommands() and "Multiplayer |cffff8c26(experimental)|r" or
-            "Multiplayer |cffff8c26(soon)|r")
-    end
     if Menu.screen == "multiplayer" and refresh.multiplayer then refresh.multiplayer() end
 end
 
@@ -2102,10 +2098,6 @@ end
 function Menu.SetPartyBridge(bridge)
     Menu.partyBridge = type(bridge) == "table" and type(bridge.view) == "function"
         and type(bridge.action) == "function" and bridge or nil
-    if Menu.view.homeButtons then
-        Menu.view.homeButtons[2]:SetText(Menu.partyBridge and "Multiplayer" or (sessionCommands()
-            and "Multiplayer |cffff8c26(experimental)|r" or "Multiplayer |cffff8c26(soon)|r"))
-    end
     if Menu.screen == "party" and refresh.party then refresh.party() end
 end
 

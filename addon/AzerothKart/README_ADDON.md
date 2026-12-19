@@ -1,58 +1,98 @@
-# Azeroth Kart — developer candidate
+# Azeroth Kart
 
-The combined course update adds files: fully exit and restart WoW after installation.
-Both multiplayer racers need the same candidate. Nothing is installed by checking
-out a Git branch; use Codex's reviewed combined build, not Claude's standalone
-course branch (which still has its documented score-sync dependency).
+A top-down kart racer inside World of Warcraft: Forever. Race the clock on
+fourteen tracks across Azeroth, or race your party.
 
-Open `/azkart` (`/akart` and `/azerothkart` work too). Single Player offers Mirage Raceway, Stormwind,
-Ironforge, Darnassus, Orgrimmar, Thunder Bluff, Undercity and Scarlet Graveyard.
-Choose a track and kart, then Race! Mirage is the default. Test Oval is retired.
-The seven circuits run three laps; Graveyard is one run through three gates.
-Library, Armory and Monastery remain coming soon.
+Fan-made addon, not affiliated with or endorsed by Blizzard Entertainment.
 
-W/Up accelerates; S/Down brakes/reverses; A/D or Left/Right steers. Hold Space
-while turning on road at speed90+ to charge drift, then release for boost.
-Physics12 offers balanced, heavy and agile profiles, with0.8/1.3second boost
-rewards. Walls retain sliding movement, with10% initial loss and80% scrape cap.
-Incidental clicks/unassigned keys do not stop a run. Stop, Escape, Enter/chat
-or Close ends it and releases controls; Restart begins a new run. Combat closes
-the window. Results can be dismissed with Close results.
+## Install
 
-Highscores saves compatible solo best totals, names and UTC dates. All karts
-share a board. Community scores exchange automatically with discovered addon
-users through logged whispers; no manual result copying or extra software.
-The board displays connection status and best-known cached ranks. Records
-are client-reported; native discovery/delivery/scale are still pending detailed
-verification. Old score history and unrelated preferences are preserved.
+Put this folder in `World of Warcraft\_forever_\Interface\AddOns\` so that the
+path ends in `Interface\AddOns\AzerothKart\AzerothKart.toc`, then restart the
+game completely. On the character screen, open **AddOns** and make sure
+**Azeroth Kart** is ticked for the character you play.
 
-Multiplayer currently supports two racers on the seven lap circuits. Graveyard
-is solo until its live sprint lifecycle is reviewed. Enter the other player's
-full Forever name, including surname/spaces, with no realm suffix. Both use the
-same fresh six-character uppercase/digit code. Guest: Listen first. Host: choose
-a lap map and Host/Invite. Guest: Join. Both: Ready. Host: Start. Keep chat closed
-and the window focused for GET READY,3–2–1–GO. Grouping/nearby world positions
-are not required for this two-peer whisper mode. Karts do not collide, and
-results have no agreed shared winner. Eight-player capacity remains in development.
+## Play
 
-Current explicit production UI pool:89frames/69textures/136font strings,
-plus the two fixed Core/score receiver frames. No per-tick UI creation or sends.
-These are offline counts, not native FPS/memory measurements.
+Type `/azkart` (`/akart` and `/azerothkart` work too).
 
-New course artwork, sprint feel, client performance and city multiplayer remain
-NOT RUN in-game. Source evidence, contracts and pending release/asset-rights
-checks live in the repository's docs/PROGRESS.md and docs/PRODUCTION_MAPS.md.
-No release, verified global rank or eight-player support is claimed.
+- **Single Player**: choose a track, choose a kart, **Race!**
+- **Multiplayer**: be in a party or raid, then open a room or join a friend's.
+- **Garage**: look through the karts and pick yours.
+- **Highscores**: the best times on each track.
+- **Settings**: window size, sound, and an outline round your own kart.
 
-Multiplayer display now uses a bounded transit-aware forecast and current turn
-direction, without increasing network traffic. Native smoothness remains pending.
-`/azkart net group help` describes the separate finite group-delivery check; it
-does not start a race or require grouping for existing two-player racing. The
-new GroupProbe file requires a full client restart after installing this build.
+| Key | What it does |
+| --- | --- |
+| W or Up | Accelerate |
+| S or Down | Brake, then reverse |
+| A / D or Left / Right | Steer |
+| Space while turning (at speed) | Drift; hold it to charge |
+| Release Space | Boost |
+| Esc, or the Stop button | End your run |
+| Enter | Open chat (this ends your run) |
 
-Score-discovery fix: current party/raid members and validated multiplayer peers
-are now automatic recipients even when the public channel member list stays
-pending. Both players update and `/reload`; while stopped, open the same board.
-Existing saved times are reused. No new race or copied names/results is needed.
-Public discovery for strangers remains pending; native delivery still needs a
-check. `/azkart scores` prints channel/group reasons if it does not connect.
+Pass the gates in order; the screen names the next one. Most tracks are
+three laps. The Scarlet Crusade tracks and Alterac Valley are sprints: one
+run from start to finish. Hold a drift longer for a stronger boost: the
+charge turns blue, then gold, then pink. Grass, rough ground and deep snow
+slow you down, walls scrub speed, and ice takes your grip.
+
+## Tracks
+
+- **Proving Grounds**: Mirage Raceway
+- **Capital Cities Cup**: Stormwind City Circuit, Ironforge Grand Prix,
+  Darnassus Canopy Run, Orgrimmar Canyon Rush, Thunder Bluff Skyway,
+  Undercity Slime Circuit
+- **Scarlet Crusade Cup** (sprints): Graveyard, Library, Armory, Cathedral
+- **Battlegrounds Cup**: Warsong Gulch, Arathi Basin, Alterac Valley (sprint)
+
+## Karts
+
+Ten karts in three handling classes. Balanced: Goblin Mortar Trike, Goblin
+Pod Racer, Dwarf Car, Glaive Thrower. Heavy (faster, slower to turn and
+pick up speed): Steam Tank, Orc Demolisher, Meat Wagon. Agile (quicker off
+the line and in the turns, a lower top speed): Dwarven Biker, Gryphon
+Rider, Gyrocopter. The Garage shows each kart's speed, acceleration,
+turning and braking.
+
+## Multiplayer
+
+Party races take up to eight players: a party of five, or a raid for more.
+Everyone needs the same version of Azeroth Kart.
+
+1. Group up, then everyone types `/azkart` and clicks **Multiplayer**.
+2. One player picks a track and clicks **Open Room**. The others see the
+   room on the right and click **Join**.
+3. Everyone clicks **Ready**; the host clicks **Start Race**. Hold W on
+   the start line to pull away at GO.
+4. After the race the host can pick another track and click **Next Race**.
+
+Players who are not ready sit that race out and are in for the next one.
+**Two-player duel by name** on the same screen races one friend without a
+group.
+
+## Good to know
+
+- Karts do not collide with each other; you race side by side.
+- In a multiplayer race each player's time is the one their own game
+  measured.
+- Your best solo time on each track is saved. Times are exchanged
+  automatically with guildmates and with people in your party or raid who
+  also run Azeroth Kart. There is no realm-wide or global board.
+- The keyboard is only taken over during a race you started, never in
+  combat. Entering combat closes the game window.
+- Your times and settings are stored per account in
+  `WTF\Account\<account>\SavedVariables\AzerothKart.lua`.
+
+## Credits
+
+Goblin Mortar Trike: erwtenpeller and Chriz (Vast Graphics). Steam Tank,
+Dwarven Biker, Gryphon Rider and Gyrocopter: the ITE project on wc3c.
+Dwarf Car, Orc Demolisher, Meat Wagon and Glaive Thrower: Blizzard
+Entertainment (Warcraft III). Goblin Pod Racer: Blizzard Entertainment
+(World of Warcraft). The cities, the Scarlet Monastery and the
+battlegrounds are painted from Blizzard Entertainment's Warcraft III art.
+The in-game Credits page (How to Play, then Credits) has the full list.
+
+World of Warcraft and Warcraft are trademarks of Blizzard Entertainment, Inc.

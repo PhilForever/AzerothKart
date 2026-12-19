@@ -14,4 +14,4 @@ __pycache__/
 **/WTF/
 *.secret
 local-artifacts/
-release/
+/release/

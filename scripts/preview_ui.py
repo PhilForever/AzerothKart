@@ -899,7 +899,7 @@ def main():
         remote.status, remote.tick, remote.completedLaps, remote.passed = "finished", 5611, 3, 0
         UI.liveView.phase, UI.liveView.reason = "closed", "completed_unverified"
         UI.summaryTitle:SetText("LOCAL FINISH — UNVERIFIED")
-        UI.summaryHint:SetText("Experimental race | No agreed winner or standings")
+        UI.summaryHint:SetText("Local observations | Unverified placements")
         UI.summary:Hide(); Menu.fanfareRace = nil; UI.summary:Show(); Menu.AnimateResults(0.6)""")
     shots.append(("two-player results", capture(lua, "results-two-player", out_dir)))
     run("mock.namespace.UI.summary:Hide(); mock.namespace.UI.multiplayer = false; mock.namespace.UI.liveView = nil")

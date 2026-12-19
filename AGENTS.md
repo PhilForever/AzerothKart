@@ -4,7 +4,7 @@ You are a development agent for **Azeroth Kart**, a top-down 2D WoW Forever arca
 
 ## Session-start protocol (mandatory)
 1. Inspect working tree (`git status --short`, recent commits) and existing files. **Do not reset, delete, overwrite uncommitted user work, or force push.**
-2. Read: `README.md`, `docs/PROGRESS.md`, `docs/ROADMAP.md`, `docs/FEASIBILITY.md`, `docs/ARCHITECTURE.md`, `docs/API_CONTRACTS.md`, `docs/DECISIONS.md`, both `docs/handoffs/*-latest.md` files when present, relevant ADRs and tests. Inspect `git branch -vv` and `git worktree list` as well as status; another checkout can contain ongoing work.
+2. Read: `README.md` (the players' page since 1.0.0), `docs/DEVELOPMENT.md` (the development notes it held before), `docs/PROGRESS.md`, `docs/ROADMAP.md`, `docs/FEASIBILITY.md`, `docs/ARCHITECTURE.md`, `docs/API_CONTRACTS.md`, `docs/DECISIONS.md`, both `docs/handoffs/*-latest.md` files when present, relevant ADRs and tests. Inspect `git branch -vv` and `git worktree list` as well as status; another checkout can contain ongoing work.
 3. Select one small vertical slice under the owner's current priority. Per [ADR 0007](docs/adr/0007-build-first-development.md), remaining M0 manual validation does not block local M1 development. Prepare a focused probe only when an actual uncertainty blocks implementation; record deferred client checks without inventing results.
 4. Make a short plan before changes. Respect acceptance criteria when declaring completion and retain the measured multiplayer gate. No uncontrolled scope expansion.
 

@@ -2203,7 +2203,7 @@ finishLive = function(reason)
     UI.active,UI.liveActive,UI.liveArmed,UI.gridStaged=false,false,false,false
     UI.ReleaseInput()
     UI.previousState=UI.state
-    UI.stopReason=reason or "Experimental race ended"
+    UI.stopReason=reason or "Race ended"
     UI.result={status=UI.race.status,reason=UI.stopReason,tick=UI.state.tick,
         totalTicks=UI.race.totalTicks,completedLaps=UI.laps.completedLaps,resultVerified=false}
     local source=UI.groupMode and AK.GroupRace or AK.SessionTransport
@@ -2215,7 +2215,7 @@ finishLive = function(reason)
     refreshHud()
     refreshSummary()
     UI.status:SetText(UI.stopReason .. (UI.groupMode and " | Watching the others | Times are each racer's own report"
-        or " | Experimental result, unverified"))
+        or " | Local result, no agreed winner"))
     UI.startButton:Disable()
     UI.restartButton:Disable()
     UI.stopButton:Disable()
@@ -2281,13 +2281,13 @@ pollLive = function()
                 UI.window:SetPropagateKeyboardInput(false)
                 UI.window:EnableKeyboard(true)
             end
-            UI.stopReason="Experimental live race"
+            UI.stopReason="Two-player race"
             UI.startButton:Disable()
             UI.stopButton:Enable()
             UI.trackButton:Disable()
             render()
             refreshHud()
-            UI.status:SetText("Experimental two-player race | Stop / Esc: leave | No agreed standings")
+            UI.status:SetText("Two-player race | Stop / Esc: leave | No agreed standings")
         elseif UI.multiplayer then
             local changed=live.phase~=UI.liveView.phase
             -- Keep local frozen result identity while observing the friend.

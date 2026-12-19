@@ -1,2 +1,5 @@
 # Offline tests only; no external runtime is used by the addon.
+# The release package's pictures (scripts/blp.py, scripts/build_release.py,
+# tests/test_release_package.py) and the art scripts also need numpy; the
+# previews and some checks need Pillow. Neither is pinned here.
 lupa==2.8

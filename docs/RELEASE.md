@@ -1,5 +1,22 @@
 # Packaging, deployment and release policy
 
+## Release 1.0.0 (the owner's decision, 2026-12-20)
+
+The owner, 2026-12-19: "I want to publish." Asked the next day what only he could settle, he answered: **"Name: Azeroth Kart. Multiplayer is no longer experimental. No beta."**; on the art's redistribution status ([ASSET_SOURCES](art/ASSET_SOURCES.md), [ADR 0009](adr/0009-warcraft-iii-asset-reuse.md)): **"No need to judge the legal side. Leave it alone."**; the pictures to be compressed "as long as no visible quality is lost"; a description, a changelog and a player readme to be written, with screenshots from him; and "Gonna be on GitHub and Curseforge."
+
+This is his authorization to prepare and publish version 1.0.0. It replaces the release target below as the working plan; **the checklist below is left as it was written and none of its boxes is ticked by this**. What has and has not been checked is stated here and in the handoffs, not implied by the version number.
+
+- **Name and version:** `## Title: Azeroth Kart`, `## Version: 1.0.0` in both TOCs, `AK.version = "1.0.0"` (the validator keeps the three equal). The home screen says "Multiplayer"; no screen or status line says "experimental", "prototype", "soon" or "beta" about a shipped feature.
+- **Run in the client so far (the owner, build `47e8bdb`, 2026-12-19):** the realm check and one party race of two on Mirage Raceway. **Not run in the client:** three or more racers, a raid, any other track in multiplayer, score exchange on this line, the Party Race screen as changed on 2026-12-19, anything of 1.0.0's own changes, and the compressed pictures below. The art's redistribution status is unchanged and unreviewed, at his instruction.
+- **Package:** `python scripts/build_release.py` writes `release/AzerothKart-1.0.0.zip` (one top-level `AzerothKart/` folder), the folder it was zipped from and `AzerothKart-1.0.0.json` (every file's SHA-256, the pictures' measurements, the commit). `--pictures original` builds the same package with every picture as in the source tree (`AzerothKart-1.0.0-uncompressed.zip`). `release/` is ignored by Git; a package is built from a commit, never committed.
+- **Compressed pictures:** the source tree keeps all 60 pictures as uncompressed TGA (337 MB). The package turns 16 of the 17 track backgrounds into BLP2 files with DXT1 colour ([scripts/blp.py](../scripts/blp.py)) and changes their names in its copy of `Courses.lua`; every other file is copied byte for byte. Installed size 337 MB → 132 MB; ZIP 126 MB → 38 MB. Why only these and how it was judged:
+  - The client reads TGA and BLP. Its own art and the large addons installed beside this one are BLP2 with DXT colour (in the owner's `_forever_` folder: 2,957 BLP files, all BLP2; 637 opaque DXT1). The files written here have the same layout, without the smaller copies (mipmaps) a TGA does not have either; of sixty pictures sampled from the client's own archive (build 1.60.1.71542, headers only), one is stored that way too, with its data in the same place.
+  - DXT1 is lossy (two 16-bit colours and two mixes for each 4 × 4 pixels). The track backgrounds are seven tenths of the size and are busy paintings drawn magnified, where the loss does not show: at four times magnification the worst places found were a slight softening of figures a few pixels across (31 to 41 dB PSNR over the sixteen pictures). Karts, outlines, menus, effects and previews are not compressed: they are small in the ZIP and are what a player looks at closely.
+  - **Mirage Raceway's background stays uncompressed** (`KEEP_ORIGINAL` in the packager): its flat sand with small bright props is where DXT1 did show (dulled barrels, flags and hazard stripes).
+  - Each BLP is decoded again and compared with its source by the packager's own decoder, and by Pillow's BLP reader when installed. `tests/test_release_package.py` covers the encoder, the file layout and the one rewritten file.
+  - **Whether the client loads these files and how they look in the game is NOT RUN.**
+- **Page text:** [release/DESCRIPTION.md](release/DESCRIPTION.md) and [release/CHANGELOG.md](release/CHANGELOG.md); the shipped [README_ADDON.md](../addon/AzerothKart/README_ADDON.md) is the players' readme. Screenshots on the page must be real ones from the game (see CurseForge below).
+
 ## Current release target (PENDING)
 
 The owner confirmed [ADR 0010](adr/0010-multiplayer-release-priority.md) on 2026-10-20: release follows Codex's mechanical/race/network responsibilities through verified multiplayer and Claude's three ready maps and eight ready karts. Dedicated time trials and ghosts have lower priority and are not prerequisites. This is a scope target, not a release, push, tag, upload or merge authorization. None of the criteria below is marked passed by this planning update.
@@ -55,7 +72,7 @@ Use each available PowerShell runtime and record its actual result in `PROGRESS.
 `AzerothKart_Camelot.toc` and `AzerothKart.toc` are both provided while the live flavor selection is probed. The in-game test must establish actual discovered flavor and TOC priority. Keep duplicate entries synchronized and do not load both in one addon execution.
 
 ## Versioning
-SemVer for releases and protocol version separately. Pre-alpha `0.0.1` is only a dev scaffold. Preserve migration from schema v1, track hash and physics version for ghost compatibility.
+SemVer for releases and protocol version separately. `0.0.1` was the development scaffold's number until 2026-12-20; the first published version is `1.0.0`. Preserve migration from schema v1, track hash and physics version for ghost compatibility.
 
 ## CurseForge
 - Game/version metadata must be correct for WoW Forever; verify CurseForge target support before uploading.

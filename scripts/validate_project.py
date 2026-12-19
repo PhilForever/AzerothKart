@@ -22,6 +22,8 @@ REQUIRED=[
  'tests/test_score_discovery.lua','tests/test_score_sharing.lua',
  'docs/AUTOMATIC_SCORES.md',
  'README.md','AGENTS.md','PROMPT_01_MASTER.md','PROMPT_02_SCHEDULED_CONTINUE.md',
+ 'docs/DEVELOPMENT.md','docs/release/DESCRIPTION.md','docs/release/CHANGELOG.md',
+ 'scripts/blp.py','scripts/build_release.py','tests/test_release_package.py','addon/AzerothKart/README_ADDON.md',
  'docs/INDEX.md','docs/FEASIBILITY.md','docs/ARCHITECTURE.md',
  'docs/ROADMAP.md','docs/PROGRESS.md','docs/TEST_PLAN.md','docs/CLIENT_API.md','docs/SESSION_MENU_API.md',
  'docs/START_CLOCK.md','docs/adr/0014-experimental-start-clock.md',
@@ -151,6 +153,11 @@ for tocname in ('AzerothKart.toc','AzerothKart_Camelot.toc'):
   errors.append(f'{tocname}: missing discovery probe marker')
  # Both flavors must load exactly once into the same namespace and metadata.
  if len(loads)!=len(set(loads)): errors.append(f'{tocname}: duplicate module load')
+ # The name and version a player sees: plain, and the same in both TOCs and in Core.lua.
+ if '## Title: Azeroth Kart' not in lines: errors.append(f'{tocname}: the title is not plainly "Azeroth Kart"')
+ core_version=re.search(r'^AK\.version = "(\d+\.\d+\.\d+)"$',(ADDON/'Core.lua').read_text('utf-8'),re.M)
+ if not core_version or f'## Version: {core_version.group(1)}' not in lines:
+  errors.append(f'{tocname}: version differs from Core.lua AK.version')
 raw=(ROOT/'docs'/'PROTOCOL.md').read_text('utf-8')
 if '255' not in raw or 'AZKART1' not in raw: errors.append('Protocol missing byte-cap or prefix specification')
 if not (ROOT/'docs'/'PROGRESS.md').read_text('utf-8').count('Next exact task'):

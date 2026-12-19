@@ -298,11 +298,8 @@ withMock({schemaVersion=1, custom={keep=true}}, function(env, UI, Menu)
     end
     local labels = {}
     for _,button in ipairs(Menu.view.homeButtons) do labels[#labels + 1] = button.text end
-    local experimental = Menu.bridge and type(Menu.bridge.action) == "function"
-    local mpLabel = experimental and "Multiplayer |cffff8c26(experimental)|r" or "Multiplayer |cffff8c26(soon)|r"
-    -- With party races wired, the button is plain "Multiplayer" and opens their screen.
-    if Menu.partyBridge then mpLabel = "Multiplayer" end
-    assert(table.concat(labels, ",") == "Single Player," .. mpLabel .. ",Garage,How to Play,Settings,Highscores",
+    -- Plain "Multiplayer", whichever backends are wired: no "soon" or "experimental" tag.
+    assert(table.concat(labels, ",") == "Single Player,Multiplayer,Garage,How to Play,Settings,Highscores",
         "the main menu offers clear choices: " .. table.concat(labels, ","))
     for _,screen in ipairs({"multiplayer", "party", "help", "settings", "garage", "tracks", "karts", "highscores", "home"}) do
         Menu.Show(screen)
@@ -1178,7 +1175,7 @@ withMock(nil, function(env, UI, Menu)
     local vehicle, race, input, clock, track = UI.state, UI.race, UI.input, UI.clock, UI.trackId
     assert(view.host:IsEnabled() and view.listen:IsEnabled() and not view.join:IsEnabled() and
            not view.ready:IsEnabled() and not view.start:IsEnabled(), "fresh session requires deliberate arming")
-    assert(Menu.view.homeButtons[2].text:find("experimental", 1, true), "actions enable the experimental menu label")
+    assert(Menu.view.homeButtons[2].text == "Multiplayer", "the menu label carries no tag")
     view.peerName:SetText("Lene Conradi")
     view.sessionCode:SetText("bad")
     click(view.listen)
@@ -2439,4 +2436,4 @@ withMock({schemaVersion=1}, function(env, UI, Menu, AK)
 end)
 
 print("mock menus: 8 screens, single-player flow, saved highscore pages, results paths, garage, settings, saved choices, " ..
-    "explicit experimental lobby actions and fallbacks (client appearance still pending)")
+    "explicit two-player lobby actions and fallbacks (client appearance still pending)")
