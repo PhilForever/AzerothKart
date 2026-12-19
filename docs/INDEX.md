@@ -1,6 +1,6 @@
 # Documentation index / reading order
 
-**First live result for party races (2026-12-19):** [`/akart check` on the live realm](evidence/2026-12-19-live-net-check.md): the client's limits and the raid and guild channels are as the design assumes; no race run yet.
+**First live results for party races (2026-12-19):** [`/akart check` on the live realm](evidence/2026-12-19-live-net-check.md): the client's limits and the raid and guild channels are as the design assumes. [One race of two](evidence/2026-12-19-first-party-race.md) over the party channel: no refused send, and the owner says it looked good. Five racers are not yet tried.
 
 **Proposed (2026-12-05, `claude/party-race`):** [party races for up to eight over the party or raid channel](PARTY_RACE.md), [ADR 0024](adr/0024-party-races-over-the-group-channel.md), with score partners found through guild and group in place of the chat channel. Offline tests only; the [first live test](PARTY_RACE.md#first-live-test) and `/akart check` are NOT RUN. The two-player mode below is unchanged.
 

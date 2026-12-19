@@ -2,6 +2,13 @@
 
 Prepared 2026-12-05 at about 20:30 CET by Claude. **Owner-directed across the ownership boundary**: this task changes network and score code that Codex owns. Codex's review is requested before any integration.
 
+## First race in the client — 2026-12-19 (the owner and one friend)
+
+- One race of two over the party channel on Mirage Raceway, runtime `47e8bdb`: [evidence](../evidence/2026-12-19-first-party-race.md), from the host's `groupLog` and his words ("done, looked good tbh"). Start to GO 4.00 s, GO 2 ms late on the host; 1,825 ticks in 30.43 s of clock; **108 reports sent, 0 throttled**; 103 received from the friend, 0 rejected; fastest round trip 83 ms. The old score channel is gone from that character's chat settings.
+- **RUN in the client now:** loading, `/akart check`, a two-player room, start, race and close over PARTY. **NOT RUN:** three or more racers, RAID in a race, any other course, leaving mid-race, a second round, the friend's side, score exchange.
+- **Next for Claude (not built):** record in `groupLog`, per racer and run, how far the drawn kart was moved at each report and how many reports came late, plus each client's view of the results and the delay's median, so the five-player test yields numbers and not only an impression. No wire change, so clients on `47e8bdb` could race with it.
+- No constant changed; no new build installed.
+
 ## First live result — 2026-12-19 (`/akart check`, run by the owner)
 
 - He could not see the addon after the install: it was unticked for the character he was on (that character's `AddOns.txt` said `AzerothKart: disabled`; it is off on three of his six characters). The files were in the right folder. He enabled it.
