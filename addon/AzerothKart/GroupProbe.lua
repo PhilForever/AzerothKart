@@ -389,8 +389,8 @@ function Probe.Command(argument)
         if not role then role,code,route=argument:match("^(listen) +([A-Z0-9]+) *([A-Z]*)$") end
     end
     if role then return Probe.Start(role,code,route~="" and route or nil) end
-    report("All members opt in: listeners /akart net group listen CODE PARTY|RAID, then one host /akart net group host CODE PARTY|RAID.")
-    report("Use one fresh6character uppercase/digit CODE; /akart net group report or stop. This is a finite route check, not an eight-player race.")
+    report("All members opt in: listeners /azkart net group listen CODE PARTY|RAID, then one host /azkart net group host CODE PARTY|RAID.")
+    report("Use one fresh6character uppercase/digit CODE; /azkart net group report or stop. This is a finite route check, not an eight-player race.")
     return false
 end
 return Probe

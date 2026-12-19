@@ -1,17 +1,19 @@
 # Party races (up to eight racers)
 
-**Status (2026-12-19):** built on `claude/party-race`, tested offline, and copied into the owner's live client on 2026-12-12. On 2026-12-19 the build loaded there and `/akart check` measured the realm ([evidence](evidence/2026-12-19-live-net-check.md)): the limits and the raid and guild channels are as assumed below. The same evening the owner and a friend ran **one race of two** over the party channel ([evidence](evidence/2026-12-19-first-party-race.md)): 108 reports sent, none refused, 103 received, and it "looked good". **Three or more racers, the raid channel in a race, and every course but Mirage Raceway have not been run in the client.** Every claim below about the client or the realm is an expectation until [the first live test](#first-live-test) has been done. Decision record: [ADR 0024](adr/0024-party-races-over-the-group-channel.md).
+**Status (2026-12-19):** built on `claude/party-race`, tested offline, and copied into the owner's live client on 2026-12-12. On 2026-12-19 the build loaded there and `/akart check` measured the realm ([evidence](evidence/2026-12-19-live-net-check.md)): the limits and the raid and guild channels are as assumed below. The same evening the owner and a friend ran **one race of two** over the party channel ([evidence](evidence/2026-12-19-first-party-race.md)): 108 reports sent, none refused, 103 received, and it "looked good". **Three or more racers, the raid channel in a race, and every course but Mirage Raceway have not been run in the client.** After that race the owner asked for changes to the Party Race screen (the Join button in the room window, the track and the kart shown and chosen as in single player) and for the command `/azkart`; those are on the branch and tested offline, and **are not in the installed build** (`47e8bdb`, where the command is still `/akart`) until the owner has the next build installed. Every claim below about the client or the realm is an expectation until [the first live test](#first-live-test) has been done. Decision record: [ADR 0024](adr/0024-party-races-over-the-group-channel.md).
 
 ## What a player does
 
 1. Be in a party (up to 5) or a raid (up to 8) with friends who have the same version of Azeroth Kart.
-2. `/akart`, **Multiplayer**. One player picks a track and clicks **Open Room**.
-3. Everyone else sees a line in chat ("… opened a race room on …") and a **Join …** button on the same screen. One click.
-4. Each racer clicks **Ready** (this loads the room's track). The host clicks **Start Race**. Racers who are not ready sit that race out and are in for the next.
+2. `/azkart`, **Multiplayer**. The screen shows the track and your kart as single player does: a picture, the name, a line of detail. Clicking the track opens the **Choose a Track** screen (**Use This Track** comes back); clicking the kart opens the garage (**Done** comes back). One player clicks **Open Room**.
+3. Everyone else sees a line in chat ("… opened a race room on …") and the room in the room window on the right: whose room it is, its track and racers, and a **Join** button beside it. One click.
+4. In the room the host can still change the track, and every racer their kart until they click **Ready** (which loads the room's track; the room's record is the kart raced and the one the others see). The host clicks **Start Race**. Racers who are not ready sit that race out and are in for the next.
 5. A four-second countdown on the start line (hold W or Up to pull away at GO), then the race. Up to seven other karts are drawn with their names; the corner shows the place "3rd of 6".
 6. Stop or Esc ends your own run; you stay in the room. Results list every racer by reported time. The host clicks **Next Race** (optionally on another track); everyone is back in the lobby.
 
 Nobody types a name or a code. The old two-player mode (by name and code, without a group) is still there: the **Two-player duel by name** button on the party screen.
+
+The command is `/azkart` since 2026-12-19 (the owner's choice: easier to say). `/akart`, the command before it, and `/azerothkart` still open the same thing, so older notes that say `/akart` remain right.
 
 Pictures (a layout review with stand-in fonts, not screenshots): [party-race-review.png](art/ui/party-race-review.png).
 
@@ -91,20 +93,20 @@ The 150 ms row for seven courses is printed by `tests/test_ghost.lua` every run;
 
 ## Diagnostics
 
-- `/akart party`: group, room, messages sent/accepted/throttled/refused, echo latency, the last log line.
-- `/akart check`: [NetCheck.lua](../addon/AzerothKart/NetCheck.lua). Thirteen seconds; needs no group. Prints and saves (`AzerothKartDB.netCheck`): messages a prefix may send at once and per second, whether a second prefix has its own allowance, echo latency, the name the channel gives the character, and whether the group and guild channels accept addon messages.
+- `/azkart party`: group, room, messages sent/accepted/throttled/refused, echo latency, the last log line.
+- `/azkart check`: [NetCheck.lua](../addon/AzerothKart/NetCheck.lua). Thirteen seconds; needs no group. Prints and saves (`AzerothKartDB.netCheck`): messages a prefix may send at once and per second, whether a second prefix has its own allowance, echo latency, the name the channel gives the character, and whether the group and guild channels accept addon messages.
 - `AzerothKartDB.groupLog`: the last 160 events (room opened/joined, start heard with latency, GO with lateness, how each run ended with report counts, throttles, refusals, identity differences). Written when the client saves variables (`/reload` or logout).
 
 ## First live test
 
 Two players are enough to start; five are the goal.
 
-1. Everyone installs the same build and logs in. Each types `/akart check`, waits for "Saved", then `/reload`. (This alone tells us the realm's real limits.)
-2. Form a party. Everyone: `/akart`, Multiplayer. One: Open Room. The others: Join. Check that every name appears.
+1. Everyone installs the same build and logs in. Each types `/azkart check`, waits for "Saved", then `/reload`. (This alone tells us the realm's real limits.)
+2. Form a party. Everyone: `/azkart`, Multiplayer. One: Open Room. The others: Join. Check that every name appears.
 3. Ready, Start. Drive a full race on Mirage Raceway. Watch: do the other karts move smoothly, do they jump, does anyone see "(lost)"?
 4. Next Race on a city circuit. One racer presses Esc mid-race; the others should race on and see "Did not finish".
 5. Convert to a raid, add up to eight, repeat.
-6. Everyone: `/akart party` (note the "throttled" and "refused" counts), then `/reload`.
+6. Everyone: `/azkart party` (note the "throttled" and "refused" counts), then `/reload`.
 
 Afterwards the saved variables of one machine (`WTF/Account/<account>/SavedVariables/AzerothKart.lua`) hold `netCheck` and `groupLog`; those two tables answer most questions.
 
@@ -118,7 +120,7 @@ Afterwards the saved variables of one machine (`WTF/Account/<account>/SavedVaria
 | `RoomProtocol.lua`, `Room.lua` | the room's messages and state | `test_room_protocol`, `test_room` |
 | `PartyRace.lua` | one client's race; the start line | `test_party_race` |
 | `GroupRace.lua` | the client adapter | `test_group_race` (five and eight fully loaded clients) |
-| `NetCheck.lua` | `/akart check` | `test_net_check` |
+| `NetCheck.lua` | `/azkart check` | `test_net_check` |
 | `UI.lua`, `Menu.lua` | party actions, seven pooled racers, the Party Race screen, place of N, results for eight | `test_ui`, `test_menu`, `scripts/preview_ui.py --check` |
 
-Object budget: 121 frames / 233 textures / 232 font strings → **133 / 240 / 283**, all created with the window.
+Object budget: 121 frames / 233 textures / 232 font strings → 133 / 240 / 283 with the party race, → **134 / 247 / 295** with the Party Race screen's track and kart tiles and its listed rooms (2026-12-19), all created with the window.

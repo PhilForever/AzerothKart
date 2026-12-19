@@ -1,4 +1,4 @@
--- /akart check: thirteen seconds that measure what this realm really allows
+-- /azkart check: thirteen seconds that measure what this realm really allows
 -- an addon to send, written into the saved variables so the answer can be
 -- read from the file afterwards. One client is enough; in a party, raid or
 -- guild it also tries those channels.

@@ -627,27 +627,48 @@ PARTY = """local ns = mock.namespace
                 closed = {reason = "host_left"}}
         end
         local results = state == "results"
+        -- "host": this player's own room of four, before Ready.
+        local host = state == "host"
         local racers = {}
         for i, name in ipairs(names) do
-            racers[i] = {hash = "H" .. i, name = name, kartId = karts[(i - 1) % #karts + 1], ready = not results and i ~= 4 and i ~= 7,
-                racing = results and i ~= 7, ended = results and i ~= 5, me = i == 1, host = i == 2}
+            if not host or i <= 4 then
+                racers[i] = {hash = "H" .. i, name = name, kartId = karts[(i - 1) % #karts + 1],
+                    ready = not results and i ~= 4 and i ~= 7 and not (host and i == 1),
+                    racing = results and i ~= 7, ended = results and i ~= 5, me = i == 1, host = i == (host and 1 or 2)}
+            end
         end
-        return {mode = "group", available = true, inGroup = true, raid = true, groupSize = 8, role = "member",
+        local role = host and "host" or "member"
+        local track = mock.partyTrack or "stormwind_city"
+        return {mode = "group", available = true, inGroup = true, raid = not host, groupSize = host and 4 or 8, role = role,
             phase = results and "postrace" or "lobby", session = "AB120", rooms = {},
-            room = {role = "member", code = "AB12", round = 0, phase = results and "results" or "lobby",
-                hostName = names[2], admitted = true, watching = false, canLeave = true, count = 8, readyCount = results and 0 or 6,
-                track = {id = "stormwind_city", version = 3, physics = 12, laps = 3},
-                me = {name = names[1], hash = "H1", kartId = karts[1], ready = not results}, racers = racers},
-            offer = {trackId = "stormwind_city", laps = 3}, compatible = true, localReady = not results,
-            canSetReady = not results, canStart = false, canLeave = true, canSetTrack = false, canNext = false}
+            room = {role = role, code = "AB12", round = 0, phase = results and "results" or "lobby",
+                hostName = names[host and 1 or 2], admitted = true, watching = false, canLeave = true, count = #racers,
+                readyCount = results and 0 or (host and 2 or 6),
+                track = {id = track, version = 3, physics = 12, laps = 3},
+                me = {name = names[1], hash = "H1", kartId = karts[1], ready = not results and not host}, racers = racers},
+            offer = {trackId = track, laps = 3}, compatible = true, localReady = not results and not host,
+            canSetReady = not results, canStart = false, canLeave = true, canSetTrack = host, canNext = false}
     end
     mock.party = function(state)
-        ns.Menu.SetPartyBridge({view = function() return mock.partyView(state) end, action = function() return false end})
-        ns.UI.groupMode = state == "lobby" or state == "results"
+        ns.Menu.SetPartyBridge({view = function() return mock.partyView(state) end, action = function(action, argument)
+            if action == "track" then mock.partyTrack = argument end -- the stand-in room takes its host's track
+            return action == "track"
+        end})
+        ns.UI.groupMode = state == "lobby" or state == "results" or state == "host"
         ns.Menu.Show("party")
     end
+    -- The track and kart screens as the party screen opens them (its tiles'
+    -- own clicks).
+    mock.partyChoose = function(state, what)
+        mock.party(state)
+        local view = ns.Menu.view
+        local tile = what == "track" and view.partyTrack or view.partyKart
+        tile.scripts.OnClick(tile)
+        if what == "kart" then view.stage.scripts = nil end
+    end
     mock.partyOff = function()
-        ns.UI.groupMode = false
+        ns.UI.groupMode, mock.partyTrack = false, nil
+        ns.Menu.partyTrackId, ns.Menu.partyTrackChosen = "mirage_raceway", nil
         ns.Menu.SetPartyBridge({view = function() return mock.partyView("nogroup") end, action = function() return false end})
     end
     -- Seven other racers round the player's kart, as PartyRace.view lists them.
@@ -728,9 +749,22 @@ def check_all(lua):
         run(f"mock.namespace.Menu.Show('{screen}')")
         look(screen)
     # The party screen in each of its states (stand-in views).
-    for state in ("nogroup", "rooms", "lobby", "results"):
+    for state in ("nogroup", "rooms", "lobby", "host", "results"):
         run(f"mock.party('{state}')")
         look(f"party/{state}")
+    for state in ("rooms", "host"):
+        for what in ("track", "kart"):
+            run(f"mock.partyChoose('{state}', '{what}')")
+            look(f"party/{state}/{what}")
+            if what == "track":
+                # Every track picked for the party, then used.
+                for i in range(1, len(ids) + 1):
+                    run(f"local M = mock.namespace.Menu; local row = M.TrackRow('{ids[i]}'); row.scripts.OnClick(row)")
+                    look(f"party/{state}/track/{ids[i]}")
+                    run("local M = mock.namespace.Menu; M.view.trackNext.scripts.OnClick(M.view.trackNext)")
+                    look(f"party/{state}/tile/{ids[i]}")
+                    run(f"mock.partyChoose('{state}', 'track')")
+            run(f"mock.party('{state}')")
     run("mock.partyOff()")
     run("mock.namespace.Menu.Show('highscores')")
     tracks = int(lua.eval("#mock.namespace.Menu.TRACKS"))
@@ -788,11 +822,18 @@ def main():
             run("mock.namespace.Menu.view.stage.scripts = nil")
         shots.append((screen, capture(lua, screen, out_dir)))
     party = []
-    for state, label in (("nogroup", "party: no group"), ("rooms", "party: rooms announced"), ("lobby", "party: lobby of eight")):
+    for state, label in (("nogroup", "party: no group"), ("rooms", "party: rooms in the group"),
+                         ("host", "party: your own room"), ("lobby", "party: a room of eight, ready")):
         run(f"mock.party('{state}')")
         party.append((label, capture(lua, "party-" + state, out_dir)))
+        if state == "rooms":
+            run("mock.partyChoose('rooms', 'track'); local M = mock.namespace.Menu; "
+                "local row = M.TrackRow('stormwind_city'); row.scripts.OnClick(row)")
+            party.append(("party: choosing the track", capture(lua, "party-track", out_dir)))
+            run("mock.partyChoose('rooms', 'kart')")
+            party.append(("party: choosing the kart", capture(lua, "party-kart", out_dir)))
     run("mock.partyOff(); mock.namespace.Menu.Show('home')")
-    shots.extend(party)
+    shots.extend([party[0], party[1], party[5]])   # the front-end sheet keeps its three
     run("mock.namespace.Menu.Show('garage'); mock.namespace.Menu.ChooseKart('steam_tank')")
     shots.append(("garage", capture(lua, "garage", out_dir)))
     run("mock.namespace.Menu.ChooseKart('goblin_mortar_trike'); mock.namespace.Menu.Show(nil)")
@@ -922,7 +963,7 @@ def main():
     if args.party_out:
         scale = 0.75
         w, h = round(SCREEN_W * scale), round(SCREEN_H * scale)
-        sheet = Image.new("RGB", (2 * w + 24, 3 * (h + 26) + 8), (24, 26, 30))
+        sheet = Image.new("RGB", (2 * w + 24, -(-len(party) // 2) * (h + 26) + 8), (24, 26, 30))
         draw = ImageDraw.Draw(sheet)
         label = ImageFont.truetype(FACES["friz"], 18)
         for i, (name, image) in enumerate(party):

@@ -68,7 +68,7 @@ end
 function UI.PerformanceCommand(argument)
     if argument == "" then UI.ReportPerformance(); return end
     if argument ~= "on" and argument ~= "off" then
-        report("Usage: /akart perf [on|off]"); return
+        report("Usage: /azkart perf [on|off]"); return
     end
     if UI.active then report("Stop the test drive before changing profiling"); return end
     if argument == "off" then
@@ -1349,10 +1349,18 @@ end
 -- touches the run, its result, the track or the simulation state; every kart
 -- shares the same 17x31 body. Handling is captured only on the next Start.
 function UI.SelectKart(id)
-    if UI.multiplayer then return false end
+    -- In a party room the room's record is the kart the race uses and the
+    -- one the others see, and it changes only in the lobby before Ready:
+    -- "room" tells the menu why a choice was refused.
+    local roomed = UI.groupMode and AK.GroupRace
+    if UI.multiplayer then return false,roomed and "room" or nil end
     local sprite = Presentation.KART_SPRITES[id]
-    if not UI.kart or UI.active or UI.liveArmed or livePending() or pendingNativeLive() or not sprite then return false end
+    if not UI.kart or UI.active or UI.liveArmed or livePending() or pendingNativeLive() or not sprite then
+        return false,roomed and sprite and not UI.active and "room" or nil
+    end
     if id == UI.kartId then return true end
+    -- The room first: a kart it refuses is never shown here as chosen.
+    if roomed and not AK.GroupRace.SetKart(id) then return false,"room" end
     local previous,previousFrame = UI.kartSprite,UI.kartFrame
     local _,_,heading = Presentation.pose(UI.previousState,UI.state,1)
     local nextFrame = sprite.frames and Presentation.kartFrame(sprite,heading) or nil
@@ -1371,7 +1379,8 @@ function UI.SelectKart(id)
     render()
     if UI.kartButton then UI.kartButton:SetText(kartLabel()) end
     if AK.Menu then AK.Menu.OnKartChanged() end -- remember a deliberate choice
-    if selected and UI.groupMode and AK.GroupRace then AK.GroupRace.SetKart(id) end
+    -- The picture did not load: the room goes back to the kart still shown.
+    if not selected and roomed then AK.GroupRace.SetKart(UI.kartId or "basic") end
     return selected
 end
 
@@ -2499,7 +2508,7 @@ function UI.Start()
     if type(GetCurrentKeyBoardFocus) ~= "function"
         or type(UI.window.EnableKeyboard) ~= "function"
         or type(UI.window.SetPropagateKeyboardInput) ~= "function" then
-        refuseStart("Input safety APIs unavailable; run /akart probe"); return
+        refuseStart("Input safety APIs unavailable; run /azkart probe"); return
     end
     if GetCurrentKeyBoardFocus() then refuseStart("Close text input before starting"); return end
     local chosenKartId = UI.kartId or "basic"

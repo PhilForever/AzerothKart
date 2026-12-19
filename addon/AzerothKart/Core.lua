@@ -8,7 +8,7 @@ local eventFrame = CreateFrame("Frame")
 AK.TransportProbe.Init(eventFrame) -- Reuse bootstrap; no network registration/traffic on load.
 AK.SessionTransport.Init(eventFrame) -- Exclusive lease; menu actions opt in later.
 if AK.GroupRace then AK.GroupRace.Init(eventFrame) end -- Party races share the lease while in a room.
-if AK.NetCheck then AK.NetCheck.Init(eventFrame) end -- Explicit /akart check only.
+if AK.NetCheck then AK.NetCheck.Init(eventFrame) end -- Explicit /azkart check only.
 if AK.GroupProbe then AK.GroupProbe.Init(eventFrame) end -- Explicit finite diagnostic only.
 AK.ScoreChannelProbe.Init(eventFrame) -- Explicit channel check; no score publishing.
 local failures = {}
@@ -65,8 +65,11 @@ eventFrame:SetScript("OnEvent",function(_,event,...)
     end
 end)
 
-SLASH_AZEROTHKART1 = "/akart"
+-- /azkart since December 2026 (easier to say); /akart, the command before
+-- it, and /azerothkart open the same thing.
+SLASH_AZEROTHKART1 = "/azkart"
 SLASH_AZEROTHKART2 = "/azerothkart"
+SLASH_AZEROTHKART3 = "/akart"
 SlashCmdList.AZEROTHKART = function(message)
     local command,argument
     if type(message) == "string" then command,argument = message:match("^%s*(%S+)%s*(.-)%s*$") end

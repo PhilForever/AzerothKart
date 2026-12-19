@@ -10,7 +10,7 @@ end
 assert(namespaceNames[1] == "Track" and namespaceNames[#namespaceNames] == "Core", "TOC load order read")
 local globalNames = {"CreateFrame", "UIParent", "InCombatLockdown", "GetCurrentKeyBoardFocus",
     "IsGameWindowFocused", "GetBuildInfo", "GetFramerate", "GetTime", "debugprofilestop",
-    "DEFAULT_CHAT_FRAME", "C_AddOns", "SlashCmdList", "SLASH_AZEROTHKART1", "SLASH_AZEROTHKART2",
+    "DEFAULT_CHAT_FRAME", "C_AddOns", "SlashCmdList", "SLASH_AZEROTHKART1", "SLASH_AZEROTHKART2", "SLASH_AZEROTHKART3",
     "AzerothKart", "AzerothKartDB", "print", "PlaySound", "SOUNDKIT", "UISpecialFrames"}
 
 local function withMock(savedDB, test, prepare)
@@ -279,9 +279,12 @@ withMock({schemaVersion=1, custom={keep=true}}, function(env, UI, Menu)
     -- tiled course's three pooled tiles, are created with the window (hidden on
     -- every other course).
     -- Party races: seven pooled racers (a kart and a name tag each), the lobby
-    -- screen (a card, ten buttons, 32 labels) and six more result rows.
-    assert(UI.objects.frames == 133 and UI.objects.textures == 240 and UI.objects.fontStrings == 283,
-        ("explicit budget 133/240/283, got %d/%d/%d"):format(UI.objects.frames, UI.objects.textures,
+    -- screen (a card, nine buttons, 32 labels) and six more result rows; its
+    -- track and kart tiles (two buttons with a ground, a highlight and a
+    -- picture each, a plate under the kart's, and three labels each) and the
+    -- two lines of each of three listed rooms.
+    assert(UI.objects.frames == 134 and UI.objects.textures == 247 and UI.objects.fontStrings == 295,
+        ("explicit budget 134/247/295, got %d/%d/%d"):format(UI.objects.frames, UI.objects.textures,
             UI.objects.fontStrings))
     assert(AzerothKartDB.preferences == nil, "creation saves nothing")
     local before = counts(env)
@@ -2039,18 +2042,27 @@ withMock({schemaVersion=1}, function(env, UI, Menu, AK)
     assert(not copy.available and not copy.host and not copy.ready and copy.status:find("not available", 1, true))
     copy = Menu.partyPresentation({available=true, inGroup=false, rooms={}}, name, name)
     assert(copy.available and copy.group == "Not in a group" and not copy.host and copy.status:find("party", 1, true)
-        and #copy.rooms == 0 and not copy.inRoom)
+        and #copy.rooms == 0 and not copy.inRoom and copy.empty == "Your group's rooms are listed here.")
+    copy = Menu.partyPresentation({available=true, inGroup=true, raid=false, groupSize=4, rooms={}}, name, name)
+    assert(copy.host and copy.empty == "Nobody in your group has opened a room yet." and copy.status:find("Open a room", 1, true))
     copy = Menu.partyPresentation({available=true, inGroup=true, raid=false, groupSize=4, closed={reason="host_left"},
         rooms={{host="Amber Stone", code="AB12", trackId="t1", count=2, phase="lobby"},
-            {host="A Very Long Character Name Indeed", code="CD34", trackId="thunder_bluff_skyway", count=8, full=true},
-            {host="C", trackId="t", count=1}, {host="D", trackId="t", count=1}}}, name, name)
+            {host="A Very Long Character Name Indeed", code="CD34", trackId="thunder_bluff_skyway", count=8, full=true,
+                phase="racing"},
+            {host="C", trackId="t", count=1, phase="racing"}, {host="D", trackId="t", count=1}}}, name, name)
     assert(copy.group == "In a party of 4" and copy.host and #copy.rooms == 3, "at most three rooms are offered")
-    assert(copy.rooms[1].label == "Join Amber Stone - <t1>" and copy.rooms[1].enabled and copy.rooms[1].host == "Amber Stone")
-    assert(copy.rooms[2].label == "Join A Very Long Character Name Indeed (full)" and not copy.rooms[2].enabled,
-        "a long label drops the course; a full room cannot be joined: " .. copy.rooms[2].label)
+    assert(copy.empty == "" and copy.status == "A room is open in your group. Join it on the right, or open your own.")
+    -- A room's two lines in the room window, and its own Join button.
+    assert(copy.rooms[1].title == "Amber Stone's room" and copy.rooms[1].detail == "<t1>  |  2 racers"
+        and copy.rooms[1].joinLabel == "Join" and copy.rooms[1].enabled and copy.rooms[1].host == "Amber Stone")
+    assert(copy.rooms[2].title == "A Very Long Character Name Indeed's room" and copy.rooms[2].joinLabel == "Full"
+        and copy.rooms[2].detail == "<thunder_bluff_skyway>  |  8 racers  |  full" and not copy.rooms[2].enabled,
+        "a full room cannot be joined: " .. copy.rooms[2].detail)
+    assert(copy.rooms[3].detail == "<t>  |  1 racer  |  racing now" and copy.rooms[3].joinLabel == "Join"
+        and copy.rooms[3].enabled, "a room mid-race takes racers for its next race: " .. copy.rooms[3].detail)
     assert(copy.notice == "The host closed the room.")
     copy = Menu.partyPresentation({available=true, inGroup=true, raid=true, groupSize=8, busy=true, rooms={}}, name, name)
-    assert(copy.group == "In a raid of 8" and not copy.host and copy.status:find("two-player", 1, true))
+    assert(copy.group == "In a raid of 8" and not copy.host and copy.status:find("two-player", 1, true) and copy.empty == "")
     local function room(changes, top)
         local r = {role="member", code="AB12", round=1, phase="lobby", hostName="Amber Stone", admitted=true,
             watching=false, canLeave=true, count=3, readyCount=1, track={id="t1", version=1, physics=12, laps=3},
@@ -2093,17 +2105,95 @@ withMock({schemaVersion=1}, function(env, UI, Menu, AK)
     end})
     click(view.homeButtons[2])
     assert(Menu.screen == "party" and view.partyGroup.text == "In a party of 3" and view.partyHost.enabled
-        and visible(view.partyJoin[1]) and view.partyJoin[1].text == "Join Amber Stone - Stormwind City"
-        and not visible(view.partyJoin[2]) and not view.partyReady.enabled and not view.partyStart.enabled
-        and not view.partyLeave.enabled and view.partyTitle.text == "No room yet" and visible(view.partyDuel))
-    assert(view.partyStatus.text == "Amber Stone: Stormwind City Circuit, 2 racers", view.partyStatus.text)
+        and view.partyTitle.text == "Rooms in your group" and visible(view.partyDuel))
+    -- The open room is listed in the room window with its own Join button; a
+    -- room's own buttons are not shown outside one.
+    local card = view.partyTitle.parent
+    assert(view.partyRooms[1].title.text == "Amber Stone's room"
+        and view.partyRooms[1].detail.text == "Stormwind City  |  2 racers"
+        and visible(view.partyJoin[1]) and view.partyJoin[1].text == "Join" and view.partyJoin[1].enabled
+        and view.partyJoin[1].parent == card and view.partyRooms[1].title.parent == card
+        and not visible(view.partyJoin[2]) and view.partyRooms[2].title.text == "" and view.partyRooms[2].detail.text == "",
+        "the room and its Join button are in the room window")
+    assert(not visible(view.partyReady) and not visible(view.partyStart) and not visible(view.partyLeave)
+        and view.partyStatus.text == "" and view.partyTrackLine.text == "" and view.partyRows[1].name.text == "")
+    -- The track and the kart as single player shows them: a picture, the
+    -- name, a line of detail, and a way to change each.
+    local thumbs, icons = Menu.TRACK_THUMBS, Menu.KART_ICONS
+    local function cell(tile, atlas, index)
+        local c, r = index % atlas.columns, math.floor(index / atlas.columns)
+        local t = tile.picture.texCoords
+        return tile.picture.texturePath == atlas.path and visible(tile.picture) and t
+            and t[1] == c / atlas.columns and t[2] == (c + 1) / atlas.columns
+            and t[3] == r / atlas.rows and t[4] == (r + 1) / atlas.rows
+    end
+    local function trackIndex(id)
+        for index, track in ipairs(Menu.TRACKS) do if track.id == id then return index - 1 end end
+    end
+    local function kartIndex(id)
+        for index, kart in ipairs(P.KART_ORDER) do if kart == id then return index - 1 end end
+    end
+    assert(UI.trackId == "mirage_raceway" and Menu.partyTrackId == "mirage_raceway")
+    assert(view.partyTrack.name.text == "Mirage Raceway" and view.partyTrack.detail.text == "3 laps | 4 gates"
+        and view.partyTrack.detail.text == Menu.trackSummary(Menu.TRACKS[trackIndex("mirage_raceway") + 1])
+        and view.partyTrack.tag.text == "Change Track" and view.partyTrack.enabled
+        and cell(view.partyTrack, thumbs, trackIndex("mirage_raceway")), "the track tile")
+    assert(view.partyKart.name.text == P.KART_SPRITES[UI.kartId].name
+        and view.partyKart.detail.text == "Handling: " .. AK.Physics.GetHandling(UI.kartId).name
+        and view.partyKart.tag.text == "Change Kart" and view.partyKart.enabled and visible(view.partyKart.plate)
+        and cell(view.partyKart, icons, kartIndex(UI.kartId)), "the kart tile")
     local before = counts(env)
-    click(view.partyTrack); click(view.partyHost); click(view.partyJoin[1])
+    -- The track tile opens the track screen as the party's chooser: one step,
+    -- nothing loads, and Back changes nothing.
+    click(view.partyTrack)
+    assert(Menu.screen == "tracks" and Menu.trackPurpose == "party" and not visible(view.trackStep)
+        and view.trackNext.text == "Use This Track" and Menu.partyPick == "mirage_raceway")
+    local row = Menu.TrackRow("stormwind_city")
+    assert(row, "Stormwind is listed")
+    click(row)
+    assert(Menu.partyPick == "stormwind_city" and UI.trackId == "mirage_raceway" and row.locked == true
+        and Menu.screen == "tracks", "a pick for the party loads nothing in the window")
+    for _, frame in ipairs(env.frames) do
+        if frame.text == "Back" and frame.parent == Menu.screens.tracks then click(frame) end
+    end
+    assert(Menu.screen == "party" and Menu.trackPurpose == nil and Menu.partyTrackId == "mirage_raceway"
+        and view.partyTrack.name.text == "Mirage Raceway", "Back keeps the track")
+    click(view.partyTrack); click(Menu.TrackRow("stormwind_city")); click(view.trackNext)
+    assert(Menu.screen == "party" and Menu.partyTrackId == "stormwind_city" and UI.trackId == "mirage_raceway"
+        and view.partyTrack.name.text == "Stormwind City Circuit"
+        and cell(view.partyTrack, thumbs, trackIndex("stormwind_city")), "Use This Track")
+    -- Single player's own way in is as it was.
+    Menu.Show("home"); Menu.Show("tracks")
+    assert(Menu.trackPurpose == nil and visible(view.trackStep) and view.trackNext.text == "Next: Choose Kart"
+        and Menu.TrackRow("mirage_raceway").locked == true)
+    click(view.trackNext)
+    assert(Menu.screen == "karts" and visible(view.kartStep) and view.race.text == "Race!")
+    Menu.Show("party")
+    assert(view.partyTrack.name.text == "Stormwind City Circuit", "the party's track stays chosen")
+    -- The kart tile opens the garage and comes back here.
+    local other = UI.kartId == "gyrocopter" and "steam_tank" or "gyrocopter"
+    click(view.partyKart)
+    assert(Menu.screen == "karts" and Menu.kartReturn == "party" and not visible(view.kartStep)
+        and view.race.text == "Done")
+    click(Menu.KartTile(other))
+    assert(UI.kartId == other and Menu.screen == "karts")
+    click(view.race)
+    assert(Menu.screen == "party" and Menu.kartReturn == nil and not UI.active
+        and view.partyKart.name.text == P.KART_SPRITES[other].name and cell(view.partyKart, icons, kartIndex(other)),
+        "Done returns to the party screen with the kart chosen")
+    click(view.partyHost); click(view.partyJoin[1])
     assert(table.concat(commands, " ") == "host:stormwind_city join:Amber Stone", table.concat(commands, " "))
     state.refuse = "not_in_group"
     click(view.partyHost)
     assert(Menu.messages.party.text == "Join a party or raid first.", "a refusal is explained")
     state.refuse = nil
+    -- Nobody has opened a room: the window says so.
+    local listed = state.rooms
+    state.rooms = {}
+    Menu.Show("party")
+    assert(view.partyTitle.text == "No room yet" and view.partyRooms[1].title.text == "Nobody in your group has opened a room yet."
+        and view.partyRooms[1].detail.text == "" and not visible(view.partyJoin[1]))
+    state.rooms = listed
     -- In a room of three as its host.
     UI.groupMode = true
     state.role, state.canSetReady, state.canStart, state.canLeave, state.canSetTrack, state.compatible = "host", true,
@@ -2116,19 +2206,52 @@ withMock({schemaVersion=1}, function(env, UI, Menu, AK)
     commands = {}
     Menu.Show("party")
     assert(not visible(view.partyHost) and not visible(view.partyJoin[1]) and not visible(view.partyDuel)
+        and view.partyRooms[1].title.text == "" and view.partyRooms[1].detail.text == ""
         and view.partyTitle.text == "Your room  |  Race 1" and view.partyReady.text == "Not ready"
+        and visible(view.partyReady) and visible(view.partyStart) and visible(view.partyLeave)
         and view.partyStart.text == "Start Race" and view.partyStart.enabled and view.partyLeave.enabled
-        and view.partyTrack.enabled and view.partyTrack.text == "Track: Stormwind City Circuit")
+        and view.partyTrack.enabled and view.partyTrack.name.text == "Stormwind City Circuit"
+        and view.partyTrack.tag.text == "Change Track")
     assert(view.partyRows[1].name.text == "1   Lene Conradi" and view.partyRows[2].name.text == "2   Amber || Stone"
         and view.partyRows[2].kart.text == "Gyrocopter" and view.partyRows[3].state.text == "Not ready"
         and view.partyRows[4].name.text == "" and view.partyTrackLine.text == "Track: Stormwind City    Laps: 3")
-    click(view.partyReady); click(view.partyStart); click(view.partyTrack)
+    -- Ready: the kart is the room's record, so its tile is locked.
+    assert(not view.partyKart.enabled and view.partyKart.tag.text == "Locked while ready"
+        and not visible(view.partyKart.light))
+    click(view.partyReady); click(view.partyStart)
+    -- The host's track tile opens the same chooser; the choice goes to the room.
+    click(view.partyTrack)
+    assert(Menu.screen == "tracks" and Menu.trackPurpose == "party" and Menu.partyPick == "stormwind_city")
+    click(view.trackNext)
+    assert(Menu.screen == "party" and #commands == 2, "the room's own track again sends nothing")
+    click(view.partyTrack); click(Menu.TrackRow("ironforge_gp")); click(view.trackNext)
     assert(table.concat(commands, " ") == "ready:false start:nil track:ironforge_gp", table.concat(commands, " "))
-    -- Any other screen leads back to the room; the karts stay reachable.
+    assert(Menu.screen == "party" and Menu.partyTrackId == "ironforge_gp" and UI.trackId == "mirage_raceway")
+    -- Not ready: the kart can change, through the room (UI.SelectKart is covered by test_group_race).
+    state.room.me.ready = false
+    Menu.Show("party")
+    assert(view.partyKart.enabled and view.partyKart.tag.text == "Change Kart" and visible(view.partyKart.light))
+    click(view.partyKart)
+    assert(Menu.screen == "karts" and view.race.text == "Done" and not visible(view.kartStep))
+    for _, frame in ipairs(env.frames) do
+        if frame.text == "Back" and frame.parent == Menu.screens.karts then click(frame) end
+    end
+    assert(Menu.screen == "party", "Back from the karts leads to the room, not to single player's tracks")
+    -- A member: the host chooses the track.
+    state.role, state.room.role, state.canSetTrack = "member", "member", false
+    Menu.Show("party")
+    assert(not view.partyTrack.enabled and view.partyTrack.tag.text == "The host chooses"
+        and not visible(view.partyTrack.light))
+    Menu.trackPurpose = "party"; Menu.PartyTrack("darnassus_canopy")
+    assert(#commands == 3 and Menu.screen == "party", "a member's choice is not sent")
+    state.role, state.room.role, state.canSetTrack = "host", "host", true
+    -- Any other screen leads back to the room; the karts stay reachable, and
+    -- the track screen only as the room's chooser.
     Menu.Show("tracks"); assert(Menu.screen == "party")
     Menu.Show("karts"); assert(Menu.screen == "karts")
     Menu.Show("home"); assert(Menu.screen == "party")
     sameCounts(env, before, "the party screen reuses its widgets")
+    state.room.me.ready = true
 
     -- The HUD's place among eight, from each racer's progress where it is drawn.
     AK.SoloRecords = {GetView=function() return {rows={}} end, PlayerName=function() return "Lene Conradi" end}

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — The Party Race screen as single player shows things; `/azkart` (2026-12-19, `claude/party-race`)
+The owner, after his first party race in the client, with a screenshot of the screen: "join button appears under track selection, not in the room window, and track selection is only text - make it more like singleplayer. also add kart selection here or keep it in main menu? also, i want the command to be /azkart - easier to say". Offline tests only; **not run in the client**, and not in the build installed there.
+- **Join is in the room window.** Rooms open in the group are listed inside the window on the right, each on two lines (whose room; its track, racers, and "racing now" or "full") with its own **Join** button beside it. With no room the window says so. A room's Ready, Start Race and Leave buttons show only in a room.
+- **The track as single player shows it.** A tile with the track's picture, name, laps and gates in place of the text button that stepped through the courses; a click opens the **Choose a Track** screen (cups, pictures, the large preview) with **Use This Track** in place of "Next: Choose Kart". A pick there loads nothing; Back changes nothing. A room's host changes the track the same way, in the lobby and after a race.
+- **The kart is on the screen too.** A tile with the kart's portrait, name and handling; a click opens the garage, and Done or Back returns to the party screen or the room. In a room the kart can be changed in the lobby until Ready; the tile says when it is locked. The main menu's Garage is unchanged.
+- **A kart chosen in a room goes to the room first** (`UI.SelectKart`): a choice the room refuses is not shown as chosen, so a racer's own kart is always the one the others see. Before, the picture changed and the room's refusal was ignored.
+- **`/azkart`** is the command. `/akart` and `/azerothkart` still work. Chat lines and the addon's readme say `/azkart`.
+- **No change to the messages**, so this build and the one before it race together.
+- **Budget:** 133 frames / 240 textures / 283 font strings → 134 / 247 / 295.
+- **Tests:** `test_menu` (the screen's states, the tiles, both choosers and their ways back), `test_group_race` (five clients choose the track and a kart through the screens; a ready racer's kart is refused), `test_ui` (the room asked first; a failed picture puts the room back; the three slash names); the layout check with the host's lobby and both choosers on every track.
+
 ## Unreleased — Party races for up to eight; score partners without a chat channel (2026-12-05, `claude/party-race`)
 The owner, a month after WoW Forever went live: "I really want multiplayer to work, with at least 5 people. And global or regional high scores for singleplayer ... I know we have separated work between GPT and Claude here, but for now, do what you must." Proposed; offline tests only; **nothing run in the client**. Copied into the owner's live client on 2026-12-12 at his request, with a ZIP for his friends, for the first live test. [How it works and the first live test](docs/PARTY_RACE.md), [ADR 0024](docs/adr/0024-party-races-over-the-group-channel.md).
 - **Why two-player races stopped after ten seconds:** the client allows each addon-message prefix ten messages at once and one more a second; the race sent two a second on one prefix.

@@ -514,7 +514,7 @@ local PARTY_CLOSED = {
 function Menu.partyPresentation(view, trackNameOf, kartNameOf)
     local copy = {available=false, title="Room", group="", status="", notice="", rows={}, rooms={}, host=false,
         ready=false, start=false, leave=false, track=false, inRoom=false, readyLabel="Ready",
-        startLabel="Start Race", trackLine=""}
+        startLabel="Start Race", trackLine="", empty=""}
     if type(view) ~= "table" or view.available ~= true then
         copy.status = "Party races are not available in this client."
         return copy
@@ -534,19 +534,24 @@ function Menu.partyPresentation(view, trackNameOf, kartNameOf)
         else
             copy.host = true
             copy.status = type(view.rooms) == "table" and #view.rooms > 0
-                and "A room is open in your group. Join it, or open your own."
+                and "A room is open in your group. Join it on the right, or open your own."
                 or "Open a room: everyone in your group who has Azeroth Kart sees it and joins with one click."
         end
         for index, announced in ipairs(type(view.rooms) == "table" and view.rooms or {}) do
             if index <= 3 then
-                -- The host's name always; the course while the button has room for it.
-                local label = "Join " .. tostring(announced.host)
-                local long = ("%s - %s"):format(label, trackNameOf(announced.trackId))
-                if announced.full then label, long = label .. " (full)", long .. " (full)" end
-                if #long <= 40 then label = long end
-                copy.rooms[index] = {host=announced.host, label=label, trackId=announced.trackId,
-                    count=announced.count or 0, enabled=not announced.full and view.inGroup == true and view.busy ~= true}
+                -- In the room window: whose room, then its course and racers, a Join button beside them.
+                local count = announced.count or 0
+                local detail = ("%s  |  %d racer%s"):format(trackNameOf(announced.trackId), count, count == 1 and "" or "s")
+                if announced.full then detail = detail .. "  |  full"
+                elseif announced.phase and announced.phase ~= "lobby" then detail = detail .. "  |  racing now" end
+                copy.rooms[index] = {host=announced.host, title=tostring(announced.host) .. "'s room", detail=detail,
+                    joinLabel=announced.full and "Full" or "Join", trackId=announced.trackId, count=count,
+                    enabled=not announced.full and view.inGroup == true and view.busy ~= true}
             end
+        end
+        if not copy.rooms[1] then
+            copy.empty = not view.inGroup and "Your group's rooms are listed here."
+                or (view.busy and "" or "Nobody in your group has opened a room yet.")
         end
         copy.notice = type(view.closed) == "table" and PARTY_CLOSED[view.closed.reason] or ""
         return copy
@@ -1168,13 +1173,22 @@ local function buildTracks()
     local view = Menu.view
     view.trackStep = newText(box, FONT.gray, "TOPRIGHT", -30, -34, "Step 1 of 2")
     view.trackList = trackList(box, 330, function(track)
+        if Menu.trackPurpose == "party" then
+            -- Choosing for a party room: nothing loads until the racers ready.
+            Menu.partyPick = track.id
+            toast("tracks", "")
+            refresh.tracks()
+            return
+        end
         if UI.SelectTrack(track.id) then
             Menu.Chose("track", track.id)
             toast("tracks", "")
         elseif inCombat() then toast("tracks", "Leave combat to change tracks.")
         else toast("tracks", UI.status and UI.status:GetText() or "That track is unavailable.") end
         refresh.tracks()
-    end, function() return (trackInfo(UI.trackId) or Menu.TRACKS[1]).id end)
+    end, function()
+        return (trackInfo(Menu.trackPurpose == "party" and Menu.partyPick or UI.trackId) or Menu.TRACKS[1]).id
+    end)
     -- The chosen track: its picture and copy.
     local card = panel(box, CARD, 368, 300, "TOPLEFT", 380, -110, 0.05, 0.05, 0.06, 1)
     local preview = newTexture(card, "ARTWORK")
@@ -1191,9 +1205,12 @@ local function buildTracks()
         facts[index] = wrap(newText(box, FONT.normal, "TOPLEFT", 380, -508 - (index - 1) * 16), 368)
         call(facts[index], "SetWordWrap", false)
     end
-    newButton(box, "Back", 150, 30, "BOTTOMLEFT", 30, 26, function() Menu.Show("home") end)
-    view.trackNext = newButton(box, "Next: Choose Kart", 240, 36, "BOTTOMRIGHT", -30, 22,
-        function() Menu.Show("karts") end, true)
+    newButton(box, "Back", 150, 30, "BOTTOMLEFT", 30, 26, function()
+        Menu.Show(Menu.trackPurpose == "party" and "party" or "home")
+    end)
+    view.trackNext = newButton(box, "Next: Choose Kart", 240, 36, "BOTTOMRIGHT", -30, 22, function()
+        if Menu.trackPurpose == "party" then Menu.PartyTrack(Menu.partyPick) else Menu.Show("karts") end
+    end, true)
     view.trackPreview = preview
     Menu.previewLoaded = {}
     -- The player's best on the chosen track, from the saved boards (read on
@@ -1212,9 +1229,14 @@ local function buildTracks()
         end
     end
     refresh.tracks = function()
+        -- From the Party Race screen this is the room's chooser: one step, and
+        -- the track goes to the room instead of the window.
+        local party = Menu.trackPurpose == "party"
+        setShown(view.trackStep, not party)
+        view.trackNext:SetText(party and "Use This Track" or "Next: Choose Kart")
         view.trackList.refresh()
         -- The chosen track (it may sit in another cup than the one shown).
-        local track = trackInfo(UI.trackId) or Menu.TRACKS[1]
+        local track = trackInfo(party and Menu.partyPick or UI.trackId) or Menu.TRACKS[1]
         name:SetText(track.name)
         local mine = best(track.id)
         summary:SetText(Menu.trackSummary(track) .. (mine and ("  |  Your best: " .. mine) or ""))
@@ -1408,10 +1430,14 @@ local function buildKarts()
         refresh.karts()
     end)
     Menu.view.kartPageText = newText(box, FONT.small, "TOP", 585 - 390, -508, "")
+    -- From the Party Race screen (or in a room) both ways lead back to it.
+    local function forParty() return Menu.kartReturn == "party" or UI.groupMode == true end
     newButton(box, "Back", 150, 30, "BOTTOMLEFT", 30, 26, function()
+        if forParty() then Menu.Show("party"); return end
         Menu.Show(Menu.screen == "garage" and "home" or "tracks")
     end)
     Menu.view.race = newButton(box, "Race!", 240, 36, "BOTTOMRIGHT", -30, 22, function()
+        if forParty() then Menu.Show("party"); return end
         if Menu.screen == "garage" then Menu.Show("home"); return end
         UI.Start()
         if UI.active then Menu.Show(nil)
@@ -1419,7 +1445,7 @@ local function buildKarts()
     end, true)
     Menu.view.kartTiles = tiles
     refresh.karts = function()
-        local garage = Menu.screen == "garage"
+        local garage = Menu.screen == "garage" or forParty()
         setShown(Menu.view.kartStep, not garage)
         Menu.view.race:SetText(garage and "Done" or "Race!")
         local sprite = UI.kartSprite
@@ -1499,9 +1525,12 @@ end
 
 function Menu.ChooseKart(id)
     local screen = Menu.screen == "garage" and "garage" or "karts"
-    if UI.SelectKart(id) then
+    local chosen, why = UI.SelectKart(id)
+    if chosen then
         Menu.Chose("kart", UI.kartId)
         toast(screen, "")
+    elseif why == "room" then
+        toast(screen, "Karts change in the room's lobby, before you click Ready.")
     else
         local sprite = Presentation.KART_SPRITES[id]
         toast(screen, ("%s could not load; keeping %s."):format(sprite and sprite.name or "That kart", kartName()))
@@ -1827,6 +1856,63 @@ function Menu.OnPartyRound()
     Menu.Show("party")
 end
 
+-- The track chosen on the track screen for the party: the room's (its host,
+-- in the lobby), the next race's (its host, after a race), or the room this
+-- player may open. Back on the Party Race screen either way.
+function Menu.PartyTrack(id)
+    if not trackInfo(id) then return false end
+    Menu.Show("party")
+    local party = Menu.PartyView()
+    local room = party and party.room
+    if room and room.phase == "lobby" then
+        if not party.canSetTrack then return false end
+        if room.track.id ~= id and not partyAction("track", id) then return false end
+        Menu.partyTrackId, Menu.partyTrackChosen = id, true
+        return true
+    elseif room then
+        if not party.canNext then return false end
+        Menu.partyNextTrack = id
+    else
+        Menu.partyTrackId, Menu.partyTrackChosen = id, true
+    end
+    if refresh.party then refresh.party() end
+    return true
+end
+
+-- A picture, a name and a line of detail on the Party Race screen: the room's
+-- track and the player's kart, each chosen on its single-player screen. The
+-- plate is the kart portraits' floor (they are drawn for the garage's tan).
+local function partyTile(box, y, plate, onClick)
+    local tile = newFrame("Button", box)
+    tile:SetSize(300, 62)
+    tile:SetPoint("TOPLEFT", box, "TOPLEFT", 40, y)
+    tile.bg = newTexture(tile, "BACKGROUND")
+    tile.bg:SetAllPoints(tile)
+    tile.bg:SetColorTexture(1, 1, 1, 0.07)
+    tile.light = newTexture(tile, "HIGHLIGHT")
+    tile.light:SetAllPoints(tile)
+    tile.light:SetColorTexture(1, 0.82, 0, 0.14)
+    tile.plate = false -- false, not nil, when unbound: a widget's missing key may read its API
+    if plate then
+        tile.plate = newTexture(tile, "BORDER")
+        tile.plate:SetSize(52, 52)
+        tile.plate:SetPoint("LEFT", tile, "LEFT", 5, 0)
+        tile.plate:SetColorTexture(0.80, 0.75, 0.64, 1)
+    end
+    tile.picture = newTexture(tile, "ARTWORK")
+    tile.picture:SetSize(52, 52)
+    tile.picture:SetPoint("LEFT", tile, "LEFT", 5, 0)
+    tile.name = wrap(newText(tile, FONT.white, "TOPLEFT", 66, -11, ""), 226)
+    call(tile.name, "SetWordWrap", false)
+    tile.detail = newText(tile, FONT.graySmall, "TOPLEFT", 66, -30, "")
+    tile.tag = newText(tile, FONT.small, "BOTTOMRIGHT", -8, 7, "")
+    tile:SetScript("OnClick", function()
+        Menu.Play("click")
+        onClick()
+    end)
+    return tile
+end
+
 local function buildParty()
     local box = screenBox("party", "Party Race")
     local view = Menu.view
@@ -1834,36 +1920,29 @@ local function buildParty()
     color(view.partyGroup, SOON)
     view.partyIntro = wrap(newText(box, FONT.white, "TOP", 0, -94, ""), 700, "CENTER")
     Menu.partyTrackId = "mirage_raceway"
-    view.partyTrack = newButton(box, "Track: Mirage Raceway", 300, 28, "TOPLEFT", 40, -160, function()
+    -- The track and the kart, shown as in single player and chosen on the
+    -- same screens.
+    view.partyTrack = partyTile(box, -150, false, function()
         local party = Menu.PartyView()
         local room = party and party.room
-        if room and room.phase == "lobby" then
-            if party.canSetTrack then partyAction("track", Courses.next(room.track.id, true)) end
-        elseif room then
-            if party.canNext then
-                Menu.partyNextTrack = Courses.next(Menu.partyNextTrack or room.track.id, true)
-                refresh.party()
-            end
-        else
-            Menu.partyTrackId = Courses.next(Menu.partyTrackId, true)
-            refresh.party()
-        end
+        Menu.partyPick = (room and room.phase ~= "lobby" and Menu.partyNextTrack) or (room and room.track.id)
+            or Menu.partyTrackId
+        Menu.trackPurpose = "party"
+        Menu.Show("tracks")
     end)
-    view.partyHost = newButton(box, "Open Room", 300, 34, "TOPLEFT", 40, -198,
+    view.partyKart = partyTile(box, -218, true, function()
+        Menu.kartReturn = "party"
+        Menu.Show("karts")
+    end)
+    view.partyHost = newButton(box, "Open Room", 300, 34, "TOPLEFT", 40, -292,
         function() partyAction("host", Menu.partyTrackId) end, true)
-    view.partyJoin = {}
-    for index = 1, 3 do
-        view.partyJoin[index] = newButton(box, "", 300, 30, "TOPLEFT", 40, -244 - (index - 1) * 36, function()
-            local copy = Menu.partyCopy
-            local announced = copy and copy.rooms[index]
-            if announced then partyAction("join", announced.host) end
-        end)
-    end
-    view.partyHelp = wrap(newText(box, FONT.small, "TOPLEFT", 44, -364,
+    view.partyHelp = wrap(newText(box, FONT.small, "TOPLEFT", 44, -342,
         "Everyone needs this version of Azeroth Kart. Karts do not collide, and each racer's time is "
         .. "its own client's report. Stop or Esc ends your run; you stay in the room for the next race."), 296)
     view.partyDuel = newButton(box, "Two-player duel by name", 300, 26, "TOPLEFT", 40, -470,
         function() Menu.Show("multiplayer") end)
+    -- The room window: the rooms open in the group with a Join button each,
+    -- or the joined room's racers.
     local card = panel(box, CARD, 380, 360, "TOPRIGHT", -30, -150, 0.04, 0.04, 0.05, 0.95)
     view.partyTitle = newText(card, FONT.large, "TOP", 0, -14, "Room")
     view.partyRows = {}
@@ -1874,6 +1953,20 @@ local function buildParty()
             state=newText(card, FONT.small, "TOPRIGHT", -16, y, "")}
         row.state:SetJustifyH("RIGHT")
         view.partyRows[index] = row
+    end
+    view.partyRooms, view.partyJoin = {}, {}
+    for index = 1, 3 do
+        local y = -46 - (index - 1) * 52
+        local listed = {title=wrap(newText(card, FONT.white, "TOPLEFT", 16, y, ""), 262),
+            detail=wrap(newText(card, FONT.graySmall, "TOPLEFT", 16, y - 18, ""), 262)}
+        call(listed.title, "SetWordWrap", false)
+        call(listed.detail, "SetWordWrap", false)
+        view.partyRooms[index] = listed
+        view.partyJoin[index] = newButton(card, "Join", 76, 26, "TOPRIGHT", -14, y - 1, function()
+            local copy = Menu.partyCopy
+            local announced = copy and copy.rooms[index]
+            if announced then partyAction("join", announced.host) end
+        end)
     end
     view.partyTrackLine = newText(card, FONT.white, "TOPLEFT", 16, -262, "")
     view.partyStatus = wrap(newText(card, FONT.normal, "TOPLEFT", 16, -286, ""), 348)
@@ -1892,13 +1985,28 @@ local function buildParty()
         if UI.groupMode and not partyAction("leave") then return end
         Menu.Show("home")
     end)
-    local function trackLabel(id)
-        local info = trackInfo(id)
-        return info and info.name or "Unavailable"
-    end
     local function shortLabel(id)
         local course = Courses.get(id)
         return course and (course.short or course.name) or "Unavailable"
+    end
+    -- A tile's state: its picture (one cell of an atlas, tried once: a
+    -- refusal is not retried), whether it can be clicked, and why not.
+    local function show(tile, atlas, key, cell, enabled, change, locked)
+        if view[key] == nil then
+            local ok, loaded = call(tile.picture, "SetTexture", atlas.path)
+            view[key] = ok and loaded == true
+        end
+        local pictured = view[key] and cell ~= nil
+        if pictured then
+            local c, r = cell % atlas.columns, math.floor(cell / atlas.columns)
+            tile.picture:SetTexCoord(c / atlas.columns, (c + 1) / atlas.columns, r / atlas.rows, (r + 1) / atlas.rows)
+        end
+        setShown(tile.picture, pictured)
+        if tile.plate then setShown(tile.plate, pictured) end
+        setEnabled(tile, enabled)
+        setShown(tile.light, enabled)
+        tile.tag:SetText(enabled and change or locked)
+        color(tile.tag, enabled and GOLD or GRAY)
     end
     refresh.party = function()
         local party = Menu.PartyView()
@@ -1908,50 +2016,78 @@ local function buildParty()
         view.partyIntro:SetText(copy.inRoom and "" or copy.status)
         if copy.notice ~= "" and not copy.inRoom then toast("party", copy.notice) end
         local room = party and party.room
-        local choosing = room and room.phase ~= "lobby" and Menu.partyNextTrack
-        view.partyTrack:SetText((choosing and "Next track: " or "Track: ")
-            .. trackLabel(choosing or (room and room.track.id) or Menu.partyTrackId))
-        setEnabled(view.partyTrack, copy.available and (copy.track or (not copy.inRoom and copy.host)))
+        -- Before a room: the track last driven, until one is chosen here.
+        if not room and not Menu.partyTrackChosen and Courses.multiplayer(UI.trackId) then
+            Menu.partyTrackId = UI.trackId
+        end
+        -- The track: the room's, the next race's once its host has chosen one,
+        -- or the one a room opened here would run.
+        local lobby = room and room.phase == "lobby"
+        local nextId = room and not lobby and copy.track and Menu.partyNextTrack or nil
+        local trackId = nextId or (room and room.track.id) or Menu.partyTrackId
+        local info = trackInfo(trackId)
+        view.partyTrack.name:SetText(info and info.name or "Unavailable")
+        view.partyTrack.detail:SetText((nextId and "Next race  |  " or "") .. (info and Menu.trackSummary(info) or ""))
+        show(view.partyTrack, Menu.TRACK_THUMBS, "partyThumbs", info and thumbCell(trackId) or nil,
+            copy.available and (copy.track or not copy.inRoom), "Change Track",
+            room and room.role ~= "host" and "The host chooses" or "")
+        -- The kart: the player's own, changed in the garage; in a room only
+        -- in the lobby before Ready (the room's record is the kart raced).
+        local profile = Physics.GetHandling(UI.kartId)
+        view.partyKart.name:SetText(kartName())
+        view.partyKart.detail:SetText(profile and ("Handling: " .. profile.name) or "")
+        local kartCell
+        for index, id in ipairs(Presentation.KART_ORDER) do
+            if id == UI.kartId then kartCell = index - 1 end
+        end
+        show(view.partyKart, Menu.KART_ICONS, "partyIcons", kartCell, not room or (lobby and not room.me.ready) or false,
+            "Change Kart", lobby and "Locked while ready" or "Change it in the lobby")
         setShown(view.partyHost, not copy.inRoom)
         setEnabled(view.partyHost, copy.host)
-        for index, button in ipairs(view.partyJoin) do
+        setShown(view.partyDuel, not copy.inRoom)
+        -- In a room the help takes Open Room's place.
+        if view.partyHelpRoom ~= copy.inRoom then
+            view.partyHelpRoom = copy.inRoom
+            view.partyHelp:ClearAllPoints()
+            view.partyHelp:SetPoint("TOPLEFT", box, "TOPLEFT", 44, copy.inRoom and -296 or -342)
+        end
+        -- The room window. Out of a room: each open room on two lines with its
+        -- Join button. In one: its racers.
+        view.partyTitle:SetText(copy.inRoom and copy.title or (copy.rooms[1] and "Rooms in your group" or "No room yet"))
+        for index, listed in ipairs(view.partyRooms) do
             local announced = not copy.inRoom and copy.rooms[index]
+            listed.title:SetText(announced and (announced.title:gsub("|", "||"))
+                or (index == 1 and not copy.inRoom and copy.empty or ""))
+            color(listed.title, announced and WHITE or GRAY)
+            listed.detail:SetText(announced and announced.detail or "") -- the course and a count: no player text
+            local button = view.partyJoin[index]
             setShown(button, announced and true or false)
             if announced then
-                button:SetText(announced.label)
+                button:SetText(announced.joinLabel)
                 setEnabled(button, announced.enabled)
             end
         end
-        setShown(view.partyDuel, not copy.inRoom)
-        view.partyTitle:SetText(copy.inRoom and copy.title or "No room yet")
         for index, row in ipairs(view.partyRows) do
             local racer = copy.rows[index]
+            row.name:SetText(racer and ("%d   %s"):format(index, (racer.name:gsub("|", "||"))) or "")
+            row.kart:SetText(racer and racer.kart or "")
+            row.state:SetText(racer and racer.state or "")
             if racer then
-                row.name:SetText(("%d   %s"):format(index, (racer.name:gsub("|", "||"))))
                 color(row.name, racer.me and GOLD or WHITE)
-                row.kart:SetText(racer.kart)
-                row.state:SetText(racer.state)
                 color(row.state, (racer.state == "Ready" or racer.state == "Done") and {0.4, 1, 0.4} or GRAY)
-            else
-                row.name:SetText(""); row.kart:SetText(""); row.state:SetText("")
             end
         end
         view.partyTrackLine:SetText(copy.inRoom and ("Track: " .. copy.trackLine) or "")
         view.partyStatus:SetText(copy.inRoom and copy.status or "")
-        -- Announced rooms in full, under the buttons' short labels.
-        if not copy.inRoom and copy.rooms[1] then
-            local lines = {}
-            for index, announced in ipairs(copy.rooms) do
-                lines[index] = ("%s: %s, %d racer%s"):format(tostring(announced.host), trackLabel(announced.trackId),
-                    announced.count, announced.count == 1 and "" or "s")
-            end
-            view.partyStatus:SetText(table.concat(lines, "\n"))
-        end
         view.partyReady:SetText(copy.readyLabel)
         view.partyStart:SetText(copy.startLabel)
         setEnabled(view.partyReady, copy.ready)
         setEnabled(view.partyStart, copy.start)
         setEnabled(view.partyLeave, copy.leave)
+        -- A room's own buttons show in a room only.
+        setShown(view.partyReady, copy.inRoom)
+        setShown(view.partyStart, copy.inRoom)
+        setShown(view.partyLeave, copy.inRoom)
     end
     -- The shown screen alone polls its copied view, five times a second.
     local since = 0
@@ -2907,10 +3043,15 @@ function Menu.Show(screen)
     if Menu.disabled or not Menu.root then return end
     if screen and (UI.active or UI.gridStaged) then screen = nil end -- never cover a live run/grid
     if UI.groupMode then
-        -- In a party room: its screen, or the karts (the lobby lets a racer
-        -- change kart). Only Leave leaves the room.
-        if screen and screen ~= "party" and screen ~= "karts" then screen = "party" end
+        -- In a party room: its screen, the karts (the lobby lets a racer
+        -- change kart) or the track chooser opened from it. Only Leave
+        -- leaves the room.
+        if screen and screen ~= "party" and screen ~= "karts"
+            and not (screen == "tracks" and Menu.trackPurpose == "party") then screen = "party" end
     elseif screen and screen ~= "multiplayer" and UI.multiplayer then screen = "multiplayer" end
+    -- The party's track chooser and kart return last only while their screen shows.
+    if screen ~= "tracks" then Menu.trackPurpose = nil end
+    if screen ~= "karts" then Menu.kartReturn = nil end
     local lists = Menu.view
     if screen == "tracks" and Menu.screen ~= "tracks" and lists.trackList then
         lists.trackList.cup, lists.trackList.page = nil, nil   -- open on the chosen track's cup and page

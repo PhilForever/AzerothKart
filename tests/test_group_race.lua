@@ -6,7 +6,7 @@ local atan2 = math.atan2 or math.atan -- Lua 5.1 (the client) and 5.4
 local originalPrint = print
 local names = {"CreateFrame", "UIParent", "InCombatLockdown", "GetCurrentKeyBoardFocus",
     "IsGameWindowFocused", "GetBuildInfo", "GetFramerate", "GetTime", "GetTimePreciseSec", "debugprofilestop",
-    "DEFAULT_CHAT_FRAME", "C_AddOns", "SlashCmdList", "SLASH_AZEROTHKART1", "SLASH_AZEROTHKART2",
+    "DEFAULT_CHAT_FRAME", "C_AddOns", "SlashCmdList", "SLASH_AZEROTHKART1", "SLASH_AZEROTHKART2", "SLASH_AZEROTHKART3",
     "AzerothKart", "AzerothKartDB", "print", "PlaySound", "SOUNDKIT", "UISpecialFrames",
     "C_ChatInfo", "Enum", "IsInGroup", "IsInRaid", "GetNumGroupMembers", "NameUtil", "UnitName", "issecretvalue"}
 local modules = {}
@@ -314,13 +314,25 @@ for _, e in ipairs(party) do
     assert(e.sentCount == 0 and e.core.akNetworkOwner == nil, "loading sends nothing and holds no lease")
     e:click(e.ns.Menu.view.homeButtons[2])
     assert(e.ns.Menu.screen == "party" and e.ns.Menu.view.partyGroup.text == "In a party of 5")
-    assert(e.ns.Menu.view.partyHost.enabled and not visible(e.ns.Menu.view.partyJoin[1]) and not e.ns.Menu.view.partyReady.enabled)
+    assert(e.ns.Menu.view.partyHost.enabled and not visible(e.ns.Menu.view.partyJoin[1]) and not e.ns.Menu.view.partyReady.enabled
+        and not visible(e.ns.Menu.view.partyReady) and e.ns.Menu.view.partyTitle.text == "No room yet")
 end
 for _ = 1, 120 do step(g) end
 assert(g.sent == 0, "an idle group with the addon open sends nothing")
 
 -- The host opens a room; within a few seconds everyone else can join it with one click.
-host:click(host.ns.Menu.view.partyTrack) -- Mirage Raceway -> the next course
+-- The host chooses the course on the track screen, as in single player; nothing is sent by choosing.
+local function chooseTrack(e, id)
+    e:click(e.ns.Menu.view.partyTrack)
+    assert(e.ns.Menu.screen == "tracks" and e.ns.Menu.view.trackNext.text == "Use This Track", "the party's track chooser")
+    local row = e:run(e.ns.Menu.TrackRow, id)
+    assert(row, "listed: " .. id)
+    e:click(row); e:click(e.ns.Menu.view.trackNext)
+    assert(e.ns.Menu.screen == "party", "back on the party screen")
+end
+assert(host.ns.Menu.view.partyTrack.name.text == "Mirage Raceway")
+chooseTrack(host, "stormwind_city")
+assert(g.sent == 0 and host.ns.Menu.view.partyTrack.name.text == "Stormwind City Circuit" and not host.ns.UI.groupMode)
 host:click(host.ns.Menu.view.partyHost)
 assert(host.ns.UI.groupMode and host.core.akNetworkOwner == host.ns.GroupRace and host:view().role == "host")
 local courseId = host:view().room.track.id
@@ -339,8 +351,12 @@ for index = 2, 5 do
         if line:find("Thrall Hellscream opened a race room on Stormwind City Circuit", 1, true) then hints = hints + 1 end
     end
     assert(hints == 1, "one local line tells a member about the room: " .. hints)
-    assert(e.ns.Menu.view.partyJoin[1].text:find("Join Thrall Hellscream", 1, true)
-        and e.ns.Menu.view.partyJoin[1].text:find("Stormwind", 1, true), e.ns.Menu.view.partyJoin[1].text)
+    -- The room is listed in the room window: whose it is, its course and racers, and a Join button.
+    local listed = e.ns.Menu.view.partyRooms[1]
+    assert(e.ns.Menu.view.partyTitle.text == "Rooms in your group" and listed.title.text == "Thrall Hellscream's room"
+        and listed.detail.text == "Stormwind City  |  1 racer" and e.ns.Menu.view.partyJoin[1].text == "Join",
+        tostring(listed.title.text) .. " / " .. tostring(listed.detail.text))
+    assert(e.ns.Menu.view.partyJoin[1].parent == e.ns.Menu.view.partyTitle.parent, "the Join button is in the room window")
     e:click(e.ns.Menu.view.partyJoin[1])
     assert(e.ns.UI.groupMode and e.core.akNetworkOwner == e.ns.GroupRace)
 end
@@ -367,6 +383,12 @@ for index, e in ipairs(party) do
     assert(not e.ns.Menu.view.partyStart.enabled, "nobody is ready yet")
     assert(e.ns.Menu.view.partyStart.shown ~= false and e.ns.Menu.view.partyLeave.enabled)
     assert((index == 1) == e.ns.Menu.view.partyTrack.enabled, "only the host chooses the course")
+    assert(e.ns.Menu.view.partyTrack.name.text == "Stormwind City Circuit"
+        and e.ns.Menu.view.partyTrack.tag.text == (index == 1 and "Change Track" or "The host chooses"))
+    assert(e.ns.Menu.view.partyKart.enabled and e.ns.Menu.view.partyKart.tag.text == "Change Kart"
+        and e.ns.Menu.view.partyKart.name.text == e.ns.Presentation.KART_SPRITES[karts5[index]].name,
+        "each racer's own kart, changeable before Ready")
+    assert(not visible(e.ns.Menu.view.partyJoin[1]) and e.ns.Menu.view.partyRooms[1].title.text == "")
 end
 
 -- A member cannot start; ready loads the room's course on each client.
@@ -541,23 +563,41 @@ for _, e in ipairs(party) do
     assert(not ui.multiplayer and not ui.liveArmed and not visible(ui.summary) and ui.groupMode)
     assert(shownRacers(e) == 0, "no racers drawn in the lobby")
 end
--- The host picks another course (the button goes round the catalogue).
-for _ = 1, 20 do
-    if host:view().room.track.id == "mirage_raceway" then break end
-    host:click(host.ns.Menu.view.partyTrack)
-    for _ = 1, 40 do step(g) end
-end
+-- The host picks another course on the track screen.
+chooseTrack(host, "mirage_raceway")
 assert(host:view().room.track.id == "mirage_raceway")
 untilTrue(g, function()
     for _, e in ipairs(party) do if e:view().room.track.id ~= "mirage_raceway" then return false end end
     return true
 end, 300, "everyone sees the new course")
--- A kart change in the lobby reaches the room.
-party[2].ns.Menu.Show("karts")
-assert(party[2].ns.Menu.screen == "karts", "the lobby lets a racer visit the karts")
-party[2]:run(function() assert(party[2].ns.UI.SelectKart("meat_wagon")) end)
-party[2]:run(party[2].ns.Menu.Show, "home")
-assert(party[2].ns.Menu.screen == "party", "any other screen leads back to the room")
+-- A kart change in the lobby reaches the room: the kart tile opens the garage, Done comes back.
+do
+    local e = party[2]
+    local menu = e.ns.Menu
+    e:click(menu.view.partyKart)
+    assert(menu.screen == "karts" and menu.view.race.text == "Done", "the lobby lets a racer visit the karts")
+    e:click(e:run(menu.KartTile, "meat_wagon"))
+    assert(e.ns.UI.kartId == "meat_wagon" and e:view().room.me.kartId == "meat_wagon", "the room has the kart")
+    e:click(menu.view.race)
+    assert(menu.screen == "party" and not e.ns.UI.active and menu.view.partyKart.name.text == "Meat Wagon",
+        "Done returns to the room: " .. tostring(menu.view.partyKart.name.text))
+    e:run(menu.Show, "home")
+    assert(menu.screen == "party", "any other screen leads back to the room")
+    -- Ready: the room's record is the kart raced, so a change is refused and nothing is shown as chosen.
+    e:click(menu.view.partyReady)
+    assert(e:view().room.me.ready and not menu.view.partyKart.enabled
+        and menu.view.partyKart.tag.text == "Locked while ready")
+    local chosen, why = e:run(e.ns.UI.SelectKart, "gyrocopter")
+    assert(chosen == false and why == "room" and e.ns.UI.kartId == "meat_wagon"
+        and e:view().room.me.kartId == "meat_wagon", "a ready racer's kart is the room's")
+    e:run(menu.Show, "karts")
+    e:click(e:run(menu.KartTile, "gyrocopter"))
+    assert(e.ns.UI.kartId == "meat_wagon" and menu.messages.karts.text == "Karts change in the room's lobby, before you click Ready.",
+        tostring(menu.messages.karts.text))
+    e:run(menu.Show, "party")
+    e:click(menu.view.partyReady)
+    assert(not e:view().room.me.ready and menu.view.partyKart.enabled)
+end
 for _, e in ipairs(party) do e:click(e.ns.Menu.view.partyReady) end
 untilTrue(g, function() return host:view().room.readyCount == 5 end, 300, "five ready")
 for _, racer in ipairs(host:view().room.racers) do
@@ -691,7 +731,7 @@ do
         local button = three[2].ns.Menu.view.partyJoin[1]
         return visible(button) and button.enabled and visible(three[3].ns.Menu.view.partyJoin[1])
     end, 400, "the room is seen")
-    assert(three[2].ns.Menu.view.partyJoin[1].text:find("Amber Stone-Forever", 1, true), "under the channel's name")
+    assert(three[2].ns.Menu.view.partyRooms[1].title.text == "Amber Stone-Forever's room", "under the channel's name")
     three[2]:click(three[2].ns.Menu.view.partyJoin[1]); three[3]:click(three[3].ns.Menu.view.partyJoin[1])
     untilTrue(odd, function()
         for _, e in ipairs(three) do

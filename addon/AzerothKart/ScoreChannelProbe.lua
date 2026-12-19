@@ -207,7 +207,7 @@ end
 function Probe.Init(eventFrame,callback) frame,reporter=eventFrame,callback end
 
 local function arm()
-    if active() then report("Check already running; /akart scores stop to cancel."); return false end
+    if active() then report("Check already running; /azkart scores stop to cancel."); return false end
     if not frame or frame.akNetworkOwner or frame.akNetworkSending then
         report("Network busy. Leave the multiplayer lobby or stop its probe first."); return false
     end
@@ -284,5 +284,5 @@ function Probe.Command(argument)
     if argument=="check" then return Probe.Start()
     elseif argument=="report" then Probe.Report()
     elseif argument=="stop" then Probe.Stop()
-    else report("/akart scores check (30s), /akart scores report, /akart scores stop") end
+    else report("/azkart scores check (30s), /azkart scores report, /azkart scores stop") end
 end

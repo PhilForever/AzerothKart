@@ -5,7 +5,7 @@ Both multiplayer racers need the same candidate. Nothing is installed by checkin
 out a Git branch; use Codex's reviewed combined build, not Claude's standalone
 course branch (which still has its documented score-sync dependency).
 
-Open `/akart` or `/azerothkart`. Single Player offers Mirage Raceway, Stormwind,
+Open `/azkart` (`/akart` and `/azerothkart` work too). Single Player offers Mirage Raceway, Stormwind,
 Ironforge, Darnassus, Orgrimmar, Thunder Bluff, Undercity and Scarlet Graveyard.
 Choose a track and kart, then Race! Mirage is the default. Test Oval is retired.
 The seven circuits run three laps; Graveyard is one run through three gates.
@@ -46,7 +46,7 @@ No release, verified global rank or eight-player support is claimed.
 
 Multiplayer display now uses a bounded transit-aware forecast and current turn
 direction, without increasing network traffic. Native smoothness remains pending.
-`/akart net group help` describes the separate finite group-delivery check; it
+`/azkart net group help` describes the separate finite group-delivery check; it
 does not start a race or require grouping for existing two-player racing. The
 new GroupProbe file requires a full client restart after installing this build.
 
@@ -55,4 +55,4 @@ are now automatic recipients even when the public channel member list stays
 pending. Both players update and `/reload`; while stopped, open the same board.
 Existing saved times are reused. No new race or copied names/results is needed.
 Public discovery for strangers remains pending; native delivery still needs a
-check. `/akart scores` prints channel/group reasons if it does not connect.
+check. `/azkart scores` prints channel/group reasons if it does not connect.

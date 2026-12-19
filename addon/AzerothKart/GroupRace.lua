@@ -597,7 +597,7 @@ function Group.Message(prefix, payload, channel, sender)
                 local course = AK.Courses and AK.Courses.get(message.trackId)
                 if DEFAULT_CHAT_FRAME and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then
                     pcall(DEFAULT_CHAT_FRAME.AddMessage, DEFAULT_CHAT_FRAME,
-                        ("|cffffd100Azeroth Kart:|r %s opened a race room on %s. Type /akart and choose Multiplayer to join.")
+                        ("|cffffd100Azeroth Kart:|r %s opened a race room on %s. Type /azkart and choose Multiplayer to join.")
                             :format(sender, course and course.name or "a track"))
                 end
             end
@@ -729,7 +729,7 @@ function Group.GetView()
     return view
 end
 
--- /akart party: what this client knows, in the chat frame.
+-- /azkart party: what this client knows, in the chat frame.
 function Group.Report(print)
     local function out(text)
         if print then print(text)

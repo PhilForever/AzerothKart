@@ -5,7 +5,7 @@ local globalNames = {
     "CreateFrame", "UIParent", "InCombatLockdown", "MouseIsOver",
     "GetCurrentKeyBoardFocus", "IsGameWindowFocused", "GetBuildInfo",
     "GetFramerate", "GetTime", "debugprofilestop", "DEFAULT_CHAT_FRAME", "C_AddOns",
-    "SlashCmdList", "SLASH_AZEROTHKART1", "SLASH_AZEROTHKART2",
+    "SlashCmdList", "SLASH_AZEROTHKART1", "SLASH_AZEROTHKART2", "SLASH_AZEROTHKART3",
     "AzerothKart", "AzerothKartDB", "print", "NameUtil", "UnitNameUnmodified", "Constants", "GetServerTime", "date", "issecretvalue",
 }
 
@@ -274,6 +274,9 @@ withMock(nil,false,function(env,UI)
     assert(transport.frame==bootstrap and not session.IsActive() and not bootstrap.akNetworkOwner
         and not bootstrap.events.CHAT_MSG_ADDON_LOGGED
         and not bootstrap.scripts.OnUpdate,"cold bootstrap has no network event/update work")
+    -- /azkart is the command; the older /akart and the long form reach the same handler.
+    assert(SLASH_AZEROTHKART1=="/azkart" and SLASH_AZEROTHKART2=="/azerothkart" and SLASH_AZEROTHKART3=="/akart"
+        and rawget(_G,"SLASH_AZEROTHKART4")==nil and type(SlashCmdList.AZEROTHKART)=="function","slash names")
     local before=#env.output
     SlashCmdList.AZEROTHKART(" net report ")
     assert(#env.output==before+1 and env.output[#env.output]:find("Idle:",1,true)
@@ -365,11 +368,16 @@ local GATE_KIT_PATH="Interface\\AddOns\\AzerothKart\\Assets\\UI\\GateKit.tga"
 local GATE_KIT_LOADS=GATE_KIT_PIECES+GATE_STRIPS
 -- A party race draws up to seven other racers: a pooled kart and name tag
 -- each, created with the window and hidden outside a party race. Its lobby
--- screen adds a card, ten buttons, and the labels of eight racer rows; the
--- results gain six more racer rows (two labels each).
+-- screen adds a card, nine buttons, and the labels of eight racer rows; the
+-- results gain six more racer rows (two labels each). The lobby's track and
+-- kart tiles are two more buttons (a ground, a highlight and a picture each,
+-- a plate under the kart's: seven textures) with three labels each, and each
+-- of three listed rooms has two lines.
 local PARTY_RACERS=7
-local PARTY_FRAMES,PARTY_FONTS=12,32+12+PARTY_RACERS
+local PARTY_TILE_TEXTURES,PARTY_TILE_FONTS,PARTY_ROOM_FONTS=7,6,6
+local PARTY_FRAMES,PARTY_FONTS=13,32+12+PARTY_RACERS+PARTY_TILE_FONTS+PARTY_ROOM_FONTS
 local UI_TEXTURES=112+GATE_STRIPS+EFFECT_TEXTURES+MENU_TEXTURES+ROOF_PIECES+TILE_PIECES+GATE_KIT_PIECES+PARTY_RACERS
+    +PARTY_TILE_TEXTURES
 -- The Close results and Kart buttons add two Frames to the earlier nine; the
 -- Settings check "Outline my kart" adds a button and its two lines of text.
 local OUTLINE_CHECK_FRAMES,OUTLINE_CHECK_FONTS=1,2
@@ -2858,6 +2866,56 @@ for _,method in ipairs({"SetTexCoord","SetRotation","SetVertexColor"}) do
     end)
 end
 
+-- In a party room the room is asked first (its record is the kart the race
+-- uses and the others see): a kart it refuses is never shown as chosen, and
+-- a kart whose picture then fails goes back to the room as the one still shown.
+withMock(nil,false,function(env,UI)
+    env.fire("ADDON_LOADED","AzerothKart")
+    UI.Toggle()
+    local P=env.namespace.Presentation
+    assert(UI.SelectKart("steam_tank"))
+    local asked,refuse={},false
+    -- (This file's client loads no GroupRace: a stand-in with the one call used.)
+    assert(env.namespace.GroupRace==nil)
+    env.namespace.GroupRace={SetKart=function(id)
+        asked[#asked+1]=tostring(id)
+        if refuse then return false,"phase" end
+        return true
+    end}
+    UI.groupMode=true
+    assert(UI.SelectKart("gyrocopter") and UI.kartId=="gyrocopter" and #asked==1 and asked[1]=="gyrocopter",
+        "the room takes the kart, then the window shows it")
+    assert(UI.SelectKart("gyrocopter") and #asked==1,"the kart already chosen asks nothing")
+    refuse=true
+    local chosen,why=UI.SelectKart("steam_tank")
+    assert(chosen==false and why=="room" and UI.kartId=="gyrocopter" and UI.kartSprite==P.KART_SPRITES.gyrocopter
+        and #asked==2,"a kart the room refuses is not shown as chosen")
+    refuse=false
+    local setter=UI.kart.SetTexCoord
+    local failures=0
+    UI.kart.SetTexCoord=function(self,...)
+        setter(self,...)
+        if failures==0 then failures=1; error("mock late kart setter refusal") end
+    end
+    chosen,why=UI.SelectKart("steam_tank")
+    UI.kart.SetTexCoord=setter
+    assert(not chosen and UI.kartId=="gyrocopter" and UI.kartSprite==P.KART_SPRITES.gyrocopter and #asked==4
+        and asked[3]=="steam_tank" and asked[4]=="gyrocopter","a failed picture puts the room back on the kart shown")
+    -- Ready in the room: refused for the room's reason before anything is asked.
+    UI.liveArmed=true
+    chosen,why=UI.SelectKart("steam_tank")
+    assert(chosen==false and why=="room" and #asked==4 and UI.kartId=="gyrocopter","a ready racer's kart is fixed")
+    UI.liveArmed=false
+    chosen,why=UI.SelectKart("no_such_kart")
+    assert(chosen==false and why==nil and #asked==4,"an unknown kart is no room matter")
+    UI.groupMode=false
+    assert(UI.SelectKart("steam_tank") and UI.kartId=="steam_tank" and #asked==4,"outside a room nothing is asked")
+    -- A room mode without the module (it could not load) changes nothing either.
+    UI.groupMode,env.namespace.GroupRace=true,nil
+    assert(UI.SelectKart("gyrocopter") and UI.kartId=="gyrocopter")
+    UI.groupMode=false
+end)
+
 -- The player's optional outline (Settings: "Outline my kart"): off and never
 -- loaded by default; switched on, the current kart's outline sheet loads once
 -- and follows the kart's frame, quad and position through a drive; a new kart
@@ -3888,7 +3946,7 @@ withMock({schemaVersion=1,preferences={version=1,track="test_oval",futureField="
     -- (The menus' pooled track lists and portrait grid, the four pooled roofs,
     -- the guiding arrow and the three pooled tiles are part of the production
     -- pool; see test_menu's budget.)
-    assert(UI.objects.frames==133 and UI.objects.textures==240 and UI.objects.fontStrings==283,
+    assert(UI.objects.frames==134 and UI.objects.textures==247 and UI.objects.fontStrings==295,
         "production pool excludes the 96 Oval bands and two fixture crates")
 end,nil,nil,true)
 
@@ -3917,7 +3975,7 @@ for _,failure in ipairs({"false","nil","throws","camera"}) do
     end,nil,nil,true)
 end
 
-originalPrint("test_ui production catalogue: fourteen multiplayer courses, real Mirage default/scenery, retired-save preservation, layered/sprint Ready and asset-failure Start guard PASS (133/240/283 pool)")
+originalPrint("test_ui production catalogue: fourteen multiplayer courses, real Mirage default/scenery, retired-save preservation, layered/sprint Ready and asset-failure Start guard PASS (134/247/295 pool)")
 
 -- Registered Warsong rendering (version 3). Its two covers, the ground over
 -- each tunnel, crop from Roofs.tga as the camera moves and fade as the

@@ -54,7 +54,7 @@ local function finished()
     cleanup()
     if not Transport.notified then
         Transport.notified = true
-        report("Stopped: "..tostring(Transport.state.reason).."; /akart net report")
+        report("Stopped: "..tostring(Transport.state.reason).."; /azkart net report")
     end
 end
 
@@ -248,7 +248,7 @@ function Transport.Report()
         :format(s.rtt_samples,value(s.rtt_p50_ms),value(s.rtt_p95_ms),value(s.rtt_p99_ms),value(s.rtt_max_ms)))
     report(("arrival gaps ms n=%d p50=%s p95=%s p99=%s max=%s; nearest-rank")
         :format(s.gap_samples,value(s.gap_p50_ms),value(s.gap_p95_ms),value(s.gap_p99_ms),value(s.gap_max_ms)))
-    report("Local acceptance is not delivery; missing ACK is not proven loss. /akart net evidence for reconciliation.")
+    report("Local acceptance is not delivery; missing ACK is not proven loss. /azkart net evidence for reconciliation.")
 end
 
 function Transport.Evidence()
@@ -264,12 +264,12 @@ function Transport.Evidence()
 end
 
 function Transport.Help()
-    report("Connection test: you + a friend with the same addon build. Chat commands only; not a multiplayer race. Group delivery: /akart net group help")
+    report("Connection test: you + a friend with the same addon build. Chat commands only; not a multiplayer race. Group delivery: /azkart net group help")
     report("Stop driving, stay out of combat. Use full Forever first + surname, no realm. Agree on a NEW 6-character uppercase letter/digit code (example AKT722). Route: WHISPER_LOGGED.")
-    report('1. Friend first: /akart net listen "Your Firstname Surname" AKT722')
-    report('2. You within 20 seconds: /akart net start "Friend Firstname Surname" AKT722')
-    report("3. Wait about 2 minutes 15 seconds, until BOTH say Stopped. Then BOTH run /akart net report and /akart net evidence. Save all output before reload.")
-    report("Cancel: /akart net stop. If either side says Refused or stops early, stop and keep the message; do not retry at a higher rate.")
+    report('1. Friend first: /azkart net listen "Your Firstname Surname" AKT722')
+    report('2. You within 20 seconds: /azkart net start "Friend Firstname Surname" AKT722')
+    report("3. Wait about 2 minutes 15 seconds, until BOTH say Stopped. Then BOTH run /azkart net report and /azkart net evidence. Save all output before reload.")
+    report("Cancel: /azkart net stop. If either side says Refused or stops early, stop and keep the message; do not retry at a higher rate.")
 end
 
 function Transport.Command(argument)
@@ -293,7 +293,7 @@ function Transport.Command(argument)
         if words[1] == "evidence" then Transport.Evidence(); return true end
     end
     local function usage()
-        report('/akart net help for steps; start|listen "First Surname" ABC123 [pps] [bytes] [seconds]; stop|report|evidence')
+        report('/azkart net help for steps; start|listen "First Surname" ABC123 [pps] [bytes] [seconds]; stop|report|evidence')
         return false
     end
     if (words[1] ~= "start" and words[1] ~= "listen") or #words < 3 then return usage() end

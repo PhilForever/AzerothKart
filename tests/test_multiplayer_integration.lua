@@ -3,7 +3,7 @@
 local originalPrint=print
 local names={"CreateFrame","UIParent","InCombatLockdown","GetCurrentKeyBoardFocus",
     "IsGameWindowFocused","GetBuildInfo","GetFramerate","GetTime","debugprofilestop",
-    "DEFAULT_CHAT_FRAME","C_AddOns","SlashCmdList","SLASH_AZEROTHKART1","SLASH_AZEROTHKART2",
+    "DEFAULT_CHAT_FRAME","C_AddOns","SlashCmdList","SLASH_AZEROTHKART1","SLASH_AZEROTHKART2","SLASH_AZEROTHKART3",
     "AzerothKart","AzerothKartDB","print","PlaySound","SOUNDKIT","UISpecialFrames",
     "C_ChatInfo","Enum"}
 local modules={}
