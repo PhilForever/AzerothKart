@@ -2,6 +2,14 @@
 
 Prepared 2026-12-05 at about 20:30 CET by Claude. **Owner-directed across the ownership boundary**: this task changes network and score code that Codex owns. Codex's review is requested before any integration.
 
+## First live result — 2026-12-19 (`/akart check`, run by the owner)
+
+- He could not see the addon after the install: it was unticked for the character he was on (that character's `AddOns.txt` said `AzerothKart: disabled`; it is off on three of his six characters). The files were in the right folder. He enabled it.
+- **The build loaded in the live client** (build 71542, interface 16001) and `/akart check` ran to its end. Claude read `netCheck` from his saved file: [evidence](../evidence/2026-12-19-live-net-check.md). Ten messages per prefix at once, about one a second (1.06 measured), a second prefix accepted while the first was spent, the raid and the guild channel accepted and echoed (241 and 240 ms), whispers to himself back in 58 to 233 ms (median 153), all 21 accepted messages echoed, sender names equal to the client's own.
+- **No constant changed and no new build**: the addon's allowance (8 at once, 0.9 a second per prefix) is under the measured limits. The installed runtime stays `47e8bdb`; his friends' ZIP is unchanged.
+- **Still NOT RUN:** a room, a start, a race, delivery to another client, the party channel, the look of the karts, score exchange.
+- For Codex: this is the first client evidence that each prefix has its own allowance on the live realm and that RAID and GUILD carry logged addon messages there. It is one client and one run.
+
 ## Installed in the live client — 2026-12-12 (the owner's instruction)
 
 The owner, on the question whether to install or make a ZIP: **"Copy it into my forever addon after and make a zip for my friends yeah"**.

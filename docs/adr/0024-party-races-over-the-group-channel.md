@@ -34,7 +34,9 @@
 
 Offline only: `test_throttle`, `test_telemetry`, `test_ghost`, `test_room_protocol`, `test_room`, `test_party_race`, `test_group_race` (five and eight fully loaded clients against a mocked client throttle of ten and one a second per prefix: 869 messages in 81 s and 575 in 27 s, none refused), `test_net_check`, `test_score_sharing` (guild and group discovery). Numbers and method: [PARTY_RACE.md](../PARTY_RACE.md#measured-offline).
 
-Not known until the client is used, and therefore not claimed: that the group channel carries logged addon messages on the live realms; the realm's real allowance and whether each prefix has its own; real latency and jitter in a party; how the karts look; whether a guild beacon is delivered. `/akart check` and the [first live test](../PARTY_RACE.md#first-live-test) answer these. If prefixes share one allowance on Forever, decision 3 fails soft (fewer reports, rougher opponents) and this record must be revisited.
+**2026-12-19, first live result** ([evidence](../evidence/2026-12-19-live-net-check.md)): on the live realm one client measured ten messages per prefix at once, about one a second, a separate allowance per prefix, and acceptance with an echo on the raid and guild channels. Decision 3's assumption holds there. No race has been run.
+
+Not known until the client is used further, and therefore not claimed: that the group channel carries logged addon messages on the live realms; the realm's real allowance and whether each prefix has its own; real latency and jitter in a party; how the karts look; whether a guild beacon is delivered. `/akart check` and the [first live test](../PARTY_RACE.md#first-live-test) answer these. If prefixes share one allowance on Forever, decision 3 fails soft (fewer reports, rougher opponents) and this record must be revisited.
 
 Self-reported results mean a modified client can report any time. Acceptable for races among friends; not for a public ranking.
 

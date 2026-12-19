@@ -1,6 +1,6 @@
 # Party races (up to eight racers)
 
-**Status (2026-12-12):** built on `claude/party-race`, tested offline only, and copied into the owner's live client on 2026-12-12 for the first live test. **Not run in the WoW Forever client.** Every claim below about the client or the realm is an expectation until [the first live test](#first-live-test) has been done. Decision record: [ADR 0024](adr/0024-party-races-over-the-group-channel.md).
+**Status (2026-12-19):** built on `claude/party-race`, tested offline, and copied into the owner's live client on 2026-12-12. On 2026-12-19 the build loaded there and `/akart check` measured the realm ([evidence](evidence/2026-12-19-live-net-check.md)): the limits and the raid and guild channels are as assumed below. **No room and no race has been run in the client yet.** Every claim below about the client or the realm is an expectation until [the first live test](#first-live-test) has been done. Decision record: [ADR 0024](adr/0024-party-races-over-the-group-channel.md).
 
 ## What a player does
 
@@ -79,7 +79,7 @@ The 150 ms row for seven courses is printed by `tests/test_ghost.lua` every run;
 
 ## Limits, and what is not verified
 
-- **Nothing here has run in the client.** Unknown until tested: whether the group channel accepts logged addon messages on the live realms; the realm's real allowance per prefix and whether each prefix has its own; real latency and jitter; how the karts look. `/akart check` measures the first four in thirteen seconds.
+- **Measured in the client once (2026-12-19, one client, [evidence](evidence/2026-12-19-live-net-check.md)):** ten messages per prefix at once and about one a second, each prefix with its own allowance; the raid and guild channels accept logged addon messages; a message comes back in about 150 ms by whisper (58 to 233) and about 240 ms over raid and guild. **Still not run:** delivery to another client, a room, a start and its GO agreement, a race, how the karts look. The party channel was not tried (he was in a raid).
 - **Delay.** The two-client windows of October measured about 700 ms for a whispered message and its acknowledgement on the beta servers ([AKT723](evidence/2026-10-21-akt723-network-window.md)), so about 350 ms each way. If the live realms are the same, expect the right-hand column above: opponents half a kart length from where they really are on average and more than a length at worst moments on the open courses, a length on average in the Scarlet corridors. The check's "came back in … ms" is the figure to read: a message from one racer to another takes about that long.
 - **Corridors and walls.** Between reports a ghost is a guess. Where the way turns sharply between walls (the Scarlet sprints above all), the guess is wrong more often and by more; the kart then glides back. Nothing is known about a driver's keys for up to 0.4 s plus the delay.
 - **Four prefixes for one stream** uses the per-prefix allowance as designed, but it is a deliberate spread. If Blizzard counts differently on Forever, the addon slows down by itself and the karts are drawn less exactly; the race still runs.
