@@ -135,6 +135,8 @@ REQUIRED=[
  'docs/screenshots/results.png','docs/screenshots/party-race.png',
  'docs/evidence/2026-12-20-release-1.0.0-in-the-client.md',
  'docs/evidence/2026-12-20-party-races-and-score-exchange.md',
+ # Publishing a version: the tag-triggered workflow and its script (docs/RELEASE.md).
+ '.github/workflows/release.yml','scripts/publish_release.py','tests/test_publish_release.py',
 ]
 # Out of the public repository since 2026-12-20 (docs/DEVELOPMENT.md, "Agent instruction files"):
 # the agents' instruction files are working files in each folder's root and must stay untracked;

@@ -1,0 +1,82 @@
+# Publishes a version of Azeroth Kart when its tag is pushed (v1.0.1 and so on).
+#
+# The tag must match AK.version in Core.lua and both TOCs, and
+# docs/release/CHANGELOG.md must hold that version's notes. The job runs the
+# offline checks, builds the package with its compressed track pictures
+# (scripts/build_release.py, the same build as a local one), makes the GitHub
+# release with the ZIP, and uploads the ZIP to CurseForge.
+#
+# CurseForge needs the repository secret CF_API_KEY (a CurseForge API token)
+# and the project's number: `## X-Curse-Project-ID:` in the TOCs, or the
+# repository variable CURSEFORGE_PROJECT_ID. See docs/RELEASE.md,
+# "Publishing a version".
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the tagged version
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install the build and test tools
+        run: python -m pip install --disable-pip-version-check --no-input -r requirements-dev.txt numpy==2.2.6 pillow==12.3.0
+
+      - name: Check the tag, the version and the release notes
+        id: version
+        run: python scripts/publish_release.py check "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Offline checks
+        run: |
+          python scripts/validate_project.py
+          python -m unittest discover -s tests -p "test_*.py"
+          python scripts/test_lua.py --runtime lua51
+
+      - name: Build the package
+        run: python scripts/build_release.py
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          archive="release/AzerothKart-$VERSION.zip"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            if gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | grep -qxF "AzerothKart-$VERSION.zip"; then
+              echo "The release already holds AzerothKart-$VERSION.zip; left as it is."
+            else
+              gh release upload "$GITHUB_REF_NAME" "$archive"
+            fi
+          else
+            python scripts/publish_release.py notes "$VERSION" --github > release-notes.md
+            gh release create "$GITHUB_REF_NAME" "$archive" --verify-tag --title "Azeroth Kart $VERSION" --notes-file release-notes.md
+          fi
+
+      - name: CurseForge
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python scripts/publish_release.py curseforge "release/AzerothKart-$VERSION.zip"
