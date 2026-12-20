@@ -1,5 +1,7 @@
 # Automatic community highscores
 
+> **2026-12-20, added by Claude; the text below is otherwise as Codex wrote it.** Partners are no longer found through a chat channel. Since 2026-12-05 they are guildmates (a one-character notice on the guild's addon channel), the members of the party or raid, and race partners ([ADR 0024](adr/0024-party-races-over-the-group-channel.md), item 8); the exchange described below is unchanged. **First evidence in the live game that it delivers:** [a solo time crossed between two clients in a party](evidence/2026-12-20-party-races-and-score-exchange.md). Two things to know: the exchange carries a client's whole board, so times are passed on beyond the players who met; and with more than 32 possible partners in total (group members plus remembered guildmates and race partners) this build stops sharing altogether until there are fewer.
+
 Implemented on `codex/automatic-score-sync`, from `1c029f8`. This connects the
 existing saved solo results, pure community ranking and menu. No manual result
 exchange, desktop uploader or continuously logged-in scorekeeper is required.

@@ -95,11 +95,17 @@ slow you down, walls scrub your speed, and ice takes your grip.
 </p>
 <p align="center"><sub>Number one of one. A win is a win.</sub></p>
 
-Every track keeps your best time. Times hop automatically between
-guildmates, and between everyone in your party or raid who also runs the
-addon, so the board fills up with the people you actually play with. There
-is no realm-wide or global board. This is strictly a guild bragging rights
-operation.
+Every track keeps your best time, and times travel by grapevine. Whenever
+two racers share a guild, a party or a raid, their games quietly swap
+boards: not just their own times, but every time they have heard of, up to
+the fifty fastest racers on each track. So your time can end up on the
+board of someone you have never met, carried there by the people in
+between.
+
+No server keeps score. A board shows everyone the grapevine has reached so
+far, which is not the same as everyone on your ruleset. (One limit for
+now: with more than 32 possible partners at once, as in a very large raid,
+the swapping pauses.)
 
 ## Party races for up to eight
 
@@ -140,8 +146,9 @@ No. Karts do not collide. You race side by side and the clock settles it.
 Your own. Each player's time is the one their own game measured.
 
 **Is there a world-first board?**
-No. Highscores travel between guildmates and people who group together,
-and no further.
+Not an official one, because no server keeps score. Times are passed from
+racer to racer through guilds, parties and raids, so your board reaches as
+far as your connections do.
 
 **Will it take my keyboard in the middle of a fight?**
 No. The keyboard is only taken over during a race you started, never in

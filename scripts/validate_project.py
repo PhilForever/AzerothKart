@@ -138,6 +138,7 @@ REQUIRED=[
  'docs/screenshots/choose-kart.png','docs/screenshots/race-thunder-bluff.png','docs/screenshots/race-undercity.png',
  'docs/screenshots/results.png','docs/screenshots/party-race.png',
  'docs/evidence/2026-12-20-release-1.0.0-in-the-client.md',
+ 'docs/evidence/2026-12-20-party-races-and-score-exchange.md',
 ]
 errors=[]
 for name in REQUIRED:

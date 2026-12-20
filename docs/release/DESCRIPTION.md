@@ -23,7 +23,7 @@ Everything below the line is the description.
   - *Battlegrounds Cup*: Warsong Gulch, Arathi Basin and the long Alterac Valley sprint
 - **Ten karts** in three handling classes. Heavy karts are fastest but slow to turn, agile karts are quick off the line, balanced karts sit between. The Garage shows each kart's speed, acceleration, turning and braking.
 - **Drift and boost.** Hold Space through a turn to charge a drift, let go for a boost. The longer you hold, the stronger the boost.
-- **Highscores on every track.** Your best time is saved. Times are exchanged automatically with guildmates and with people in your party or raid who also run the addon, so the board fills with the people you actually play with.
+- **Highscores on every track.** Your best time is saved. Times are exchanged automatically with guildmates and with people in your party or raid who also run the addon, and each game passes on the times it has learned, so a board grows beyond the people you have met yourself.
 - **Party races for up to eight.** In a party or raid, one player opens a room and everyone else joins with one click. Nobody types a name or a code.
 
 ## How to play
@@ -55,7 +55,7 @@ Players who are not ready sit that race out and are in for the next one. A **two
 
 - Karts do not collide with each other; you race side by side.
 - In a multiplayer race each player's time is the one their own game measured.
-- Highscores travel between guildmates and people who group together. There is no realm-wide or global board.
+- Highscores travel from player to player through guilds, parties and raids (with more than 32 possible partners at once, as in a very large raid, the exchange pauses). No server keeps score, so no board is guaranteed to hold everyone on your ruleset.
 - The keyboard is only taken over during a race you started, never in combat. Entering combat closes the game window.
 - After installing or updating, restart the game completely, and check that Azeroth Kart is ticked in the AddOns list for your character.
 

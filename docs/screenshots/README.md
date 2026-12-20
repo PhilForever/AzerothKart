@@ -16,7 +16,7 @@ Seven pictures of Azeroth Kart 1.0.0 running in the live World of Warcraft: Fore
 
 ## What was changed
 
-- **Cropped, nothing else.** Each picture is cut to the game's own canvas or dialog, so that what was round the window on his screen is left out: his action bars, and the names of other characters and of a vendor that showed faintly through the window. Nothing is scaled, sharpened or repainted. The uncropped screenshots are not in the repository.
-- **One name is covered.** In `party-race.png` the name of the other player's character, in front of "'s room", is replaced by grey blocks. The blocks are random, not a blur of the letters, so nothing of the name is left in the file. No character name of the owner's or of anyone else is in these pictures.
+- **Cropped, nothing else.** Each picture is cut to the game's own canvas or dialog, so that what was round the window on his screen is left out: his action bars, and the names of other characters and of a vendor that showed faintly through the window. Nothing is scaled, sharpened, covered or repainted. The uncropped screenshots are not in the repository.
+- **One name shows, by his decision.** `party-race.png` lists the room of the player he was grouped with, under that character's name. The first published copy (2026-12-20, `327b4c6`) had the name covered by grey blocks, which was Claude's caution; the owner the same day: "No reason to cover the name." No other character name is in these pictures, and none is written out in the repository's text.
 
 The record of what these pictures show about the build is [the evidence note](../evidence/2026-12-20-release-1.0.0-in-the-client.md).
