@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — publishing by tag (2026-12-20, `claude/front-page`)
+The owner: "take me through how to setup automatic push from github to curseforge, we've done it before but i forget".
+- **`.github/workflows/release.yml`:** a pushed tag `v<version>` checks the version and its notes, runs the offline checks, builds the package with `scripts/build_release.py`, creates the GitHub release with the ZIP and uploads the ZIP to CurseForge. ForeverRank's BigWigs packager is not used: it would ship the uncompressed pictures.
+- **`scripts/publish_release.py`** (standard library only): `check`, `notes`, `curseforge`, through CurseForge's documented upload API; the token comes from the `CF_API_KEY` secret and is never printed; the game version is looked up for the TOC's interface (16001 is 1.60.1). `tests/test_publish_release.py` runs it against a stand-in server. How to set it up: [docs/RELEASE.md](docs/RELEASE.md#publishing-a-version). Not yet run on GitHub or against CurseForge.
+
 ## Unreleased — the public repository tidied (2026-12-20, `claude/front-page`)
 The owner, about to publish, with a picture of the repository's root: "we need to clean up the github more I think I see some files that really dont need to be there". Asked about the two kinds that were a choice, he answered: remove both agent files; remove the leaderboard store. Version 1.0.0 was published on GitHub the same evening (tag `v1.0.0` at `e4a4642`); this entry comes after it and changes nothing in the addon.
 - **Out of the repository:** `PROMPT_01_MASTER.md` and `PROMPT_02_SCHEDULED_CONTINUE.md` (Codex's kick-off prompts); `AGENTS.md` and `CLAUDE.md` (the agents' instructions, now working files in each folder's root, ignored by Git); `services/` (the unconnected central leaderboard store) with `tests/test_leaderboard_store.py` and `scripts/export_score_catalog.py`. All remain in the history at `e4a4642`; [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#agent-instruction-files) says how to get them back and what follows for the two agents.

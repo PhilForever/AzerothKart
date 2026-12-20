@@ -76,6 +76,24 @@ Use each available PowerShell runtime and record its actual result in `PROGRESS.
 ## Versioning
 SemVer for releases and protocol version separately. `0.0.1` was the development scaffold's number until 2026-12-20; the first published version is `1.0.0`. Preserve migration from schema v1, track hash and physics version for ghost compatibility.
 
+## Publishing a version
+
+From the version after 1.0.0 on, **pushing a version tag publishes it**: `.github/workflows/release.yml` runs on GitHub for every pushed tag that starts with `v`. It is the same trigger as ForeverRank's, with another builder: the BigWigs packager used there copies the source tree, which here would ship all 60 pictures uncompressed (337 MB installed), so this workflow builds with `scripts/build_release.py`, the build every local ZIP came from.
+
+What the job does, in order; a failed step stops it there:
+
+1. **Checks** with `scripts/publish_release.py check <tag>` that the tag is `v` plus `AK.version` in `Core.lua`, that both TOCs carry the same `## Version:`, and that [release/CHANGELOG.md](release/CHANGELOG.md) has a non-empty section `## <version>`.
+2. **Runs the offline checks**: `validate_project.py`, the Python tests and the Lua 5.1 suite, with the pinned tools (Python 3.12, `requirements-dev.txt`, numpy 2.2.6, Pillow 12.3.0).
+3. **Builds** the package. The runner encodes the sixteen track pictures itself (524 seconds in the rehearsal below); a cache would not carry over between tags, because GitHub keeps a tag run's cache for that tag only.
+4. **Makes the GitHub release** named "Azeroth Kart <version>", with that version's notes, the install steps and the ZIP. If the release already exists, the ZIP is added when it is missing and left alone when it is there.
+5. **Uploads the ZIP to CurseForge** (`publish_release.py curseforge`): display name "Azeroth Kart <version>", type Release, the notes as Markdown, and the game version CurseForge lists for the TOC's `## Interface:` (16001 is 1.60.1; where the name appears under several game version types, the Forever type, 88568, is taken, and an unclear list stops the upload rather than guessing).
+
+**Set up once (the owner's steps):** a CurseForge project with its first file uploaded by hand (that file goes through CurseForge's review); a CurseForge API token stored as the repository secret `CF_API_KEY` (Settings, Secrets and variables, Actions); the project's number as `## X-Curse-Project-ID:` in both TOCs, or as the repository variable `CURSEFORGE_PROJECT_ID`. The token never goes into the repository; the script never prints it.
+
+**Each release:** raise the version in `Core.lua` and both TOCs, write the players' notes under `## <version>` in [release/CHANGELOG.md](release/CHANGELOG.md), commit and push to `main`, then tag and push the tag: `git tag v1.0.1` and `git push origin v1.0.1`. The run is on the repository's Actions page. A run that fails at the CurseForge step can be re-run from there; its GitHub step then leaves the release as it is.
+
+**Checked offline (2026-12-20):** the script's 17 tests against a stand-in server on the machine (the request's token header, its fields and file, refusals reported without the token, nothing sent without a token or project, a dry run that sends nothing); six deliberate faults in the script, each caught by them; the release step against a stand-in `gh` in its three cases; and the job's check, tests and build in a fresh clone with the pinned tools: the Lua 5.1 suite passed in 2 min 17 s, and the build without any picture cache took 524 s and gave the same 110 files as the package installed in the owner's game. The upload step then sent that ZIP to the stand-in server byte for byte. **Not run on GitHub, and not against CurseForge:** the first run will be the first tag after the setup above.
+
 ## CurseForge
 - Game/version metadata must be correct for WoW Forever; verify CurseForge target support before uploading.
 - Do not publish untested multiplayer functionality; tag pre-alpha dev builds accurately.

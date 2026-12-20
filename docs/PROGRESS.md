@@ -1,5 +1,13 @@
 # PROGRESS — persistent project handoff
 
+## 2026-12-20 — A version tag publishes to GitHub and CurseForge (Claude)
+
+The owner asked how to set up the automatic upload from GitHub to CurseForge that ForeverRank has. ForeverRank's workflow runs the BigWigs packager on each pushed `v*` tag; its v0.6.0 run logged WoW Forever, game version 1.60.1, the CurseForge upload and the GitHub release. That packager cannot build this addon's package (it would ship the 60 uncompressed pictures), so `.github/workflows/release.yml` builds with `scripts/build_release.py` and publishes with the new `scripts/publish_release.py`: on a pushed `v*` tag it checks the tag against `AK.version`, both TOCs and the players' notes, runs the offline checks, builds, makes the GitHub release with the ZIP, and uploads the ZIP to CurseForge through its documented API ([RELEASE.md, "Publishing a version"](RELEASE.md#publishing-a-version)).
+
+Checked offline: `tests/test_publish_release.py` 17 tests against a stand-in CurseForge, six deliberate faults each caught; the release step against a stand-in `gh` in its three cases; in a fresh clone with the pinned tools, `check v1.0.0`, `validate_project.py` STATIC PASS, the Python tests (42) and the Lua 5.1 suite (2 min 17 s) PASS, the build without a picture cache in 524 s with the same 110 files as the installed 1.0.0 package, and the upload of that ZIP to the stand-in byte for byte. **NOT RUN:** the workflow on GitHub and any request to CurseForge.
+
+**Next exact task:** the owner's setup: the CurseForge project with 1.0.0 uploaded by hand as its first file, the API token as the repository secret `CF_API_KEY`, the project's number for the TOCs (or the variable `CURSEFORGE_PROJECT_ID`), and his push of `main`. The first tag after that is the first real run.
+
 ## 2026-12-20 — One maintainer; December's entries entered (Claude)
 
 **From this date the addon has one maintainer.** The owner, 2026-12-20: "you will be the sole maintainer of the addon going forward." Claude maintains all of it: simulation, physics, networking, scores, rendering, menus and art. The split of ownership, the reserving of file regions and the other agent's review that earlier entries describe are history; the entries themselves stand as the record.
