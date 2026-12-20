@@ -133,6 +133,11 @@ REQUIRED=[
  'tests/test_room_protocol.lua','tests/test_room.lua','tests/test_party_race.lua','tests/test_group_race.lua',
  'addon/AzerothKart/NetCheck.lua','tests/test_net_check.lua',
  'docs/PARTY_RACE.md','docs/adr/0024-party-races-over-the-group-channel.md','docs/art/ui/party-race-review.png',
+ # The front page's pictures: the owner's own screenshots of 2026-12-20 (docs/screenshots/README.md).
+ 'docs/screenshots/README.md','docs/screenshots/home.png','docs/screenshots/choose-track.png',
+ 'docs/screenshots/choose-kart.png','docs/screenshots/race-thunder-bluff.png','docs/screenshots/race-undercity.png',
+ 'docs/screenshots/results.png','docs/screenshots/party-race.png',
+ 'docs/evidence/2026-12-20-release-1.0.0-in-the-client.md',
 ]
 errors=[]
 for name in REQUIRED:
@@ -163,7 +168,9 @@ if '255' not in raw or 'AZKART1' not in raw: errors.append('Protocol missing byt
 if not (ROOT/'docs'/'PROGRESS.md').read_text('utf-8').count('Next exact task'):
  errors.append('PROGRESS missing next-task handoff')
 for file in [ROOT/'README.md', *sorted((ROOT/'docs').rglob('*.md')), *sorted((ROOT/'tests').glob('*.md'))]:
- for target in re.findall(r'\]\(([^)\s]+)\)', file.read_text('utf-8')):
+ text=file.read_text('utf-8')
+ # Markdown links and pictures, and the pictures placed with an <img> tag (the front page's).
+ for target in re.findall(r'\]\(([^)\s]+)\)', text)+re.findall(r'<img\b[^>]*?\bsrc="([^"]+)"', text):
   if '://' in target or target.startswith('#'): continue
   path=target.split('#',1)[0]
   if not (file.parent/path).exists(): errors.append(f'{file.relative_to(ROOT)}: broken link {target}')

@@ -1,36 +1,83 @@
-# Azeroth Kart
+<h1 align="center">Azeroth Kart</h1>
 
-A top-down kart racer you play inside World of Warcraft: Forever. Race the
-clock on fourteen tracks across Azeroth, or race your party.
+<p align="center">
+  <b>Goblin-powered kart racing across Azeroth.</b><br>
+  A top-down kart racer that runs inside World of Warcraft: Forever.
+</p>
 
-Fan-made addon, not affiliated with or endorsed by Blizzard Entertainment.
+<p align="center">
+  <img src="docs/screenshots/home.png" width="820" alt="The Azeroth Kart title screen over the streets of Stormwind: Single Player, Multiplayer, Garage, How to Play, Settings, Highscores">
+</p>
 
-## What is in it
-
-- **Fourteen tracks in four cups.** Mirage Raceway; the Capital Cities Cup
-  (Stormwind, Ironforge, Darnassus, Orgrimmar, Thunder Bluff, Undercity);
-  the Scarlet Crusade Cup, four sprints through the Scarlet Monastery; and
-  the Battlegrounds Cup (Warsong Gulch, Arathi Basin, Alterac Valley).
-- **Ten karts** in three handling classes: balanced, heavy and agile.
-- **Drift and boost.** Hold Space through a turn to charge a drift, let go
-  for a boost.
-- **Highscores** on every track. Your best time is saved, and times are
-  exchanged automatically with guildmates and with people in your party or
-  raid who also run the addon.
-- **Party races for up to eight.** In a party or raid, one player opens a
-  room and the rest join with one click.
-
-## Install
-
-1. Download the latest ZIP from [Releases](https://github.com/PhilForever/AzerothKart/releases).
-2. Extract it into `World of Warcraft\_forever_\Interface\AddOns\`, so that
-   the path ends in `Interface\AddOns\AzerothKart\AzerothKart.toc`.
-3. Restart the game completely. On the character screen, open **AddOns**
-   and make sure **Azeroth Kart** is ticked for the character you play.
-
-## Play
+The raid was meant to pull five minutes ago. The tank is afk, the healer is
+"almost there", and you are standing in Stormwind with nothing to do.
 
 Type `/azkart`.
+
+Now you are sliding a Meat Wagon round the canals with a drift charged all
+the way to pink, and the raid can wait for *you*.
+
+Azeroth Kart is a whole kart racer packed into one addon: fourteen tracks,
+ten karts, drifting, boosting, highscores that travel between guildmates,
+and party races for up to eight. Nothing else to install and no account to
+make. If your friends have the addon, you have a race.
+
+## Fourteen tracks, four cups
+
+<p align="center">
+  <img src="docs/screenshots/choose-track.png" width="720" alt="The Choose a Track screen on the Capital Cities cup, with a map of Stormwind City Circuit and a best time of 0:53.17">
+</p>
+
+Warm up on the salt at **Mirage Raceway**, then take a kart where no kart
+was meant to go:
+
+- **Capital Cities Cup.** Stormwind City Circuit, Ironforge Grand Prix,
+  Darnassus Canopy Run, Orgrimmar Canyon Rush, Thunder Bluff Skyway and
+  Undercity Slime Circuit. Yes, the guards let you. No, we don't know why.
+- **Scarlet Crusade Cup.** Four flat-out sprints through the Scarlet
+  Monastery: Graveyard, Library, Armory and Cathedral.
+- **Battlegrounds Cup.** Warsong Gulch, Arathi Basin, and the long way down
+  Alterac Valley.
+
+Most tracks are three laps. The Scarlet Crusade tracks and Alterac Valley
+are sprints: one run from start to finish. Pass the gates in order; the
+screen names the next one.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/race-thunder-bluff.png" alt="A Glaive Thrower crossing a wooden bridge on Thunder Bluff Skyway, lap one of three"></td>
+    <td><img src="docs/screenshots/race-undercity.png" alt="A Goblin Pod Racer on Undercity Slime Circuit, lap one of three"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Thunder Bluff Skyway. Don't look down.</sub></td>
+    <td align="center"><sub>Undercity Slime Circuit. Do not lick the track.</sub></td>
+  </tr>
+</table>
+
+## Ten karts, three temperaments
+
+<p align="center">
+  <img src="docs/screenshots/choose-kart.png" width="720" alt="The Choose Your Kart screen showing the Meat Wagon, heavy handling, with bars for speed, acceleration, turning and braking">
+</p>
+
+| Handling | Karts | On the road |
+| --- | --- | --- |
+| **Balanced** | Goblin Mortar Trike, Goblin Pod Racer, Dwarf Car, Glaive Thrower | A bit of everything. A fine place to start. |
+| **Heavy** | Steam Tank, Orc Demolisher, Meat Wagon | Faster on the straights, slower to turn and to pick up speed. |
+| **Agile** | Dwarven Biker, Gryphon Rider, Gyrocopter | Quick off the line and through the turns, with a lower top speed. |
+
+The Garage shows every kart's speed, acceleration, turning and braking, so
+you can choose with your head. Or choose the Meat Wagon, which has no
+engine at all and trails wind when it boosts.
+
+## Drift, charge, boost
+
+Hold **Space** through a turn and the kart goes sideways. Keep holding and
+the charge builds: blue, then gold, then pink. Let go, and the boost throws
+you out of the corner.
+
+Leave the road and Azeroth pushes back. Grass, rough ground and deep snow
+slow you down, walls scrub your speed, and ice takes your grip.
 
 | Key | What it does |
 | --- | --- |
@@ -41,34 +88,69 @@ Type `/azkart`.
 | Release Space | Boost |
 | Esc, or the Stop button | End your run |
 
-Pass the gates in order; the screen names the next one. Most tracks are
-three laps; the Scarlet Crusade tracks and Alterac Valley are sprints, one
-run from start to finish. Grass, rough ground and deep snow slow you down,
-walls scrub speed, and ice takes your grip.
+## Highscores worth arguing about
 
-## Multiplayer
+<p align="center">
+  <img src="docs/screenshots/results.png" width="720" alt="The results screen after a run on Stormwind City Circuit in a Meat Wagon: First on the board, three laps in 51.98 seconds">
+</p>
+<p align="center"><sub>Number one of one. A win is a win.</sub></p>
 
-Party races take up to eight players: a party of five, or a raid for more.
-Everyone needs the same version of the addon.
+Every track keeps your best time. Times hop automatically between
+guildmates, and between everyone in your party or raid who also runs the
+addon, so the board fills up with the people you actually play with. There
+is no realm-wide or global board. This is strictly a guild bragging rights
+operation.
 
-1. Group up, then everyone types `/azkart` and clicks **Multiplayer**.
-2. One player picks a track and clicks **Open Room**. The others see the
-   room and click **Join**.
-3. Everyone clicks **Ready**, and the host clicks **Start Race**.
-4. After the race the host can pick another track and click **Next Race**.
+## Party races for up to eight
 
-A **two-player duel by name** on the same screen races one friend without
-a group.
+<p align="center">
+  <img src="docs/screenshots/party-race.png" width="720" alt="The Party Race screen: your track and kart on the left, and on the right a friend's open room with a Join button">
+</p>
 
-## Good to know
+A party of five fits in one race, and a raid takes it up to eight. Nobody
+types a name or a code:
 
-- Karts do not collide with each other; you race side by side.
-- In a multiplayer race each player's time is the one their own game
-  measured.
-- Highscores travel between guildmates and people who group together.
-  There is no realm-wide or global board.
-- The keyboard is only taken over during a race you started, never in
-  combat. Entering combat closes the game window.
+1. Group up. Everyone types `/azkart` and clicks **Multiplayer**.
+2. One of you picks a track and clicks **Open Room**. Everyone else sees
+   the room and clicks **Join**.
+3. Everyone clicks **Ready**, and the host clicks **Start Race**. Hold W on
+   the line to pull away at GO.
+4. Afterwards the host can pick another track and click **Next Race**.
+
+Not ready in time? You sit that one out and you are in for the next. Only
+one friend online? **Two-player duel by name**, on the same screen, races
+them without a group. Everyone needs the same version of the addon.
+
+## Get it
+
+1. Download the latest ZIP from [Releases](https://github.com/PhilForever/AzerothKart/releases).
+2. Extract it into `World of Warcraft\_forever_\Interface\AddOns\`, so that
+   the path ends in `Interface\AddOns\AzerothKart\AzerothKart.toc`.
+3. Restart the game completely. On the character screen, open **AddOns**
+   and make sure **Azeroth Kart** is ticked for the character you play.
+
+Then type `/azkart` and go.
+
+## Before you ask
+
+**Can I ram my guildmates into the canal?**
+No. Karts do not collide. You race side by side and the clock settles it.
+
+**Whose stopwatch counts in a party race?**
+Your own. Each player's time is the one their own game measured.
+
+**Is there a world-first board?**
+No. Highscores travel between guildmates and people who group together,
+and no further.
+
+**Will it take my keyboard in the middle of a fight?**
+No. The keyboard is only taken over during a race you started, never in
+combat, and entering combat closes the game window. Your raid leader wins
+this one.
+
+**I installed it and nothing happens.**
+Restart the game completely; a reload is not enough. Then check that
+Azeroth Kart is ticked in the AddOns list for the character you are on.
 
 ## Credits
 
@@ -81,7 +163,9 @@ battlegrounds are painted from Blizzard Entertainment's Warcraft III art.
 Where each picture comes from is recorded in
 [docs/art/ASSET_SOURCES.md](docs/art/ASSET_SOURCES.md).
 
-World of Warcraft and Warcraft are trademarks of Blizzard Entertainment, Inc.
+Azeroth Kart is a fan-made addon, not affiliated with or endorsed by
+Blizzard Entertainment. World of Warcraft and Warcraft are trademarks of
+Blizzard Entertainment, Inc.
 
 ## For developers
 

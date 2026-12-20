@@ -1,6 +1,6 @@
 # Documentation index / reading order
 
-**Version 1.0.0 (2026-12-20, the owner's decision to publish):** [the release record and how the package is built](RELEASE.md#release-100-the-owners-decision-2026-12-20), [the page text](release/DESCRIPTION.md), [the players' release notes](release/CHANGELOG.md). The repository's front page is now the players' page; what it held before is [DEVELOPMENT.md](DEVELOPMENT.md).
+**Version 1.0.0 (2026-12-20, the owner's decision to publish):** [the release record and how the package is built](RELEASE.md#release-100-the-owners-decision-2026-12-20), [the page text](release/DESCRIPTION.md), [the players' release notes](release/CHANGELOG.md). The repository's front page is now the players' page; what it held before is [DEVELOPMENT.md](DEVELOPMENT.md). Since the same day `main` on GitHub holds this version and is the only branch there. [The package in the live client](evidence/2026-12-20-release-1.0.0-in-the-client.md): it loads, and the compressed track pictures look right to the owner. [His seven screenshots](screenshots/README.md) are the front page's pictures and the ones for the addon's page.
 
 **First live results for party races (2026-12-19):** [`/akart check` on the live realm](evidence/2026-12-19-live-net-check.md): the client's limits and the raid and guild channels are as the design assumes. [One race of two](evidence/2026-12-19-first-party-race.md) over the party channel: no refused send, and the owner says it looked good. Five racers are not yet tried.
 

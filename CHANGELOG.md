@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — 1.0.0 on `main`, a livelier front page, the owner's screenshots (2026-12-20, `claude/front-page`)
+The owner, with seven screenshots from the live client: "branch pushed. Write a more fun front page to github. Yes, merge branch, and clean up the branching (remove all if unnecessary?). The compression worked good. I just pasted some screenshots here to use for github and curseforge, and marketing". Nothing in the addon changes: the 1.0.0 package is as built from `2002460`.
+- **`main` holds 1.0.0.** [Pull request 1](https://github.com/PhilForever/AzerothKart/pull/1) merged `claude/party-race` into `main` with a merge commit (`edfd14c`), at his instruction. The 24 other branches on GitHub were removed after checking that each was contained in it; `main` is the only branch there.
+- **The package works in the live client:** it loads, and the compressed track pictures look right to him; his screenshots show three of the sixteen ([evidence](docs/evidence/2026-12-20-release-1.0.0-in-the-client.md)). A party race on 1.0.0 has not been run there.
+- **Front page:** `README.md` says the same things in a livelier voice and shows the game: the title screen, the track and kart choosers, two races, the results and the Party Race screen.
+- **Screenshots:** [docs/screenshots](docs/screenshots/README.md), seven of his own from the client, cropped to the game, one other player's name covered. They are his exception to the rule that no picture from the client is in the repository, and the only ones.
+- **Validator:** the pictures placed with an `<img>` tag are checked like Markdown links; the screenshots and the evidence note are required paths.
+
 ## 1.0.0 — the first version to be published (2026-12-20, `claude/party-race`)
 The owner: "I want to publish", then: "Name: Azeroth Kart. Multiplayer is no longer experimental. No beta."; on the art's redistribution status, "No need to judge the legal side. Leave it alone."; the pictures compressed "as long as no visible quality is lost"; "Write a description, changelog and player readme, I'll provide screenshots"; "Gonna be on GitHub and Curseforge." The players' own summary of this version is [docs/release/CHANGELOG.md](docs/release/CHANGELOG.md); every entry below this one describes work that is in it. Offline checks only for what this entry changes; **not run in the client**.
 - **Name and version:** the addon list shows "Azeroth Kart" (the "[Dev Prototype]" tag is gone), version 1.0.0 in both TOCs and `AK.version`; the validator keeps the three equal.

@@ -4,7 +4,7 @@
 
 `python tests/test_release_package.py -q` (numpy; lupa and Pillow widen it): the DXT1 encoder against its own decoder (a painted test picture above 33 dB, more effort never worse, two representable colours exact, any flat colour within two steps, blocks in reading order, never DXT1's transparent index); the BLP2 file's exact header and offsets; Pillow reading the same picture and telling an upside-down one apart; the policy over the real addon (17 candidates of 60 pictures, all opaque with power-of-two sides, the kept one among them); `Courses.lua` rewritten in exactly 17 names and, executed under Lua 5.1 after the modules before it, giving the same catalogue but for those names. `python scripts/build_release.py` itself re-decodes every picture it writes, checks every file's copy, that every picture the Lua names is packaged and the reverse, and reads the ZIP back.
 
-**NOT RUN in the client:** whether it loads the BLP files, and how the tracks look with them. That needs the owner's eyes on each track of the installed package; Mirage Raceway is the control (its picture is unchanged).
+**RUN in the client once (the owner, 2026-12-20, [evidence](evidence/2026-12-20-release-1.0.0-in-the-client.md)):** the installed package loads; Stormwind's, Undercity's and Thunder Bluff's BLP backgrounds are drawn whole, and his verdict is "The compression worked good." **NOT RUN:** his eyes on each of the other thirteen compressed tracks, with Mirage Raceway as the control (its picture is unchanged); frame rate, memory and loading time against the uncompressed package.
 
 ## Current party race slice (proposed, `claude/party-race`, 2026-12-05)
 

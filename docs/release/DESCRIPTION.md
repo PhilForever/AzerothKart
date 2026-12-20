@@ -2,7 +2,9 @@
 
 The text for the addon's page on CurseForge (Markdown; the same text serves
 any other listing). Screenshots are added on the page itself and must be
-real ones from the game. Summary line, for the short field:
+real ones from the game: the owner's seven, cropped and ready to upload, are
+in [docs/screenshots](../screenshots/README.md). Summary line, for the short
+field:
 
 > A top-down kart racer inside WoW Forever: fourteen tracks, ten karts, highscores, and party races for up to eight.
 
