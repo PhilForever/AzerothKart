@@ -30,7 +30,7 @@ Native balance/feel remains pending; no collision mass is claimed.
 
 **Current leaderboard work:** [automatic addon-only community scores, ADR 0018](adr/0018-automatic-community-scores.md),
 with [implemented discovery, delivery and notifications](AUTOMATIC_SCORES.md).
-Actual native roster/delivery verification is still pending. The [server-side store](../services/leaderboard/README.md)
+Actual native roster/delivery verification is still pending. The [server-side store](https://github.com/PhilForever/AzerothKart/blob/e4a464225a559d2b27b2563c0482adb64176896d/services/leaderboard/README.md) (removed from `main` on 2026-12-20; the link is its last version)
 from [ADR 0017](adr/0017-central-score-store.md) is retained but deferred.
 
 **Current single-player work:** [saved solo totals and Highscores](HIGHSCORES.md),
@@ -64,7 +64,7 @@ still unverified. No production score broadcasting is enabled.
 
 **Integration/deployment checkpoint:** [current combined source and synchronization rules](INTEGRATION_STATUS.md). Read this before following an older branch handoff or preparing an install.
 
-**Parallel development:** [shared instructions](../AGENTS.md), [implemented API contracts](API_CONTRACTS.md), [Codex handoff](handoffs/codex-latest.md) and the Claude-specific `CLAUDE.md` entry point. Agent handoffs are canonical under `docs/handoffs/`; read Claude's latest handoff there when it exists.
+**Parallel development:** the shared instructions in `AGENTS.md`, [implemented API contracts](API_CONTRACTS.md), [Codex handoff](handoffs/codex-latest.md) and the Claude-specific `CLAUDE.md` entry point. `AGENTS.md` and `CLAUDE.md` are kept outside the repository since 2026-12-20 ([where they are](DEVELOPMENT.md#agent-instruction-files)). Agent handoffs are canonical under `docs/handoffs/`; read Claude's latest handoff there when it exists.
 
 **Product delivery:** `UI_UX.md`, `ASSETS.md`, `RELEASE.md`, `AUTOMATION.md`, `DECISIONS.md`, `adr/`.
 

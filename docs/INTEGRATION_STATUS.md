@@ -450,8 +450,8 @@ Current deployment all-ref recovery bundle and other-worktree file/ref snapshots
 Claude remains on its active city branch. Do not switch or reset it: its78d97a1 history is now in the combined source, with Codex's reviewed staging-load repair above. Future city work must preserve that transaction, both agents' subsequent changes and their reservations. After that reservation is complete, its owner may create a new feature branch from the exact combined commit. Check status first; preserve new work and stop if a switch would overwrite it. Example for that future clean start, run only by the checkout's owner:
 
 ```powershell
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" status --short
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" switch -c claude/next-visual codex/ui-backend-integration
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" status --short
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" switch -c claude/next-visual codex/ui-backend-integration
 ```
 
 These commands were not executed in Claude's worktree. The owner now performs the client test against the coordinated installation above. Next Codex task: bounded live-race controller and paced two-peer remote snapshots consuming the existing backend GO handoff. Native menu appearance, selection/fallback/saving, resource costs and coordinated live-race behavior remain NOT RUN. Multiplayer retains priority; no roadmap acceptance was marked complete.

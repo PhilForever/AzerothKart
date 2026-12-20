@@ -9,10 +9,6 @@ ROOT=Path(__file__).resolve().parents[1]
 ADDON=ROOT/'addon'/'AzerothKart'
 REQUIRED=[
  'addon/AzerothKart/LayeredTrack.lua','tests/test_layered_track.lua','tests/test_layered_physics.lua',
- 'services/__init__.py','services/leaderboard/__init__.py','services/leaderboard/store.py',
- 'services/leaderboard/__main__.py','services/leaderboard/catalog.json',
- 'services/leaderboard/example-result.json','services/leaderboard/README.md',
- 'scripts/export_score_catalog.py','tests/test_leaderboard_store.py',
  'docs/adr/0017-central-score-store.md','docs/adr/0018-automatic-community-scores.md',
  'tests/test_community_scores.lua',
  'tests/test_kart_handling.lua','docs/adr/0019-balanced-kart-handling.md',
@@ -21,7 +17,7 @@ REQUIRED=[
  'addon/AzerothKart/ScoreSharing.lua','tests/test_score_sync.lua',
  'tests/test_score_discovery.lua','tests/test_score_sharing.lua',
  'docs/AUTOMATIC_SCORES.md',
- 'README.md','AGENTS.md','PROMPT_01_MASTER.md','PROMPT_02_SCHEDULED_CONTINUE.md',
+ 'README.md',
  'docs/DEVELOPMENT.md','docs/release/DESCRIPTION.md','docs/release/CHANGELOG.md',
  'scripts/blp.py','scripts/build_release.py','tests/test_release_package.py','addon/AzerothKart/README_ADDON.md',
  'docs/INDEX.md','docs/FEASIBILITY.md','docs/ARCHITECTURE.md',
@@ -140,9 +136,28 @@ REQUIRED=[
  'docs/evidence/2026-12-20-release-1.0.0-in-the-client.md',
  'docs/evidence/2026-12-20-party-races-and-score-exchange.md',
 ]
+# Out of the public repository since 2026-12-20 (docs/DEVELOPMENT.md, "Agent instruction files"):
+# the agents' instruction files are working files in each folder's root and must stay untracked;
+# the kick-off prompts and the unconnected leaderboard store are gone from main.
+LOCAL_ONLY=('AGENTS.md','CLAUDE.md')
+REMOVED=('PROMPT_01_MASTER.md','PROMPT_02_SCHEDULED_CONTINUE.md','services',
+ 'tests/test_leaderboard_store.py','scripts/export_score_catalog.py')
 errors=[]
 for name in REQUIRED:
  if not (ROOT/name).is_file(): errors.append(f'Missing {name}')
+for name in REMOVED:
+ if (ROOT/name).exists(): errors.append(f'{name} is back: it was removed from the public repository')
+if (ROOT/'.git').exists():
+ import subprocess
+ try:
+  tracked=subprocess.run(['git','-C',str(ROOT),'ls-files','--',*LOCAL_ONLY],capture_output=True,text=True,timeout=30)
+  for name in tracked.stdout.split():
+   errors.append(f'{name} is tracked: it is kept outside the public repository')
+ except (OSError,subprocess.SubprocessError):
+  pass  # no git here: the links below are still checked
+ignore=(ROOT/'.gitignore').read_text('utf-8').splitlines()
+for name in LOCAL_ONLY:
+ if '/'+name not in ignore: errors.append(f'.gitignore does not keep {name} out')
 for tocname in ('AzerothKart.toc','AzerothKart_Camelot.toc'):
  toc=ADDON/tocname
  if not toc.is_file(): errors.append(f'Missing {toc}') ; continue
@@ -175,6 +190,9 @@ for file in [ROOT/'README.md', *sorted((ROOT/'docs').rglob('*.md')), *sorted((RO
   if '://' in target or target.startswith('#'): continue
   path=target.split('#',1)[0]
   if not (file.parent/path).exists(): errors.append(f'{file.relative_to(ROOT)}: broken link {target}')
+  elif (file.parent/path).resolve() in [ROOT/name for name in LOCAL_ONLY]:
+   # The file is on this machine but not in the repository: the link is dead for every reader.
+   errors.append(f'{file.relative_to(ROOT)}: link to {path}, which is kept outside the repository')
 ledger=ROOT/'docs'/'experiments'/'network-ledger.csv'
 if ledger.is_file():
  rows=list(csv.reader(ledger.read_text('utf-8-sig').splitlines()))

@@ -1,7 +1,7 @@
 # Scheduling Codex continuation safely
 
 ## Use
-Open Codex with **this exact working repository** and configure an Automation with the full text from `PROMPT_02_SCHEDULED_CONTINUE.md`. Select an every-five-hour cadence in the Codex scheduling UI if supported, or supply recurrence `RRULE:FREQ=HOURLY;INTERVAL=5` where RRULE is accepted. The scheduling UI's actual capabilities and chosen repository/worktree override this document.
+Open Codex with **this exact working repository** and configure an Automation with the full text of the continuation prompt (`PROMPT_02_SCHEDULED_CONTINUE.md`; out of the repository since 2026-12-20, [its last version](https://github.com/PhilForever/AzerothKart/blob/e4a464225a559d2b27b2563c0482adb64176896d/PROMPT_02_SCHEDULED_CONTINUE.md)). Select an every-five-hour cadence in the Codex scheduling UI if supported, or supply recurrence `RRULE:FREQ=HOURLY;INTERVAL=5` where RRULE is accepted. The scheduling UI's actual capabilities and chosen repository/worktree override this document.
 
 ## Why documentation matters
 Automation instances can start without prior conversational context. `AGENTS.md`, `PROGRESS.md` and `ROADMAP.md` are persistent state and must be updated by each successful run. A new instance must inspect uncommitted changes and branch state.

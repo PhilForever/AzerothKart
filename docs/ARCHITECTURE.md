@@ -73,7 +73,7 @@ submit/query store under `services/leaderboard/` consumes the existing record
 contract and a generated compatible-board catalogue. It is server-side only;
 no native HTTP/RPC endpoint or transport bridge has been established. Identity
 must be supplied by a trusted adapter. The addon does not import this Python
-code, watch files, upload results or query a web service. [Boundary](../services/leaderboard/README.md),
+code, watch files, upload results or query a web service. [Boundary](https://github.com/PhilForever/AzerothKart/blob/e4a464225a559d2b27b2563c0482adb64176896d/services/leaderboard/README.md) (the component left `main` on 2026-12-20; the link is its last version),
 [ADR0017](adr/0017-central-score-store.md). UI/physics/local capture stay separate.
 
 Current additive solo-record boundary (2026-10-23): pure `Highscores` stores
@@ -85,7 +85,7 @@ physics/race/geometry/transport behavior is changed, and no score messages are
 sent. New totals/Highscores do not implement global publication; see
 [HIGHSCORES](HIGHSCORES.md) and [ADR0016](adr/0016-solo-records-and-global-score-gate.md).
 
-For implemented signatures, state fields and the Codex/Claude boundary, use [API_CONTRACTS.md](API_CONTRACTS.md) and [AGENTS.md](../AGENTS.md). The system diagram includes future components; it is not evidence of a separate Renderer/GameSession or production authority API. Current `codex/multiplayer-grid` retains the integrated solo/menu/city work, including Stormwind full-speed/exposed-wall boundaries, Ironforge's per-segment narrows/rough shoulders and pooled guarded background selection. The new grid/profile and peer-display work does not change global Physics or authoritative track geometry. Test Oval solids and Mirage/Claude artwork remain independent; only Test Oval and Mirage are currently supported by the two-peer experiment.
+For implemented signatures, state fields and the Codex/Claude boundary, use [API_CONTRACTS.md](API_CONTRACTS.md) and `AGENTS.md` ([kept outside the repository](DEVELOPMENT.md#agent-instruction-files) since 2026-12-20). The system diagram includes future components; it is not evidence of a separate Renderer/GameSession or production authority API. Current `codex/multiplayer-grid` retains the integrated solo/menu/city work, including Stormwind full-speed/exposed-wall boundaries, Ironforge's per-segment narrows/rough shoulders and pooled guarded background selection. The new grid/profile and peer-display work does not change global Physics or authoritative track geometry. Test Oval solids and Mirage/Claude artwork remain independent; only Test Oval and Mirage are currently supported by the two-peer experiment.
 
 **Multiplayer checkpoint, 2026-10-23:** [LiveRace/LiveProtocol](LIVE_RACE.md) own one coordinated tick-zero bundle and fixed-step local driving with copied observational remote poses. The owner completed an actual two-client drive on `c581a52`, reporting GO without countdown, square peers and lag/clipping. This revision adds RaceGrid profile agreement, a visible shared start and selected peer sprites, plus time-aware bounded display forecasts. These new changes are **NOT RUN in Forever**. That earlier drive is not evidence of production capacity, inter-kart collision, agreed placements or a winner. [ADR 0013](adr/0013-two-player-experiment-scope.md) retains the bounded experiment scope.
 

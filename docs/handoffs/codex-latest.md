@@ -544,9 +544,9 @@ Shared local repository synchronization, only after Claude reviews this diff
 and confirms a clean tracked working tree (do not reset/delete outputs):
 
 ```powershell
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" status --short
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" switch -c claude/warsong-layout
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" merge --no-ff codex/layered-track-foundation
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" status --short
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" switch -c claude/warsong-layout
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" merge --no-ff codex/layered-track-foundation
 ```
 
 These commands were NOT executed in Claude's checkout. Review may use local
@@ -1547,7 +1547,7 @@ Implemented **server-side component only**: transactional SQLite submit/query,
 all-player PB retention, trusted-adapter identity match, compatibility catalogue,
 schema/application/deployment guards and idempotent strictly-better updates.
 Operator JSON CLI is not public authentication. Catalogue exports7actual Lua
-course/record contexts. [Usage and boundary](../../services/leaderboard/README.md),
+course/record contexts. [Usage and boundary](https://github.com/PhilForever/AzerothKart/blob/e4a464225a559d2b27b2563c0482adb64176896d/services/leaderboard/README.md),
 [ADR0017](../adr/0017-central-score-store.md). No live/global connection claimed.
 
 Actual Python3.14 `-W error::ResourceWarning -m unittest discover -s tests -p
@@ -1857,7 +1857,7 @@ Installed54files match source/manifest/ZIP,54priorfiles backed up/verified.
 OnlyPhysics/addonreadme/twoUndercitytextures differ;50runtimefiles unchanged.
 Manifest `local-artifacts/wall-penalty-10-20261023/backups/20261023-145931-919-febd065f4ce44ece99686fb7d193219f/install.json`.
 ZIP from installed folder:
-`C:/Users/bakke/Downloads/Forever_Addons/AzerothKart-Multiplayer-d3fd99d.zip`,
+`%USERPROFILE%/Downloads/Forever_Addons/AzerothKart-Multiplayer-d3fd99d.zip`,
 49,601,326bytes; SHA256 `56b8fe1c43401c7158bce19e5a3fd733ef6f4c26b4db91c214e292605fa3f1ce`.
 CRC/exactpaths/hashes and unchanged-target packaging PASS; oldZIP preserved.
 Receipts/logs ignored under `local-artifacts/wall-penalty-10-20261023/`.

@@ -513,7 +513,7 @@ Records use the same10fields and6-field compatibility key as Highscores.
 Atomic lower-tick-only updates make retries idempotent; server storage retains
 all personal bests while pages are capped50. Actor identity comes from the
 eventual trusted session adapter, not the record. No HTTP/native bridge exists
-in this slice. See [full boundary](../services/leaderboard/README.md).
+in this slice. See [full boundary](https://github.com/PhilForever/AzerothKart/blob/e4a464225a559d2b27b2563c0482adb64176896d/services/leaderboard/README.md) (the component left `main` on 2026-12-20; the link is its last version).
 
 Current combined visual/score checkpoint, 2026-10-24: runtime77a1891 retains
 the score/transport contracts below and adds Claude's optional local-kart

@@ -97,8 +97,8 @@ Claude can start its next visual task from the published combined branch without
 rewriting its existing feature history:
 
 ```powershell
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" fetch origin
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" switch -c claude/next-visual origin/codex/scarlet-integration
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" fetch origin
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" switch -c claude/next-visual origin/codex/scarlet-integration
 ```
 
 These are handoff commands, not commands run in Claude's checkout by Codex.

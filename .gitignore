@@ -15,3 +15,7 @@ __pycache__/
 *.secret
 local-artifacts/
 /release/
+# The agents' instruction files are working files in each folder's root, kept
+# out of the public repository since 2026-12-20 (docs/DEVELOPMENT.md).
+/AGENTS.md
+/CLAUDE.md

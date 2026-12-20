@@ -1,5 +1,7 @@
 # Verification and QA plan
 
+> **2026-12-20:** the central leaderboard store left `main` with its test and its catalogue export (`services/`, `tests/test_leaderboard_store.py`, `scripts/export_score_catalog.py`; the owner's clean-up of the public repository, [where they are now](DEVELOPMENT.md#agent-instruction-files)). Commands below that name them are of their time and no longer run on `main`. `python scripts/validate_project.py` now passes without exceptions: the two dead links it used to report are gone.
+
 ## Release package (1.0.0, 2026-12-20)
 
 `python tests/test_release_package.py -q` (numpy; lupa and Pillow widen it): the DXT1 encoder against its own decoder (a painted test picture above 33 dB, more effort never worse, two representable colours exact, any flat colour within two steps, blocks in reading order, never DXT1's transparent index); the BLP2 file's exact header and offsets; Pillow reading the same picture and telling an upside-down one apart; the policy over the real addon (17 candidates of 60 pictures, all opaque with power-of-two sides, the kept one among them); `Courses.lua` rewritten in exactly 17 names and, executed under Lua 5.1 after the modules before it, giving the same catalogue but for those names. `python scripts/build_release.py` itself re-decodes every picture it writes, checks every file's copy, that every picture the Lua names is packaged and the reverse, and reads the ZIP back.

@@ -37,4 +37,4 @@ Keep the racer/local records usable and add no unreachable menu setting.
 This ADR does not change physics, UI ownership, client safety, packet budgets,
 release gates or public-sharing consent. No hosting, account creation, server
 configuration change, auto-push or release is authorized by the storage design.
-See [the component and exact boundary](../../services/leaderboard/README.md).
+See [the component and exact boundary](https://github.com/PhilForever/AzerothKart/blob/e4a464225a559d2b27b2563c0482adb64176896d/services/leaderboard/README.md) (it left `main` on 2026-12-20; the link is its last version).

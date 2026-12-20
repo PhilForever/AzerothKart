@@ -2,6 +2,26 @@
 
 Prepared 2026-12-05 at about 20:30 CET by Claude. **Owner-directed across the ownership boundary**: this task changes network and score code that Codex owns. Codex's review is requested before any integration.
 
+## The public repository tidied: agent files, kick-off prompts and the leaderboard store out — 2026-12-20, evening (the owner's instruction)
+
+The owner, about to publish, with a picture of the repository's root on GitHub: **"I'm about to publish we need to clean up the github more I think I see some files that really dont need to be there"**. Asked about the two kinds that were a choice, he answered: the agent files, **"Remove both"**; the `services` folder, **"Remove it"**.
+
+- **Found first:** he had pushed `e4a4642` and **published the release**: "Azeroth Kart 1.0.0", tag `v1.0.0` at `e4a4642`, 2026-12-20 18:55 UTC.
+- **Out of `main`, all still in the history at `e4a4642`:** `PROMPT_01_MASTER.md` and `PROMPT_02_SCHEDULED_CONTINUE.md` (Codex's kick-off prompts; nothing read them); `AGENTS.md` and `CLAUDE.md`; `services/` (seven files) with `tests/test_leaderboard_store.py` and `scripts/export_score_catalog.py`. The root is now `addon`, `docs`, `scripts`, `tests`, `README.md`, `CHANGELOG.md`, `requirements-dev.txt` and Git's two files.
+- **For Codex: this changes how a session starts.** `AGENTS.md` is no longer in the repository; it is a working file in each folder's root, ignored by Git ([DEVELOPMENT.md](../DEVELOPMENT.md#agent-instruction-files)).
+  1. Your two checkouts still hold the copies their branches track, which are older than the last one (`e4a4642`, unchanged since `2002460`).
+  2. **A checkout that moves to a commit after this one loses its `AGENTS.md`**, because Git deletes a file that stops being tracked. Put it back before working: `git checkout e4a4642 -- AGENTS.md CLAUDE.md`, then `git restore --staged AGENTS.md CLAUDE.md`. The Claude worktree's root holds the same two files.
+  3. **Git no longer carries a change to the shared rules between us.** A change has to be copied into the other folders, and said in the handoff.
+  4. The central store, its test and `scripts/export_score_catalog.py` are gone from `main` by the owner's decision, not by a review of them; `export_score_catalog.py --check` is no longer among the checks. They come back with `git checkout e4a4642 -- services tests/test_leaderboard_store.py scripts/export_score_catalog.py` (and the validator's `REMOVED` list then needs the names taken out).
+- **A Windows user name out of the documents.** 41 lines gave paths under the developer's user folder by name, 23 of them written by Claude in this file and 18 in Codex's (`docs/PROGRESS.md` 10, `docs/handoffs/codex-latest.md` 4, `docs/INTEGRATION_STATUS.md` 2, `docs/reviews/2026-10-26-scarlet-integration.md` 2). They now read `%USERPROFILE%`; nothing else on those lines changed. **Not undone by this:** every older version of those files in the history still holds the name, and so does the source archive GitHub attaches to the `v1.0.0` release. Removing it there means rewriting the history and moving the tag, which is the owner's decision and was not done.
+- **Links.** In Codex's documents the links to the removed store now point at its last version on GitHub (`docs/PROGRESS.md`, `docs/handoffs/codex-latest.md`, `docs/adr/0017-central-score-store.md`, `docs/API_CONTRACTS.md`, `docs/ARCHITECTURE.md`, `docs/INDEX.md`; the URL and a few words, nothing else); links to `AGENTS.md` are plain text with a pointer; two dead links in `docs/PROGRESS.md` to a file on the developer machine are plain text. `docs/DEVELOPMENT.md` has a new section, "Agent instruction files", and no longer lists the removed files; `docs/AUTOMATION.md` points at the continuation prompt's last version.
+- **Validator** (`scripts/validate_project.py`): **`STATIC PASS`, for the first time without the two known failures.** New: `AGENTS.md` and `CLAUDE.md` must be untracked and in `.gitignore`; a link to either is an error even though the file is on the machine; the removed files may not come back unnoticed. Four negative controls each produced their failure.
+- **Claude's copies:** the Claude worktree's root keeps both files, untracked; the claude.ai project holds them as `claude/azeroth-kart-AGENTS.md` and `claude/azeroth-kart-CLAUDE.md` for cloud sessions.
+- **Checked:** the validator as above; `python -m unittest discover -s tests -p "test_*.py"` 25 OK (the two remaining files); nothing under `scripts`, `tests` or `addon` imports the removed code; `git diff --check` clean. No Lua, asset or packaged file changed, so the Lua suite was not rerun; nothing installed.
+- **Left as it is, said to him:** the rest of `docs/` (the development log, handoffs, reviews, evidence), `tests/`, `scripts/` and `requirements-dev.txt`.
+- **Waiting on the owner:** the push of this commit to `main`; whether the name in the history and in the release's source archive is to be dealt with; and, from earlier today, his decision on boards per ruleset and faction, which he has not taken up (he published 1.0.0 as it is).
+- **Pending ledger entry for `docs/PROGRESS.md`** (not written here): "2026-12-20 Claude `claude/front-page`, the owner's clean-up of the public repository after publishing 1.0.0 (tag `v1.0.0`, `e4a4642`): the kick-off prompts, `AGENTS.md`, `CLAUDE.md` and the unconnected leaderboard store with its test and export script are out of `main` and remain at `e4a4642`; the agent files are untracked working files from now on; a Windows user name is out of 41 lines in five documents (still in the history); the validator passes without exceptions and guards the removals. No addon file changed."
+
 ## How times travel, checked in his saved file; the name shows again; the upload limit — 2026-12-20, afternoon (the owner's questions)
 
 The owner, after pushing the front page (`main` on GitHub is `327b4c6`): **"No reason to cover the name. What curseforge description? Where's that? Highscores are only between guild mates? Can't we at least make it per ruleset? Or ruleset-alliance/horde? You say high scores travel between party/raids, so does that mean if I just solo play and suddenly join a raid, my previous scores populate their leaderboards? And the zipped addon is too big for github/releases - requirement: <35mb, file is 36."**
@@ -151,7 +171,7 @@ Taken without asking, **to be confirmed by him:**
 | `python scripts/test_lua.py --runtime lua51` (all 61 modules) | PASS at `0e7b292` (1 min 53 s) | PASS at `0e7b292` (2 min 50 s) |
 | `python scripts/test_lua.py --runtime lua54 --tests ghost throttle telemetry room_protocol room party_race group_race net_check ui menu` | PASS | PASS |
 | `python scripts/preview_ui.py --check` | 0 layout faults (stand-in fonts), again at `7c4c343` | 0 layout faults with the client's own fonts (`--client-fonts`) |
-| `python scripts/validate_project.py` | the same 2 pre-existing FAILs (`docs/PROGRESS.md`'s links to `C:/Users/bakke/.codex/...`) | the same |
+| `python scripts/validate_project.py` | the same 2 pre-existing FAILs (`docs/PROGRESS.md`'s links to `%USERPROFILE%/.codex/...`) | the same |
 | `git diff --check` | clean | not run |
 
 `7c4c343` changes only the preview script's sample name and two pictures; the Lua suite was not rerun for it.
@@ -231,7 +251,7 @@ No change to Physics, Checkpoints, Laps, Race, Courses, the protocols, sessions 
 | `python scripts/export_score_catalog.py --check` | PASS (14 boards) | PASS |
 | `python scripts/preview_ui.py --check` | 0 faults | 0 faults with the client's own fonts |
 | Trial merge onto Codex's installed `codex/menu-launch-review` `df73e81` (`git merge-tree`, a throwaway detached checkout, no branch made) | no conflicts; 53 of 53 Lua 5.1, Lua 5.4 focused, layout, catalogue PASS | not run |
-| `git diff --check`; `python scripts/validate_project.py` | PASS; the same 2 pre-existing FAILs (`docs/PROGRESS.md`'s links to `C:/Users/bakke/.codex/...`) | not run |
+| `git diff --check`; `python scripts/validate_project.py` | PASS; the same 2 pre-existing FAILs (`docs/PROGRESS.md`'s links to `%USERPROFILE%/.codex/...`) | not run |
 
 **NOT RUN in the client:** the pillars' look and the blue on snow and cobbles; the bridge gate counting as the karts come onto the bridge; a version 2 race against a version 2 peer. The [gates' client check](../art/ui/gates.md#client-check-not-run) covers it.
 
@@ -305,7 +325,7 @@ No change to `Track.gates`, Checkpoints, Laps, Race, Physics, Courses, the proto
 | `python scripts/preview_ui.py --check` | PASS, 0 faults | PASS, 0 faults with the client's own fonts (6 s) |
 | `python scripts/build_gate_kit.py --wc3 WC3 --check` | PASS (`3ab00ea7…04e9`) | PASS, the same bytes, from a fresh extraction of exactly the six models and their textures with the [sheet's command](../art/ui/gates.md#rebuilding-the-kit) (2 s, then 9 s) |
 | `python scripts/build_kart_icons.py --check`; `build_track_thumbs.py --check` | PASS | not run (unchanged since `claude/menu-launch`, PASS there) |
-| `git diff --check`; `python scripts/validate_project.py` | PASS; the same 2 pre-existing FAILs (`docs/PROGRESS.md`'s links to `C:/Users/bakke/.codex/...`) | `git diff --check e54c37f HEAD` PASS |
+| `git diff --check`; `python scripts/validate_project.py` | PASS; the same 2 pre-existing FAILs (`docs/PROGRESS.md`'s links to `%USERPROFILE%/.codex/...`) | `git diff --check e54c37f HEAD` PASS |
 | Trial merge onto Codex's installed `codex/menu-launch-review` `df73e81`: `git merge-tree`, its tree checked out detached in a throwaway folder (no branch made), then every check above | no conflicts; 53 of 53 Lua 5.1 PASS, Lua 5.4 `presentation ui menu` PASS (Codex's new overflow-page regressions included), layout check 0 faults, the kit's and both menu atlases' `--check` PASS | not run |
 
 **NOT RUN in the client:** the look of the lines, posts, pools and band; `SetBlendMode("ADD")` on the pools; the kit's loading and memory; the ping; the toast. Steps in [the client check](../art/ui/gates.md#client-check-not-run).
@@ -377,7 +397,7 @@ No change to `UI.lua`, Physics, Courses, Race, the protocols, sessions, scores o
 | `python scripts/test_lua.py --runtime lua54 --tests menu ui` | PASS | not run |
 | `python scripts/preview_ui.py --check` | PASS, 0 faults (stand-in fonts and the client's); the installed build: 19 | PASS, 0 faults with the client's own fonts (5 s) |
 | `python scripts/build_kart_icons.py --check`; `python scripts/build_track_thumbs.py --check` | PASS (`60cc8514…`, `7bc16068…`) | PASS, the same bytes |
-| `git diff --check`; `python scripts/validate_project.py` | PASS; the same 2 pre-existing FAILs (`docs/PROGRESS.md`'s links to `C:/Users/bakke/.codex/...`) | not run |
+| `git diff --check`; `python scripts/validate_project.py` | PASS; the same 2 pre-existing FAILs (`docs/PROGRESS.md`'s links to `%USERPROFILE%/.codex/...`) | not run |
 
 **NOT RUN in the client:** every screen's look, the tooltips (`GameTooltip`, guarded), the two new pictures' loading and memory. Steps in [the client check](../art/ui/menu-launch.md#client-check-not-run).
 
@@ -455,7 +475,7 @@ No change to Physics, Checkpoints, Laps, Race, protocols, sessions or scores' co
 | `python scripts/test_lua.py --runtime lua51` every module | 51 of 52 PASS; `test_warsong` FAILS at its line 253 as on the base `429e6d1` (Arathi is Physics14 since `3e3e056`), so `tests/run.lua` stops there | the same: 51 PASS, `test_warsong` line 253 |
 | `test_lua.py --runtime lua54 --tests alterac circuit presentation ui menu arathi` | PASS | not run |
 | `python scripts/export_score_catalog.py --check` | PASS (13 boards: a coming-soon course has none) | not run |
-| `git diff --check`; `python scripts/validate_project.py` | PASS; the same 2 pre-existing FAILs (`docs/PROGRESS.md`'s links to `C:/Users/bakke/.codex/...`) | not run |
+| `git diff --check`; `python scripts/validate_project.py` | PASS; the same 2 pre-existing FAILs (`docs/PROGRESS.md`'s links to `%USERPROFILE%/.codex/...`) | not run |
 
 **NOT RUN in the client:** loading the four pictures (56 MiB raw), their seams, memory and frame time; the look; the drive (open snow, the bridge, the gates). It is coming soon: nothing of it can be selected yet. The owner's checks are in [the client checklist](../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-alterac-valley-check-once-registered).
 
@@ -543,7 +563,7 @@ No change to Physics, Checkpoints, Presentation, UI, protocols, sessions or scor
 | Fewer fences: `git diff --check`; `validate_project.py` | PASS; the same 2 pre-existing FAILs | not run |
 | Fewer fences, offline measure: the remaining fence against the owner's red lines (registered overview) | none within 20 units; 87% of the fence's texels gone; 8 pieces, no fragment; all 16 ends looked at | not run |
 
-Pre-existing, not from this work: `validate_project.py`'s two links in `docs/PROGRESS.md` to `C:/Users/bakke/.codex/plugins/...`; under Lua 5.4, `test_score_sharing` (global `unpack`) and `test_multiplayer_integration` (line 208).
+Pre-existing, not from this work: `validate_project.py`'s two links in `docs/PROGRESS.md` to `%USERPROFILE%/.codex/plugins/...`; under Lua 5.4, `test_score_sharing` (global `unpack`) and `test_multiplayer_integration` (line 208).
 
 **NOT RUN in the client:** version 2's look (the cliffs, the blocked roads, the meadow, the open edges), the drive, the meadow's speed, and whether a kart stopping at an open edge (where the fence stood) reads as natural or as an invisible wall. The owner's checks are in [the client checklist](../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-arathi-basin-version-2-check-proposed-claudearathi-v2).
 
@@ -618,7 +638,7 @@ No change to Circuit, LayeredTrack, Physics, Checkpoints, Presentation, UI, prot
 | `git diff --check 5cee515..HEAD` | PASS | not run |
 | `python scripts/validate_project.py` | the same 2 pre-existing FAILs | not run |
 
-Pre-existing, not from this work: `validate_project.py`'s two links in `docs/PROGRESS.md` to `C:/Users/bakke/.codex/plugins/...`; under Lua 5.4, `test_score_sharing` (global `unpack`) and `test_multiplayer_integration` (line 208).
+Pre-existing, not from this work: `validate_project.py`'s two links in `docs/PROGRESS.md` to `%USERPROFILE%/.codex/plugins/...`; under Lua 5.4, `test_score_sharing` (global `unpack`) and `test_multiplayer_integration` (line 208).
 
 **NOT RUN in the client:** the coming-soon row; once registered, the look (the slopes' shading, the bridges, the Stables' yard, the bases), the arrow, the gate glow, the drive, a two-player race. The owner's checks are in [the client checklist](../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-arathi-basin-check-proposed-claudearathi-basin).
 
@@ -691,7 +711,7 @@ No change to LayeredTrack, Dungeon, Physics, Checkpoints, protocols, sessions or
 | `git diff --check` | PASS | not run |
 | `python scripts/validate_project.py` | the same 2 pre-existing FAILs | not run |
 
-Pre-existing, not from this work: `validate_project.py`'s two links in `docs/PROGRESS.md` to `C:/Users/bakke/.codex/plugins/...`; under Lua 5.4, `test_score_sharing` (global `unpack`) and `test_multiplayer_integration` (line 208).
+Pre-existing, not from this work: `validate_project.py`'s two links in `docs/PROGRESS.md` to `%USERPROFILE%/.codex/plugins/...`; under Lua 5.4, `test_score_sharing` (global `unpack`) and `test_multiplayer_integration` (line 208).
 
 **NOT RUN in the client:** the look, the Horde side against the real one, the covers and their fades (down the climbs too), the arrow, the gate glow, the drive, a two-player race. The owner's checks are in [the client checklist](../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-warsong-gulch-version-3-check-proposed-claudewarsong-v3).
 
@@ -834,7 +854,7 @@ No change to LayeredTrack, Dungeon, Physics, Checkpoints, protocols, sessions or
 | `python -m pytest tests/test_leaderboard_store.py` | PASS (13) | not run |
 | `python scripts/validate_project.py` | 2 FAIL, pre-existing | the same 2 |
 
-Pre-existing, not from this work (also at `47777d0`): `validate_project.py` flags two links in `docs/PROGRESS.md` to `C:/Users/bakke/.codex/plugins/...`; under Lua 5.4, `test_score_sharing` (global `unpack`) and `test_multiplayer_integration` (line 208) fail.
+Pre-existing, not from this work (also at `47777d0`): `validate_project.py` flags two links in `docs/PROGRESS.md` to `%USERPROFILE%/.codex/plugins/...`; under Lua 5.4, `test_score_sharing` (global `unpack`) and `test_multiplayer_integration` (line 208) fail.
 
 **NOT RUN in the client:** the look, the covers and their fades, the arrow, the gate glow, the drive, a two-player race. The owner's checks are in [the client checklist](../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-warsong-gulch-version-2-check-proposed-claudewarsong-v2).
 
@@ -910,7 +930,7 @@ Review these fixes, then the registration the review describes (IDs, mixed Physi
 ## Push (the owner's)
 
 ```
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-v3 claude/race-screens claude/gryphon-wings claude/warsong-plan claude/warsong-layout
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-v3 claude/race-screens claude/gryphon-wings claude/warsong-plan claude/warsong-layout
 ```
 
 # Previous: Warsong Gulch: layout, art and rendering
@@ -987,7 +1007,7 @@ Hashes (sha256): `Background.tga` `b0004a34…aa28b`, `Roofs.tga` `de96d90a…75
 ## Push (the owner's)
 
 ```
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-v3 claude/race-screens claude/gryphon-wings claude/warsong-plan claude/warsong-layout
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-v3 claude/race-screens claude/gryphon-wings claude/warsong-plan claude/warsong-layout
 ```
 
 ## Next
@@ -1061,7 +1081,7 @@ No code changed, so no Lua suite was needed.
 ## Push (the owner's)
 
 ```
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-v3 claude/race-screens claude/gryphon-wings claude/warsong-plan
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-v3 claude/race-screens claude/gryphon-wings claude/warsong-plan
 ```
 
 ## Next
@@ -1150,7 +1170,7 @@ An animated preview of the beat and the glide at about twice race size (made fro
 ## Push (the owner's)
 
 ```
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-v3 claude/race-screens claude/gryphon-wings
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-v3 claude/race-screens claude/gryphon-wings
 ```
 
 ## Next
@@ -1243,7 +1263,7 @@ No change to SessionTransport, LiveRace, LiveProtocol, PeerSession, SoloRecords,
 ## Push (the owner's)
 
 ```
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-v3 claude/race-screens
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-v3 claude/race-screens
 ```
 
 ## Next
@@ -1334,7 +1354,7 @@ The pictures' sha256: Library `02ad8b5d…` (preview `34a784df…`), Cathedral `
 ## Push (the owner's)
 
 ```
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-v3
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-v3
 ```
 
 ## Next
@@ -1416,7 +1436,7 @@ Physics, `UI.lua` and every Codex-owned file are untouched; Physics is read only
 ## Push (the owner's)
 
 ```
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-fixes claude/kart-stat-bars
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-fixes claude/kart-stat-bars
 ```
 
 ## Next
@@ -1523,7 +1543,7 @@ There is no change to `Dungeon.lua`, `UI.lua`, `Presentation.lua`, Physics, `Rac
 Claude does not push. To publish the branch:
 
 ```
-git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-fixes
+git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-fixes
 ```
 
 It carries Codex's unpublished `98f433e` with it.
@@ -2025,7 +2045,7 @@ The cloud ran Python 3.13 and Lupa 2.8. The developer machine's Linux shell ran 
 |---|---|
 | Worktree / branch | `AzerothKart-Claude` / `claude/scarlet-cathedral`, from `claude/scarlet-armory` `559cc4f`. |
 | Commits | `983f4e2` (the reservation), `71c1b0b` (Scarlet Cathedral: round solids, layout, painter, generator, data, pictures, Herod, catalogue, menu, tests, docs), then this handoff. |
-| Push | Owner only. Push the four unpublished branches; each contains the one before: `git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-library claude/drive-fixes claude/scarlet-armory claude/scarlet-cathedral` |
+| Push | Owner only. Push the four unpublished branches; each contains the one before: `git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-library claude/drive-fixes claude/scarlet-armory claude/scarlet-cathedral` |
 | Not done | No merge into `main` or any Codex branch; no tag, release, install or client input. Codex's files and worktrees were only read. |
 
 **Workspace notes:**
@@ -2302,7 +2322,7 @@ The cloud ran Python 3.13 and Lupa 2.8. The developer machine's Linux shell ran 
 |---|---|
 | Worktree / branch | `AzerothKart-Claude` / `claude/scarlet-armory`, from `claude/drive-fixes` `fb8b296`. |
 | Commits | `0e35c44` (the reservation), `7d297df` (Scarlet Armory: layout, painter, generator check, data, pictures, catalogue, menu, tests, docs), then this handoff. |
-| Push | Owner only. Push the three unpublished branches; each contains the one before: `git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-library claude/drive-fixes claude/scarlet-armory` |
+| Push | Owner only. Push the three unpublished branches; each contains the one before: `git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-library claude/drive-fixes claude/scarlet-armory` |
 | Not done | No merge into `main` or any Codex branch; no tag, release, install or client input. Codex's files and worktrees were only read. |
 
 **Workspace notes:**
@@ -2468,7 +2488,7 @@ The cloud ran Python 3.13.16 (SQLite 3.45.1) and Lupa 2.8. The developer machine
 |---|---|
 | Worktree / branch | `AzerothKart-Claude` / `claude/drive-fixes`, from `claude/scarlet-library` `8b09309`. |
 | Commits | `acb78fa` (the reservation), `ad868c2` (the fixes: layouts, generator rules, data, pictures, catalogue, tests, docs), then this handoff. |
-| Push | Owner only. Codex's review says `claude/thunder-bluff` and `claude/scarlet-graveyard` are published; push the other two, the second containing the first: `git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-library claude/drive-fixes` |
+| Push | Owner only. Codex's review says `claude/thunder-bluff` and `claude/scarlet-graveyard` are published; push the other two, the second containing the first: `git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/scarlet-library claude/drive-fixes` |
 | Not done | No merge into `main` or any Codex branch; no tag, release, install or client input. Codex's files and worktrees were only read. |
 
 **Workspace notes:**
@@ -2896,7 +2916,7 @@ The cloud ran Python 3.13 and Lupa 2.8. The developer machine's Linux shell ran 
 |---|---|
 | Worktree / branch | `AzerothKart-Claude` / `claude/scarlet-library`, from `claude/scarlet-graveyard` `1bc3ac8`. |
 | Commits | `b56d227` (the reservation), `362d415` (Scarlet Library: course, round rooms, pictures, painter, catalogue, menu, tests, docs), `fa75cf4` (one model's decoded textures at a time), then this handoff. |
-| Push | Owner only, because this session's git proxy refuses the repository. Push all three branches; each contains the one before: `git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/thunder-bluff claude/scarlet-graveyard claude/scarlet-library` |
+| Push | Owner only, because this session's git proxy refuses the repository. Push all three branches; each contains the one before: `git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/thunder-bluff claude/scarlet-graveyard claude/scarlet-library` |
 | Not done | No merge into `main` or any Codex branch; no tag, release, install or client input. Codex's files and worktrees were only read. |
 
 **Workspace notes:**
@@ -3280,7 +3300,7 @@ The cloud ran Python 3.13 and Lupa 2.8. The developer machine's Linux shell ran 
 |---|---|
 | Worktree / branch | `AzerothKart-Claude` / `claude/scarlet-graveyard`, from `claude/thunder-bluff` `a7aeb66`. |
 | Commits | `a54463e` (the reservation), `eaebffb` (Scarlet Graveyard: course, geometry, sprint rules, pictures, painter, catalogue, menus, tests, docs), then this handoff. |
-| Push | Owner only, because this session's git proxy refuses the repository. Push both branches, since the Graveyard's contains Thunder Bluff's commits: `git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/thunder-bluff claude/scarlet-graveyard` |
+| Push | Owner only, because this session's git proxy refuses the repository. Push both branches, since the Graveyard's contains Thunder Bluff's commits: `git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/thunder-bluff claude/scarlet-graveyard` |
 | Not done | No merge into `main` or any Codex branch; no tag, release, install or client input. Codex's files and worktrees were only read. |
 
 **Workspace notes:**
@@ -3558,7 +3578,7 @@ The cloud ran Python 3.13 and Lupa 2.8. The developer machine's Linux shell ran 
 |---|---|
 | Worktree / branch | `AzerothKart-Claude` / `claude/thunder-bluff`. The worktree previously held `claude/podracer-arrows-outline` `0afeedf`, unchanged. |
 | Commits | On `aac1bdd`: `00d0d2a` (the reservation), `ea2238c` (Thunder Bluff Skyway: course, pictures, painter, catalogue, menu, tests, docs), `ed42c0b` (this handoff, with three doc clarifications: not installing alone; reversing the direction), then a workspace note. |
-| Push | Owner only, because this session's git proxy refuses the repository: `git -C "C:\Users\bakke\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/thunder-bluff` |
+| Push | Owner only, because this session's git proxy refuses the repository: `git -C "%USERPROFILE%\Downloads\Forever_Addons\AzerothKart_Codex_Project_Pack\AzerothKart-Claude" push -u origin claude/thunder-bluff` |
 | Not done | No merge into `main` or any Codex branch; no tag, release, install or client input. Codex's files and worktrees were only read. |
 
 **Workspace notes:**
