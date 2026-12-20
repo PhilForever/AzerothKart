@@ -145,8 +145,13 @@ REMOVED=('PROMPT_01_MASTER.md','PROMPT_02_SCHEDULED_CONTINUE.md','services',
 errors=[]
 for name in REQUIRED:
  if not (ROOT/name).is_file(): errors.append(f'Missing {name}')
+def present(name):
+ # A file, or a folder holding one; Python's own cache folders left behind by old test runs do not count.
+ path=ROOT/name
+ if path.is_dir(): return any(f.is_file() and '__pycache__' not in f.parts for f in path.rglob('*'))
+ return path.is_file()
 for name in REMOVED:
- if (ROOT/name).exists(): errors.append(f'{name} is back: it was removed from the public repository')
+ if present(name): errors.append(f'{name} is back: it was removed from the public repository')
 if (ROOT/'.git').exists():
  import subprocess
  try:
