@@ -1,12 +1,20 @@
 ## Interface: 16001
-## Title: Azeroth Kart |cffaaaaaa[Dev Prototype]|r
-## Notes: Top-down arcade racing inside WoW Forever (local test drive only)
+## Title: Azeroth Kart
+## Notes: Kart racing inside WoW Forever: solo with high scores, and party races for up to eight
 ## Author: Azeroth Kart contributors
-## Version: 0.0.1
+## Version: 1.0.0
 ## SavedVariables: AzerothKartDB
 ## X-AzerothKart-TOC: Camelot
 Track.lua
 MirageRaceway.lua
+Circuit.lua
+CapitalCities.lua
+Dungeon.lua
+LayeredTrack.lua
+ScarletCrusade.lua
+Battlegrounds.lua
+ArathiGrass.lua
+Courses.lua
 Physics.lua
 Input.lua
 Loop.lua
@@ -15,5 +23,32 @@ Presentation.lua
 Checkpoints.lua
 Laps.lua
 Race.lua
+Highscores.lua
+SoloRecords.lua
+ScoreSync.lua
+ScoreDiscovery.lua
+ScoreSharing.lua
 UI.lua
+Menu.lua
+RaceProtocol.lua
+PeerSession.lua
+ClockProtocol.lua
+StartClock.lua
+RaceStart.lua
+LiveProtocol.lua
+LiveRace.lua
+RaceGrid.lua
+NetworkProbe.lua
+TransportProbe.lua
+SessionTransport.lua
+GroupProbe.lua
+ScoreChannelProbe.lua
+Throttle.lua
+Telemetry.lua
+Ghost.lua
+RoomProtocol.lua
+Room.lua
+PartyRace.lua
+GroupRace.lua
+NetCheck.lua
 Core.lua

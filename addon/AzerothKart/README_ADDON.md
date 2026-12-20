@@ -1,11 +1,98 @@
-# Azeroth Kart — developer installation
+# Azeroth Kart
 
-This folder is the WoW addon source for a local three-lap prototype with Test Oval and a selectable Mirage Raceway blockout. Install it as `Interface/AddOns/AzerothKart` for the verified Forever client. The `_Camelot.toc` is the documented flavor; the base `.toc` is the fallback. Confirm runtime TOC selection after client changes.
+A top-down kart racer inside World of Warcraft: Forever. Race the clock on
+fourteen tracks across Azeroth, or race your party.
 
-After updating, run `/reload`, then `/akart`. While stopped, click **Track: Test Oval** to select **Track: Mirage Raceway**. Click the same button to return to Test Oval. A successful map change clears the previous run and timing sample; a failed background load leaves the existing track and result intact. Test Oval is the default after reload; selection is not saved. Mirage uses one original geometry-aligned `Assets/Tracks/SaltFlats/Background.tga`, with the existing placeholder kart. Its closer north-up camera follows the kart and looks ahead into its heading, filling the 800×480 canvas. Kart, road, gates and walls scale together at 1.5 canvas units per world unit; Test Oval retains its fixed overview. Painterly scenery and Warcraft-like vehicle sprites are still planned. The source checkout includes the whole-map authoring guide and art brief under `docs/art/`.
+Fan-made addon, not affiliated with or endorsed by Blizzard Entertainment.
 
-Deliberately click **Start Test Drive** outside combat. The kart stays at spawn through 3–2–1; held controls begin driving after GO. W/Up accelerates, S/Down brakes/reverses, and A/D or Left/Right steers. Hold Space while turning on the road at speed 90+ to charge a drift: Tier 1 takes 0.5 seconds of charging, Tier 2 takes 1 second. Drifting turns more gently than normal steering. Keep Space held through a brief correction or turn reversal to retain charge for up to 0.2 seconds; charge pauses until steering agrees with one turn direction. Release Space on the road at speed 90+ without braking to boost, even during that pause. Grass (rough salt on Mirage) slows the kart and cancels drift/boost; perimeter walls scrub speed while allowing sliding.
+## Install
 
-Drive counterclockwise through North, West, South and Start. Race/lap time starts at GO and excludes the countdown and dropped/stopped time; physics/probe ticks include the 180 countdown ticks. A hitch can lengthen countdown wall time. The third ordered lap ends the run at its exact simulation tick, releases controls and shows total/last-lap times plus the best completed lap of this run. The lap HUD shows `Best: --` until a completed lap; a strictly faster completed time replaces it, while ties keep the earliest lap. Incomplete laps never become the best. Stop/Escape, Close, another key, chat focus, any mouse click, hiding or focus loss releases capture. Combat closes the window and retains an interrupted partial result. Reopening and rejected Starts retain the frozen summary and best lap; deliberately click **Restart** or Start for a fresh countdown and run. Stopping during countdown retains zero race elapsed time. Capture never resumes automatically.
+Put this folder in `World of Warcraft\_forever_\Interface\AddOns\` so that the
+path ends in `Interface\AddOns\AzerothKart\AzerothKart.toc`, then restart the
+game completely. On the character screen, open **AddOns** and make sure
+**Azeroth Kart** is ticked for the character you play.
 
-`/akart probe` or **Print Probe** reports timing, capabilities and explicit UI counts only on request. The best lap resets on a successful fresh Start/Restart or map change and is not a saved personal record. There is no networking, saved race progress or persistence of results. M0/M1/M3 acceptance remains open. A stopped build-70450 check confirmed Mirage's closer crop, larger kart and Start/West strip alignment/clipping, with counts 9/111/13. Camera motion/edges and version-6 client handling/countdown/finish/restart checks are **NOT RUN**. See the canonical [progress handoff](../../docs/PROGRESS.md) for executed checks and [client checklist](../../tests/MANUAL_CLIENT_CHECKLIST.md) for deferred manual steps. Those links resolve in the source checkout.
+## Play
+
+Type `/azkart` (`/akart` and `/azerothkart` work too).
+
+- **Single Player**: choose a track, choose a kart, **Race!**
+- **Multiplayer**: be in a party or raid, then open a room or join a friend's.
+- **Garage**: look through the karts and pick yours.
+- **Highscores**: the best times on each track.
+- **Settings**: window size, sound, and an outline round your own kart.
+
+| Key | What it does |
+| --- | --- |
+| W or Up | Accelerate |
+| S or Down | Brake, then reverse |
+| A / D or Left / Right | Steer |
+| Space while turning (at speed) | Drift; hold it to charge |
+| Release Space | Boost |
+| Esc, or the Stop button | End your run |
+| Enter | Open chat (this ends your run) |
+
+Pass the gates in order; the screen names the next one. Most tracks are
+three laps. The Scarlet Crusade tracks and Alterac Valley are sprints: one
+run from start to finish. Hold a drift longer for a stronger boost: the
+charge turns blue, then gold, then pink. Grass, rough ground and deep snow
+slow you down, walls scrub speed, and ice takes your grip.
+
+## Tracks
+
+- **Proving Grounds**: Mirage Raceway
+- **Capital Cities Cup**: Stormwind City Circuit, Ironforge Grand Prix,
+  Darnassus Canopy Run, Orgrimmar Canyon Rush, Thunder Bluff Skyway,
+  Undercity Slime Circuit
+- **Scarlet Crusade Cup** (sprints): Graveyard, Library, Armory, Cathedral
+- **Battlegrounds Cup**: Warsong Gulch, Arathi Basin, Alterac Valley (sprint)
+
+## Karts
+
+Ten karts in three handling classes. Balanced: Goblin Mortar Trike, Goblin
+Pod Racer, Dwarf Car, Glaive Thrower. Heavy (faster, slower to turn and
+pick up speed): Steam Tank, Orc Demolisher, Meat Wagon. Agile (quicker off
+the line and in the turns, a lower top speed): Dwarven Biker, Gryphon
+Rider, Gyrocopter. The Garage shows each kart's speed, acceleration,
+turning and braking.
+
+## Multiplayer
+
+Party races take up to eight players: a party of five, or a raid for more.
+Everyone needs the same version of Azeroth Kart.
+
+1. Group up, then everyone types `/azkart` and clicks **Multiplayer**.
+2. One player picks a track and clicks **Open Room**. The others see the
+   room on the right and click **Join**.
+3. Everyone clicks **Ready**; the host clicks **Start Race**. Hold W on
+   the start line to pull away at GO.
+4. After the race the host can pick another track and click **Next Race**.
+
+Players who are not ready sit that race out and are in for the next one.
+**Two-player duel by name** on the same screen races one friend without a
+group.
+
+## Good to know
+
+- Karts do not collide with each other; you race side by side.
+- In a multiplayer race each player's time is the one their own game
+  measured.
+- Your best solo time on each track is saved. Times are exchanged
+  automatically with guildmates and with people in your party or raid who
+  also run Azeroth Kart. There is no realm-wide or global board.
+- The keyboard is only taken over during a race you started, never in
+  combat. Entering combat closes the game window.
+- Your times and settings are stored per account in
+  `WTF\Account\<account>\SavedVariables\AzerothKart.lua`.
+
+## Credits
+
+Goblin Mortar Trike: erwtenpeller and Chriz (Vast Graphics). Steam Tank,
+Dwarven Biker, Gryphon Rider and Gyrocopter: the ITE project on wc3c.
+Dwarf Car, Orc Demolisher, Meat Wagon and Glaive Thrower: Blizzard
+Entertainment (Warcraft III). Goblin Pod Racer: Blizzard Entertainment
+(World of Warcraft). The cities, the Scarlet Monastery and the
+battlegrounds are painted from Blizzard Entertainment's Warcraft III art.
+The in-game Credits page (How to Play, then Credits) has the full list.
+
+World of Warcraft and Warcraft are trademarks of Blizzard Entertainment, Inc.
