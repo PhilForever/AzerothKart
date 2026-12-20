@@ -2,6 +2,16 @@
 
 Prepared 2026-12-05 at about 20:30 CET by Claude. **Owner-directed across the ownership boundary**: this task changes network and score code that Codex owns. Codex's review is requested before any integration.
 
+## CurseForge set up; the project number in the TOCs; a check of the setup — 2026-12-20, late (the owner's steps)
+
+The owner, after the walkthrough: **"1. Done, pushed. 2. Done. Uploaded. 3. Done. 4. Done 5. Project ID: 1890117"**.
+
+- **Seen, not taken on trust:** GitHub `main` at `129f713`; the repository secret `CF_API_KEY` listed in the repository's Actions secrets (its name; a value is never shown); in his CurseForge authors console the project **Azeroth Kart, 1890117**, status "New" ("Until approved by a Moderator, the project will not be visible to others"), with `AzerothKart-1.0.0.zip` as type R, "Under Review", game versions 1.60.2 and 1.60.1. The public page `curseforge.com/projects/1890117` answers 404 until the approval.
+- **Changed:** `## X-Curse-Project-ID: 1890117` in both TOCs (after `## X-AzerothKart-TOC`), the addon's only change, shipped with the next version. `publish_release.py` refuses TOCs that name different projects and gains `curseforge-check`: one read-only request (`/api/game/versions`) that proves the token, names the project and finds the game version, and uploads nothing. The workflow runs it as the job "Check the CurseForge setup" on a push to `main` that changes the workflow, the script or a TOC, and by hand (Run workflow); the release job now runs on tag pushes only and the two jobs have their own permissions (read, and write for the release).
+- **Game versions:** the release is tagged from the TOC's interface. Live is 1.60.1 (16001); 1.60.2 (16002) is on the test realm since 2026-12-15 (Blizzard's PTR post) and already a CurseForge game version, which the owner ticked for 1.0.0 by hand. When 1.60.2 goes live, the TOCs need 16002 (or `16001, 16002`) and the validator's interface check with them.
+- **Checked:** `tests/test_publish_release.py` 20 tests (three new: the check sends one GET and no upload, reports a refusal without the token, needs the token; disagreeing TOCs refused unless the variable decides); two deliberate faults caught (an upload inside the check; disagreeing TOCs ignored); the Python tests (45) and the Lua 5.1 suite (2 min 10 s) PASS after the TOC change; `validate_project.py` STATIC PASS; the workflow file parsed. **NOT RUN:** the check on GitHub. It runs by itself with the owner's next push, because that push changes the workflow, the script and the TOCs.
+- **Next:** read that check's result on the Actions page. Then the first `v*` tag is the first real release run.
+
 ## Publishing by tag: GitHub release and CurseForge upload — 2026-12-20, late (the owner's request)
 
 The owner: **"take me through how to setup automatic push from github to curseforge, we've done it before but i forget"**.

@@ -8,27 +8,61 @@
 #
 # CurseForge needs the repository secret CF_API_KEY (a CurseForge API token)
 # and the project's number: `## X-Curse-Project-ID:` in the TOCs, or the
-# repository variable CURSEFORGE_PROJECT_ID. See docs/RELEASE.md,
-# "Publishing a version".
+# repository variable CURSEFORGE_PROJECT_ID.
+#
+# A second job checks that setup without uploading anything: on a push to
+# main that changes this file, the publishing script or a TOC, and by hand
+# (Actions, Release, Run workflow). See docs/RELEASE.md, "Publishing a version".
 name: Release
 
 on:
   push:
     tags:
       - "v*"
-
-permissions:
-  contents: write
+    branches:
+      - main
+    paths:
+      - ".github/workflows/release.yml"
+      - "scripts/publish_release.py"
+      - "addon/AzerothKart/*.toc"
+  workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
+  curseforge-setup:
+    name: Check the CurseForge setup (uploads nothing)
+    if: github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check the token, the project and the game version
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+        run: python scripts/publish_release.py curseforge-check
+
   release:
     name: Build and publish ${{ github.ref_name }}
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - name: Check out the tagged version
         uses: actions/checkout@v7

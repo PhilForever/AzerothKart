@@ -8,6 +8,7 @@ each can also be run by hand.
     python scripts/publish_release.py notes 1.0.1        # that version's notes (Markdown)
     python scripts/publish_release.py notes 1.0.1 --github   # the same with the install steps under them
     python scripts/publish_release.py curseforge release/AzerothKart-1.0.1.zip [--dry-run]
+    python scripts/publish_release.py curseforge-check   # token, project and game version; uploads nothing
 
 CurseForge needs two things the repository does not hold: the API token,
 read from the environment variable CF_API_KEY (a repository secret on
@@ -175,11 +176,14 @@ def multipart(fields: list[tuple[str, str]], file_field: str, path: Path) -> tup
 
 
 def project_number(root: Path) -> str:
-    """The CurseForge project's number: the environment's, or the TOC's."""
+    """The CurseForge project's number: the environment's, or the TOCs' (which must agree)."""
     number = os.environ.get(PROJECT_ENV, "").strip()
-    if not number:
-        number = toc_fields(addon(root) / f"{NAME}.toc").get("X-Curse-Project-ID", "").strip()
-    return number
+    if number:
+        return number
+    found = {toc.name: toc_fields(toc).get("X-Curse-Project-ID", "").strip() for toc in sorted(addon(root).glob("*.toc"))}
+    if len(set(found.values())) > 1:
+        raise SystemExit(f"The TOCs name different CurseForge projects: {found}")
+    return next(iter(found.values()), "")
 
 
 def summary(line: str) -> None:
@@ -229,6 +233,26 @@ def curseforge(root: Path, archive: Path, api: str = API, dry_run: bool = False)
     return 0
 
 
+def curseforge_check(root: Path, api: str = API) -> int:
+    """Uploads nothing: proves the token works, names the project and finds
+    the game version a release would be tagged with."""
+    token = os.environ.get(TOKEN_ENV, "").strip()
+    if not token:
+        raise SystemExit(f"{TOKEN_ENV} is not set: on GitHub, add the CurseForge API token as the repository "
+                         f"secret {TOKEN_ENV} (Settings, Secrets and variables, Actions)")
+    project = project_number(root)
+    if not project.isdigit():
+        raise SystemExit(f"No CurseForge project number: add '## X-Curse-Project-ID: <number>' to both TOCs, "
+                         f"or set {PROJECT_ENV}")
+    names = game_version_names(root)
+    ids = pick_game_versions(call(f"{api}/api/game/versions", token), names)
+    line = (f"CurseForge setup ready: the token works, the project is {project}, and a release of this TOC is "
+            f"tagged with game version {', '.join(f'{name} (id {gid})' for name, gid in zip(names, ids))}. Nothing was uploaded.")
+    print(line)
+    summary(line)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", default=str(ROOT), help="the repository to read (default: this one)")
@@ -242,6 +266,8 @@ def main(argv: list[str] | None = None) -> int:
     uploading.add_argument("archive")
     uploading.add_argument("--dry-run", action="store_true", help="upload nothing; look the game version up if a token is set")
     uploading.add_argument("--api", default=API, help=argparse.SUPPRESS)
+    setup = commands.add_parser("curseforge-check", help="check the token, project and game version; upload nothing")
+    setup.add_argument("--api", default=API, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     root = Path(args.root)
     if args.command == "check":
@@ -253,6 +279,8 @@ def main(argv: list[str] | None = None) -> int:
             text += GITHUB_FOOTER.format(archive=f"{NAME}-{args.version}.zip")
         sys.stdout.write(text)
         return 0
+    if args.command == "curseforge-check":
+        return curseforge_check(root, args.api)
     return curseforge(root, Path(args.archive), args.api, args.dry_run)
 
 

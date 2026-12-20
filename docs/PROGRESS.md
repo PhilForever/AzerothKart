@@ -1,5 +1,13 @@
 # PROGRESS — persistent project handoff
 
+## 2026-12-20 — CurseForge set up; a check of the setup (Claude)
+
+The owner set up publishing: pushed `main` (to `129f713`), created the CurseForge project Azeroth Kart (**1890117**, status "New", awaiting moderation) with `AzerothKart-1.0.0.zip` uploaded by hand as its first file (under review, tagged 1.60.1 and 1.60.2), and stored the token as the repository secret `CF_API_KEY`. Claude saw the project, the file and the secret's name in his CurseForge and GitHub settings pages; the project's public page answers 404 until approval.
+
+Claude added `## X-Curse-Project-ID: 1890117` to both TOCs and a job that checks the setup without uploading (`publish_release.py curseforge-check`: the token, the project number, the game version), run on a push to `main` that touches the workflow, the script or a TOC, and by hand. Checked offline: 20 tests in `test_publish_release.py` (the check sends one read-only request and nothing else; disagreeing TOCs are refused), two deliberate faults caught, the Python tests (45) and the Lua 5.1 suite PASS after the TOC change, `validate_project.py` STATIC PASS. **NOT RUN:** the check on GitHub; it runs with the owner's next push.
+
+**Next exact task:** read the setup check's result after the owner's push. The first `v*` tag after that is the first real release run.
+
 ## 2026-12-20 — A version tag publishes to GitHub and CurseForge (Claude)
 
 The owner asked how to set up the automatic upload from GitHub to CurseForge that ForeverRank has. ForeverRank's workflow runs the BigWigs packager on each pushed `v*` tag; its v0.6.0 run logged WoW Forever, game version 1.60.1, the CurseForge upload and the GitHub release. That packager cannot build this addon's package (it would ship the 60 uncompressed pictures), so `.github/workflows/release.yml` builds with `scripts/build_release.py` and publishes with the new `scripts/publish_release.py`: on a pushed `v*` tag it checks the tag against `AK.version`, both TOCs and the players' notes, runs the offline checks, builds, makes the GitHub release with the ZIP, and uploads the ZIP to CurseForge through its documented API ([RELEASE.md, "Publishing a version"](RELEASE.md#publishing-a-version)).

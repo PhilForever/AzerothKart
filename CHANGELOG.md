@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — CurseForge project 1890117 in the TOCs; a setup check (2026-12-20, `claude/front-page`)
+The owner created the CurseForge project (1890117, awaiting approval) with 1.0.0 as its first file and stored the token as `CF_API_KEY`.
+- **Both TOCs:** `## X-Curse-Project-ID: 1890117`. The only change to the addon's files; it ships with the next version.
+- **`publish_release.py curseforge-check`** and the workflow job "Check the CurseForge setup": the token, the project number and the game version, with nothing uploaded; on a push to `main` that changes the workflow, the script or a TOC, and by hand. The release job runs on tag pushes only.
+
 ## Unreleased — publishing by tag (2026-12-20, `claude/front-page`)
 The owner: "take me through how to setup automatic push from github to curseforge, we've done it before but i forget".
 - **`.github/workflows/release.yml`:** a pushed tag `v<version>` checks the version and its notes, runs the offline checks, builds the package with `scripts/build_release.py`, creates the GitHub release with the ZIP and uploads the ZIP to CurseForge. ForeverRank's BigWigs packager is not used: it would ship the uncompressed pictures.

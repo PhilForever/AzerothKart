@@ -260,8 +260,8 @@ class Upload(unittest.TestCase):
         with Server() as server:
             code, _, _ = run(self.argv(server.url), {})
             self.assertIn("CF_API_KEY is not set", str(code))
-            (self.base / "addon" / "AzerothKart" / "AzerothKart.toc").write_text(
-                "## Interface: 16001\n## Version: 1.0.1\n", "utf-8")
+            for name in ("AzerothKart.toc", "AzerothKart_Camelot.toc"):
+                (self.base / "addon" / "AzerothKart" / name).write_text("## Interface: 16001\n## Version: 1.0.1\n", "utf-8")
             code, _, _ = run(self.argv(server.url), {"CF_API_KEY": TOKEN})
             self.assertIn("No CurseForge project number", str(code))
         self.assertEqual(server.seen, [])
@@ -278,6 +278,35 @@ class Upload(unittest.TestCase):
         self.assertEqual([method for method, *_ in server.seen], ["GET"])
         self.assertNotIn(TOKEN, out)
 
+    def test_the_setup_check_proves_the_token_and_uploads_nothing(self):
+        summary = self.base / "summary.md"
+        with Server() as server:
+            argv = ["--root", str(self.base), "curseforge-check", "--api", server.url]
+            code, out, err = run(argv, {"CF_API_KEY": TOKEN, "GITHUB_STEP_SUMMARY": str(summary)})
+            self.assertEqual(code, 0, err)
+            self.assertIn("the project is 1234567", out)
+            self.assertIn("1.60.1 (id 14444)", out)
+            self.assertIn("Nothing was uploaded", summary.read_text("utf-8"))
+            self.assertEqual([method for method, *_ in server.seen], ["GET"])
+            server.fail = (401, {"errorMessage": f"bad token {TOKEN}"})
+            code, out, err = run(argv, {"CF_API_KEY": TOKEN})
+            self.assertIn("401", str(code))
+            self.assertNotIn(TOKEN, str(code) + out + err)
+            server.fail = None
+            code, _, _ = run(argv, {})
+            self.assertIn("CF_API_KEY is not set", str(code))
+        self.assertEqual([method for method, *_ in server.seen], ["GET", "GET"])
+
+    def test_the_tocs_must_name_the_same_project(self):
+        camelot = self.base / "addon" / "AzerothKart" / "AzerothKart_Camelot.toc"
+        camelot.write_text(camelot.read_text("utf-8").replace("1234567", "7654321"), "utf-8")
+        with Server() as server:
+            code, _, _ = run(["--root", str(self.base), "curseforge-check", "--api", server.url], {"CF_API_KEY": TOKEN})
+            self.assertIn("different CurseForge projects", str(code))
+            code, _, err = run(["--root", str(self.base), "curseforge-check", "--api", server.url],
+                               {"CF_API_KEY": TOKEN, "CURSEFORGE_PROJECT_ID": "1234567"})
+            self.assertEqual(code, 0, err)
+
     def test_only_this_versions_package_is_uploaded(self):
         other = self.base / "release" / "AzerothKart-1.0.0.zip"
         other.write_bytes(b"PK")
@@ -293,10 +322,16 @@ class ThisRepository(unittest.TestCase):
         self.assertEqual(publish.check(ROOT, f"v{number}"), number)
         self.assertEqual(publish.game_version_names(ROOT), ["1.60.1"])
 
+    def test_both_tocs_name_the_curseforge_project(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(publish.project_number(ROOT), "1890117")
+
     def test_the_workflow_runs_these_steps(self):
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text("utf-8")
         for step in ("scripts/publish_release.py check", "scripts/build_release.py",
                      "scripts/publish_release.py notes", "scripts/publish_release.py curseforge",
+                     "scripts/publish_release.py curseforge-check", "workflow_dispatch",
+                     "github.event_name == 'push' && github.ref_type == 'tag'",
                      "secrets.CF_API_KEY", "tags:"):
             self.assertIn(step, workflow)
 

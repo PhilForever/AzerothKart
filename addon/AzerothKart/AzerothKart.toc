@@ -5,6 +5,7 @@
 ## Version: 1.0.0
 ## SavedVariables: AzerothKartDB
 ## X-AzerothKart-TOC: base
+## X-Curse-Project-ID: 1890117
 Track.lua
 MirageRaceway.lua
 Circuit.lua
