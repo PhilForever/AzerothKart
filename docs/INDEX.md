@@ -64,7 +64,7 @@ still unverified. No production score broadcasting is enabled.
 
 **Integration/deployment checkpoint:** [current combined source and synchronization rules](INTEGRATION_STATUS.md). Read this before following an older branch handoff or preparing an install.
 
-**Parallel development:** the shared instructions in `AGENTS.md`, [implemented API contracts](API_CONTRACTS.md), [Codex handoff](handoffs/codex-latest.md) and the Claude-specific `CLAUDE.md` entry point. `AGENTS.md` and `CLAUDE.md` are kept outside the repository since 2026-12-20 ([where they are](DEVELOPMENT.md#agent-instruction-files)). Agent handoffs are canonical under `docs/handoffs/`; read Claude's latest handoff there when it exists.
+**Parallel development:** the shared instructions in `AGENTS.md`, [implemented API contracts](API_CONTRACTS.md), [Codex handoff](handoffs/codex-latest.md) and the Claude-specific `CLAUDE.md` entry point. `AGENTS.md` and `CLAUDE.md` are kept outside the repository since 2026-12-20 ([where they are](DEVELOPMENT.md#agent-instruction-files)). Since the same day the addon has one maintainer, and this paragraph describes the arrangement before. Agent handoffs are canonical under `docs/handoffs/`; read Claude's latest handoff there when it exists.
 
 **Product delivery:** `UI_UX.md`, `ASSETS.md`, `RELEASE.md`, `AUTOMATION.md`, `DECISIONS.md`, `adr/`.
 

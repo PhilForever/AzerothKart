@@ -2,6 +2,19 @@
 
 Prepared 2026-12-05 at about 20:30 CET by Claude. **Owner-directed across the ownership boundary**: this task changes network and score code that Codex owns. Codex's review is requested before any integration.
 
+## One maintainer; the history stays as it is; the ledger entered — 2026-12-20, night (the owner's decisions)
+
+The owner: **"you will be the sole maintainer of the addon going forward."** Codex is no longer part of the project.
+
+- **What changes.** Claude maintains the whole addon: simulation, physics, networking, scores, rendering, menus and art. No file or function is another owner's; no change waits for another agent's review; a handoff no longer carries notes "for Codex", and the review of the party-race work asked of Codex on 2026-12-05 is withdrawn with the arrangement. [Codex's last handoff](codex-latest.md), the ownership tables and the review notes stay in the repository as the record of how the addon was built.
+- **What does not change.** The owner's instructions come first. Nothing is claimed about the game that was not run in the game. No push, no install into a game folder and no release without his word; no reset, rebase or force push. A section on top of this file ends every task.
+- **The ledger is written directly.** `docs/PROGRESS.md` has a new top entry with the decision and with the six entries of December that were waiting in this file as "pending"; from now on each task's entry goes there at once, and this file no longer carries a pending one.
+- **The rule files** (`AGENTS.md`, `CLAUDE.md`; outside the repository since this evening) carry a dated note at their top saying the same, in the Claude working folder and in the claude.ai project. [DEVELOPMENT.md](../DEVELOPMENT.md#agent-instruction-files) and [INDEX.md](../INDEX.md) say that older documents describe the arrangement before.
+- **The history stays as it is.** Asked whether it should be rewritten, after a check of every version of every text file and of the commit log, the owner decided to leave it.
+- **Not touched:** Codex's two working folders and its 67 local branch names on the developer machine (every one contained in `main`); they are the owner's to clear or keep.
+- **Checked:** `validate_project.py` `STATIC PASS`; `git diff --check` clean. Documents only; no Lua, asset or packaged file changed; nothing installed.
+- **Waiting on the owner:** the push of this branch to `main` (three commits since the release: the tidied repository, the validator fix, this one).
+
 ## The public repository tidied: agent files, kick-off prompts and the leaderboard store out — 2026-12-20, evening (the owner's instruction)
 
 The owner, about to publish, with a picture of the repository's root on GitHub: **"I'm about to publish we need to clean up the github more I think I see some files that really dont need to be there"**. Asked about the two kinds that were a choice, he answered: the agent files, **"Remove both"**; the `services` folder, **"Remove it"**.

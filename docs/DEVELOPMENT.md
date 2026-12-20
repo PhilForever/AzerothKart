@@ -149,6 +149,8 @@ AzerothKart/
 - Git no longer carries a change to them from one working folder to another. A change to the shared rules has to be copied into the other folders.
 - A folder that is updated across the commit that removed them loses its copy, because Git deletes a file that stops being tracked. Put it back from another folder, or from the last tracked version: `git checkout e4a4642 -- AGENTS.md CLAUDE.md`, then `git restore --staged AGENTS.md CLAUDE.md` so that they are not committed again.
 
+**One maintainer since 2026-12-20.** The owner made Claude the sole maintainer of the addon that day. Older documents describe two agents with divided ownership, mutual review and separate handoffs ([Codex's last handoff](handoffs/codex-latest.md), the ownership notes in [API_CONTRACTS.md](API_CONTRACTS.md), [UI_FLOW_OWNERSHIP.md](UI_FLOW_OWNERSHIP.md)). They are kept as the record of how the addon was built and no longer describe how it is maintained. The running log is [Claude's handoff](handoffs/claude-latest.md); the ledger is [PROGRESS.md](PROGRESS.md).
+
 Removed from `main` the same day and still in the history at `e4a4642`: the two kick-off prompts for Codex (`PROMPT_01_MASTER.md`, `PROMPT_02_SCHEDULED_CONTINUE.md`) and the unconnected central leaderboard store (`services/`, with `tests/test_leaderboard_store.py` and `scripts/export_score_catalog.py`). The store comes back with `git checkout e4a4642 -- services tests/test_leaderboard_store.py scripts/export_score_catalog.py`. Older entries in this repository's logs name these files as they were.
 
 ## Important limitations of this starting package
