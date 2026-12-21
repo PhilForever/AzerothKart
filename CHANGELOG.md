@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — a minimap button (2026-12-21, `claude/front-page`)
+The owner: "Let's add an optional minimap icon yeah? on by default but able to turn off in settings." ([the button](docs/art/ui/minimap-button.md))
+- **`MinimapButton.lua`** (new, loaded before `Core.lua`): a kart in the client's own round minimap ring on the minimap's rim. Click opens or closes the window as `/azkart` does, right-click opens Settings, a drag moves it round the rim (square and partly square minimaps from minimap addons included), and a tooltip says so. Made once at load; a failure costs only the button and says so in the chat.
+- **Settings → Minimap button**, on by default. The rows moved closer (64 units apart) to fit it, and "Settings are saved for your account." moved down beside Back.
+- **Saved:** `preferences.minimap` (boolean, default true) and `preferences.minimapAngle` (the place, default 200 degrees), read defensively like the other fields.
+- **Art:** `Assets/UI/MinimapIcon.tga`, 32×32, the Steam Tank's own frame side on without its shadow, from `scripts/build_minimap_icon.py` (`--check`, `--preview`). The ring, disc and glow are the client's own textures, by file ID.
+- **Budget:** the window's pool is 135/247/297 (the check's button and two labels); the button's frame and three textures sit outside it. `test_menu` covers the button (18 deliberate faults caught); the release test counts 61 TGAs.
+
 ## Unreleased — CurseForge project 1890117 in the TOCs; a setup check (2026-12-20, `claude/front-page`)
 The owner created the CurseForge project (1890117, awaiting approval) with 1.0.0 as its first file and stored the token as `CF_API_KEY`.
 - **Both TOCs:** `## X-Curse-Project-ID: 1890117`. The only change to the addon's files; it ships with the next version.

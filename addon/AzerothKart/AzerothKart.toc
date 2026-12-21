@@ -52,4 +52,5 @@ Room.lua
 PartyRace.lua
 GroupRace.lua
 NetCheck.lua
+MinimapButton.lua
 Core.lua

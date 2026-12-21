@@ -371,7 +371,7 @@ end
 -- AzerothKartDB fields are never touched. The second result says whether this
 -- version may write the record: a newer version's record is read, not replaced.
 function Menu.readPreferences(db)
-    local prefs = {effects=true, devInfo=false, scale=1, sound=true}
+    local prefs = {effects=true, devInfo=false, scale=1, sound=true, minimap=true}
     local rootWritable = db == nil or (type(db) == "table" and db.schemaVersion == 1)
     local raw = type(db) == "table" and db.preferences
     if type(raw) ~= "table" then return prefs, rootWritable end
@@ -382,10 +382,19 @@ function Menu.readPreferences(db)
     if type(raw.devInfo) == "boolean" then prefs.devInfo = raw.devInfo end
     if type(raw.sound) == "boolean" then prefs.sound = raw.sound end
     if type(raw.outline) == "boolean" then prefs.outline = raw.outline end -- off unless saved on
+    if type(raw.minimap) == "boolean" then prefs.minimap = raw.minimap end
+    prefs.minimapAngle = Menu.minimapAngle(raw.minimapAngle) -- none: MinimapButton's default place
     for _,scale in ipairs(Menu.SCALES) do
         if raw.scale == scale then prefs.scale = scale end
     end
     return prefs, writable
+end
+
+-- The minimap button's place, degrees anticlockwise from the minimap's right:
+-- any finite number, in [0, 360) to a tenth; nil for anything else.
+function Menu.minimapAngle(value)
+    if type(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge then return nil end
+    return math.floor(value * 10 + 0.5) / 10 % 360
 end
 
 -- The race HUD's big lines for a race (or none yet): lap, time and best. A
@@ -757,7 +766,7 @@ local function save()
     local p = Menu.prefs
     record.version, record.track, record.kart, record.effects = 1, p.track, p.kart, p.effects
     record.devInfo, record.scale, record.sound = p.devInfo, p.scale, p.sound
-    record.outline = p.outline
+    record.outline, record.minimap, record.minimapAngle = p.outline, p.minimap, p.minimapAngle
     AzerothKartDB.preferences = record
 end
 
@@ -2157,17 +2166,19 @@ local function buildSettings()
         wrap(newText(box, FONT.small, "TOPLEFT", 96, y - 26, detail), 560)
         return button
     end
-    view.effects = check("Drift and boost effects", "Tyre dust, sparks, exhaust flames and soot.", -156,
+    view.effects = check("Drift and boost effects", "Tyre dust, sparks, exhaust flames and soot.", -150,
         function() Menu.SetEffects(not Menu.prefs.effects) end)
-    view.outline = check("Outline my kart", "A bright yellow line round your own kart, so you never lose it.", -226,
+    view.outline = check("Outline my kart", "A bright yellow line round your own kart, so you never lose it.", -214,
         function() Menu.SetOutline(not Menu.prefs.outline) end)
-    view.sound = check("Sound effects", "Menu clicks, the countdown beeps and the finish fanfare.", -296,
+    view.sound = check("Sound effects", "Menu clicks, the countdown beeps and the finish fanfare.", -278,
         function() Menu.SetSound(not Menu.prefs.sound) end)
-    view.devInfo = check("Show developer info", "Adds the lap, gate and timing lines and the Print Probe button under the track.", -366,
+    view.minimap = check("Minimap button", "Click it to open Azeroth Kart, right-click for Settings, drag it round the minimap.",
+        -342, function() Menu.SetMinimap(not Menu.prefs.minimap) end)
+    view.devInfo = check("Show developer info", "Adds the lap, gate and timing lines and the Print Probe button under the track.", -406,
         function() Menu.SetDevInfo(not Menu.prefs.devInfo) end)
-    newButton(box, "Reset window position", 220, 28, "TOPLEFT", 60, -440, function() Menu.ResetPosition() end)
-    newText(box, FONT.graySmall, "TOPLEFT", 296, -446, "Drag the window by its title bar to move it.")
-    newText(box, FONT.graySmall, "BOTTOM", 0, 100, "Settings are saved for your account.")
+    newButton(box, "Reset window position", 220, 28, "TOPLEFT", 60, -470, function() Menu.ResetPosition() end)
+    newText(box, FONT.graySmall, "TOPLEFT", 296, -476, "Drag the window by its title bar to move it.")
+    newText(box, FONT.graySmall, "BOTTOM", 0, 36, "Settings are saved for your account.")
     newButton(box, "Back", 150, 30, "BOTTOMLEFT", 30, 26, function() Menu.Show("home") end)
     refresh.settings = function()
         markSelected(sizes, glow, Menu.prefs.scale)
@@ -2175,6 +2186,7 @@ local function buildSettings()
         call(view.effects, "SetChecked", Menu.prefs.effects)
         call(view.outline, "SetChecked", Menu.prefs.outline == true)
         call(view.sound, "SetChecked", Menu.prefs.sound)
+        call(view.minimap, "SetChecked", Menu.prefs.minimap)
         call(view.devInfo, "SetChecked", Menu.prefs.devInfo)
     end
 end
@@ -2228,6 +2240,21 @@ function Menu.SetSound(enabled)
     Menu.prefs.sound = enabled == true
     save()
     if Menu.screen == "settings" then refresh.settings() end
+end
+
+function Menu.SetMinimap(enabled)
+    Menu.prefs.minimap = enabled == true
+    if AK.MinimapButton then AK.MinimapButton.SetShown(Menu.prefs.minimap) end
+    save()
+    if Menu.screen == "settings" then refresh.settings() end
+end
+
+-- Where the minimap button was dragged to; saved, never shown.
+function Menu.SetMinimapAngle(angle)
+    local value = Menu.minimapAngle(angle)
+    if value == nil then return end
+    Menu.prefs.minimapAngle = value
+    save()
 end
 
 function Menu.SetDevInfo(enabled)

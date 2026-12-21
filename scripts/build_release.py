@@ -7,7 +7,7 @@ folder it was made from, with a manifest of every file's SHA-256.
     python scripts/build_release.py --budget 150         # stop encoding after 150 s; run again to go on
 
 The source tree keeps every picture as an uncompressed TGA. The package
-turns the big track pictures (17 of the 60 files, seven tenths of the size)
+turns the big track pictures (17 of the 61 files, seven tenths of the size)
 into the client's own BLP format with DXT1 colour, eight times smaller,
 and points Courses.lua at them; everything else is copied byte for byte.
 DXT1 is lossy, so the policy is narrow and checked:

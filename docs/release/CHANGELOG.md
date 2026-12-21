@@ -4,6 +4,10 @@ What changed for players, newest first. This is the text for the changelog
 field of each uploaded file. The repository's [CHANGELOG.md](../../CHANGELOG.md)
 is the development log behind it.
 
+## Unreleased
+
+- A minimap button: click to open Azeroth Kart, right-click for Settings, drag it round the minimap. Turn it off in Settings.
+
 ## 1.0.0
 
 The first public release.

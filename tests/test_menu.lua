@@ -11,7 +11,8 @@ assert(namespaceNames[1] == "Track" and namespaceNames[#namespaceNames] == "Core
 local globalNames = {"CreateFrame", "UIParent", "InCombatLockdown", "GetCurrentKeyBoardFocus",
     "IsGameWindowFocused", "GetBuildInfo", "GetFramerate", "GetTime", "debugprofilestop",
     "DEFAULT_CHAT_FRAME", "C_AddOns", "SlashCmdList", "SLASH_AZEROTHKART1", "SLASH_AZEROTHKART2", "SLASH_AZEROTHKART3",
-    "AzerothKart", "AzerothKartDB", "print", "PlaySound", "SOUNDKIT", "UISpecialFrames"}
+    "AzerothKart", "AzerothKartDB", "print", "PlaySound", "SOUNDKIT", "UISpecialFrames",
+    "Minimap", "GameTooltip", "GetCursorPosition", "GetMinimapShape"}
 
 local function withMock(savedDB, test, prepare)
     local previous = {}
@@ -122,6 +123,25 @@ local function withMock(savedDB, test, prepare)
         UI_EPICLOOT_TOAST=31578, MAP_PING=3175}
     _G.PlaySound = function(kit) env.sounds[#env.sounds + 1] = kit end
     _G.UISpecialFrames = {}
+    -- The minimap (140 x 140, its centre at 1000, 600 on a screen of scale 1)
+    -- and the tooltip, as far as the minimap button uses them.
+    local minimap = setmetatable({scripts={}, events={}, shown=true, enabled=true}, { -- the client's, not counted
+        __index=function(_, key) return methods[key] or function() end end})
+    function minimap.GetWidth() return 140 end
+    function minimap.GetHeight() return 140 end
+    function minimap.GetCenter() return env.minimapCentre[1], env.minimapCentre[2] end
+    function minimap.GetEffectiveScale() return env.minimapScale end
+    env.minimapCentre, env.minimapScale, env.cursor = {1000, 600}, 1, {0, 0}
+    _G.Minimap = minimap
+    _G.GetCursorPosition = function() return env.cursor[1], env.cursor[2] end
+    _G.GetMinimapShape = nil
+    env.tooltip = {lines={}, shown=false}
+    _G.GameTooltip = {
+        SetOwner=function(_, owner, anchor) env.tooltip.owner, env.tooltip.anchor, env.tooltip.lines = owner, anchor, {} end,
+        SetText=function(_, text) env.tooltip.lines = {text} end,
+        AddLine=function(_, text) table.insert(env.tooltip.lines, text) end,
+        Show=function() env.tooltip.shown = true end,
+        Hide=function() env.tooltip.shown = false end}
     local ok, err = pcall(function()
         local namespace = {}
         for _,name in ipairs(namespaceNames) do
@@ -174,6 +194,7 @@ withMock(nil, function(_, _, Menu, AK)
     local defaults = Menu.readPreferences(nil)
     assert(defaults.track == nil and defaults.kart == nil and defaults.effects == true and
            defaults.devInfo == false and defaults.scale == 1, "no saved data gives the defaults")
+    assert(defaults.minimap == true and defaults.minimapAngle == nil, "the minimap button is on, in its default place")
     local saved = Menu.readPreferences({preferences={track="mirage_raceway", kart="gyrocopter",
         effects=false, devInfo=true, scale=1.1}})
     assert(saved.track == "mirage_raceway" and saved.kart == "gyrocopter" and saved.effects == false and
@@ -182,6 +203,15 @@ withMock(nil, function(_, _, Menu, AK)
     assert(junk.track == nil and junk.kart == nil and junk.effects == true and junk.devInfo == false and
            junk.scale == 1, "unknown ids, types and sizes fall back to defaults")
     assert(Menu.readPreferences({preferences="broken"}).scale == 1, "a non-table record is ignored")
+    local placed = Menu.readPreferences({preferences={minimap=false, minimapAngle=-90}})
+    assert(placed.minimap == false and placed.minimapAngle == 270, "a hidden button and its place are kept")
+    for _,value in ipairs({"west", 0 / 0, math.huge, -math.huge, true}) do
+        assert(Menu.readPreferences({preferences={minimap="no", minimapAngle=value}}).minimapAngle == nil,
+            "an impossible place is ignored: " .. tostring(value))
+    end
+    assert(Menu.readPreferences({preferences={minimap="no"}}).minimap == true, "a non-boolean leaves the button on")
+    assert(Menu.minimapAngle(359.97) == 0 and Menu.minimapAngle(725.04) == 5 and Menu.minimapAngle(12.34) == 12.3,
+        "places wrap round and keep a tenth of a degree")
     local _, blankWritable = Menu.readPreferences(nil)
     local _, futureRootWritable = Menu.readPreferences({schemaVersion=777, preferences={version=1}})
     assert(blankWritable and not futureRootWritable, "blank defaults are writable but a future root is read-only")
@@ -248,8 +278,9 @@ end)
 -- Creation, the main menu and the object budget -------------------------------
 withMock({schemaVersion=1, custom={keep=true}}, function(env, UI, Menu)
     assert(not Menu.disabled and Menu.root and UI.window, "the front end builds with the window")
-    -- Bootstrap and the single background score receiver are outside UI's pool.
-    assert(UI.objects.frames + 2 == env.counts.frames and UI.objects.textures == env.counts.textures and
+    -- Bootstrap, the single background score receiver and the minimap button
+    -- (its disc, kart and ring) are outside UI's pool.
+    assert(UI.objects.frames + 3 == env.counts.frames and UI.objects.textures + 3 == env.counts.textures and
            UI.objects.fontStrings == env.counts.fontStrings,
         ("every created object is counted: %d/%d/%d against %d/%d/%d"):format(UI.objects.frames,
             UI.objects.textures, UI.objects.fontStrings, env.counts.frames, env.counts.textures,
@@ -270,6 +301,8 @@ withMock({schemaVersion=1, custom={keep=true}}, function(env, UI, Menu)
     -- The observational remote kart adds one texture and one font string.
     -- Saved highscores add six frames and 52 labels, including the results notice.
     -- The player's kart outline adds a texture, its Settings check a button and two labels.
+    -- The minimap button's Settings check adds a button and two labels (the
+    -- button itself hangs on the minimap, outside this count).
     -- The kart screen's four handling bars add two textures (empty, full) and a label each.
     -- The race screens add the HUD's place (two labels), the friend's name tag
     -- (one label), and to the results a Highscores button, a sunburst, a medal
@@ -283,8 +316,8 @@ withMock({schemaVersion=1, custom={keep=true}}, function(env, UI, Menu)
     -- track and kart tiles (two buttons with a ground, a highlight and a
     -- picture each, a plate under the kart's, and three labels each) and the
     -- two lines of each of three listed rooms.
-    assert(UI.objects.frames == 134 and UI.objects.textures == 247 and UI.objects.fontStrings == 295,
-        ("explicit budget 134/247/295, got %d/%d/%d"):format(UI.objects.frames, UI.objects.textures,
+    assert(UI.objects.frames == 135 and UI.objects.textures == 247 and UI.objects.fontStrings == 297,
+        ("explicit budget 135/247/297, got %d/%d/%d"):format(UI.objects.frames, UI.objects.textures,
             UI.objects.fontStrings))
     assert(AzerothKartDB.preferences == nil, "creation saves nothing")
     local before = counts(env)
@@ -542,6 +575,144 @@ withMock({schemaVersion=1}, function(env, UI, Menu)
     end
     UI.Stop("settings run")
 end)
+
+-- The minimap button --------------------------------------------------------------
+local function placed(button) return ("%.1f,%.1f"):format(button.point[4], button.point[5]) end
+withMock({schemaVersion=1}, function(env, UI, Menu, AK)
+    local Button = AK.MinimapButton
+    local button = Button.button
+    assert(button and button.kind == "Button" and button.name == "AzerothKartMinimapButton" and
+           button.parent == Minimap and button:IsShown(), "the button hangs on the minimap, shown by default")
+    assert(Button.icon.texturePath == Button.ICON and Button.icon.parent == button, "it shows the kart icon")
+    assert(button.point[1] == "CENTER" and button.point[2] == Minimap and button.point[3] == "CENTER" and
+           placed(button) == "-70.5,-25.7", "its default place: left of the minimap, a little low, just outside the rim")
+    assert(AzerothKartDB.preferences == nil, "making the button saves nothing")
+    local function where(angle, shape) return ("%.1f,%.1f"):format(Button.Offset(angle, 140, 140, shape)) end
+    assert(where(0, "ROUND") == "75.0,0.0" and where(90, "ROUND") == "0.0,75.0" and where(45, "ROUND") == "53.0,53.0",
+        "a round minimap: on the rim")
+    assert(where(45, "SQUARE") == "75.0,75.0" and where(135, "SQUARE") == "-75.0,75.0" and
+           where(20, "SQUARE") == "75.0,27.3", "a square minimap: along the edge, the corner at 45 degrees")
+    assert(where(135, "CORNER-TOPLEFT") == "-53.0,53.0" and where(45, "CORNER-TOPLEFT") == "75.0,75.0",
+        "CORNER-X: only that corner is round")
+    assert(where(225, "SIDE-LEFT") == "-53.0,-53.0" and where(315, "SIDE-LEFT") == "75.0,-75.0",
+        "SIDE-X: the two quarters on that side are round")
+    assert(where(315, "TRICORNER-TOPLEFT") == "75.0,-75.0" and where(45, "TRICORNER-TOPLEFT") == "53.0,53.0",
+        "TRICORNER-X: all but the opposite corner are round")
+    assert(where(45, "STAR") == "53.0,53.0" and where(45, nil) == "53.0,53.0", "an unknown shape counts as round")
+
+    -- Click, right-click and the tooltip.
+    assert(not UI.window:IsShown(), "the window starts closed")
+    button.scripts.OnClick(button, "LeftButton")
+    assert(UI.window:IsShown() and Menu.screen == "home", "a click opens the window on the main menu, as /azkart does")
+    button.scripts.OnClick(button, "LeftButton")
+    assert(not UI.window:IsShown(), "a second click closes it")
+    button.scripts.OnClick(button, "RightButton")
+    assert(UI.window:IsShown() and Menu.screen == "settings" and Menu.view.minimap:GetChecked() == true,
+        "a right-click opens Settings, its Minimap button ticked")
+    button.scripts.OnClick(button, "RightButton")
+    assert(UI.window:IsShown() and Menu.screen == "settings", "a second right-click keeps Settings open")
+    button.scripts.OnEnter(button)
+    assert(env.tooltip.shown and env.tooltip.owner == button and env.tooltip.lines[1] == "Azeroth Kart" and
+           #env.tooltip.lines == 4, "the tooltip names the addon and its three actions")
+    button.scripts.OnLeave(button)
+    assert(not env.tooltip.shown, "leaving hides the tooltip")
+
+    -- Settings hides and shows it, and remembers.
+    click(Menu.view.minimap)
+    assert(not button:IsShown() and Menu.prefs.minimap == false and AzerothKartDB.preferences.minimap == false and
+           Menu.view.minimap:GetChecked() == false, "Settings hides the button and remembers it")
+    click(Menu.view.minimap)
+    assert(button:IsShown() and AzerothKartDB.preferences.minimap == true and Menu.view.minimap:GetChecked() == true,
+        "and shows it again")
+    assert(AzerothKartDB.preferences.minimapAngle == nil, "a button never dragged has no saved place")
+
+    -- Dragging round the rim.
+    local before = counts(env)
+    button.scripts.OnEnter(button)
+    button.scripts.OnMouseDown(button)
+    assert(Button.icon.point[2] == 8 and Button.icon.point[3] == -8, "held, the kart sits a texel down and right")
+    button.scripts.OnDragStart(button)
+    assert(Button.dragging and button.locked and not env.tooltip.shown and button.scripts.OnUpdate,
+        "a drag hides the tooltip and follows the cursor")
+    env.cursor = {1000, 700}
+    button.scripts.OnUpdate(button, 0.02)
+    assert(placed(button) == "0.0,75.0", "the cursor above the minimap puts the button on top")
+    button.scripts.OnEnter(button)
+    assert(not env.tooltip.shown, "no tooltip while dragging")
+    env.minimapScale, env.cursor = 2, {1800, 1200}
+    button.scripts.OnUpdate(button, 0.02)
+    assert(placed(button) == "-75.0,0.0", "the cursor is measured in the minimap's own scale")
+    button.scripts.OnDragStop(button)
+    assert(not Button.dragging and not button.locked and button.scripts.OnUpdate == nil and
+           Button.icon.point[2] == 7, "the drag ends and the kart sits back")
+    assert(Menu.prefs.minimapAngle == 180 and AzerothKartDB.preferences.minimapAngle == 180 and
+           AzerothKartDB.preferences.minimap == true, "the new place is saved")
+    sameCounts(env, before, "dragging creates nothing")
+
+    -- A minimap addon's shape, found at the end of a loading screen.
+    assert(button.events.PLAYER_ENTERING_WORLD, "the button listens for the end of loading screens")
+    _G.GetMinimapShape = function() return "SQUARE" end
+    Button.angle = 45
+    button.scripts.OnEvent(button, "PLAYER_ENTERING_WORLD")
+    assert(placed(button) == "75.0,75.0", "a square minimap puts it on the corner")
+    _G.GetMinimapShape = function() error("broken shape") end
+    button.scripts.OnEvent(button, "PLAYER_ENTERING_WORLD")
+    assert(placed(button) == "53.0,53.0", "a failing shape counts as round")
+
+    -- A right-click during a race leaves the race on screen.
+    Menu.Show("home")
+    click(Menu.view.homeButtons[1]); click(Menu.view.trackNext); click(Menu.view.race)
+    assert(UI.active, "racing")
+    button.scripts.OnClick(button, "RightButton")
+    assert(UI.active and Menu.screen == nil and UI.window:IsShown(), "no Settings over a race")
+    UI.Stop("minimap test")
+
+    -- Made without saved preferences (the menus failed to build): shown, in
+    -- its default place.
+    button:Hide()
+    Button.button = nil
+    local again = Button.Create(nil)
+    assert(again ~= button and again:IsShown() and Button.angle == Button.DEFAULT_ANGLE and
+           placed(again) == "-70.5,-25.7", "with no preferences the button shows in its default place")
+    assert(Button.Create({minimap=false}) == again, "it is made once")
+end)
+
+-- A hidden button and its place come back after a reload.
+withMock({schemaVersion=1, preferences={version=1, minimap=false, minimapAngle=90}}, function(env, UI, Menu, AK)
+    local button = AK.MinimapButton.button
+    assert(button and not button:IsShown() and Menu.prefs.minimap == false, "a hidden button stays hidden")
+    UI.Toggle()
+    click(Menu.view.homeButtons[5])
+    assert(Menu.screen == "settings" and Menu.view.minimap:GetChecked() == false, "its Settings check is clear")
+    click(Menu.view.minimap)
+    assert(button:IsShown() and placed(button) == "0.0,75.0" and AzerothKartDB.preferences.minimapAngle == 90,
+        "switched on, it shows where it was left")
+end)
+
+-- No minimap: no button, and the setting still saves.
+withMock({schemaVersion=1}, function(env, UI, Menu, AK)
+    assert(AK.MinimapButton.button == nil and #env.output == 0, "no minimap, no button, nothing said")
+    UI.Toggle()
+    click(Menu.view.homeButtons[5])
+    click(Menu.view.minimap)
+    assert(AzerothKartDB.preferences.minimap == false and Menu.view.minimap:GetChecked() == false,
+        "the check still saves")
+end, function() _G.Minimap = nil end)
+
+-- A minimap the button cannot use: it says so once, and the window still works.
+withMock({schemaVersion=1}, function(env, UI, Menu, AK)
+    local said = table.concat(env.output, "\n")
+    assert(said:find("Azeroth Kart: minimap button unavailable (", 1, true) and
+           said:find("/azkart opens the window.", 1, true), "a broken minimap costs only the button, and says so")
+    assert(AK.MinimapButton.button == nil, "no half-made button is kept")
+    for _,frame in ipairs(env.frames) do
+        if frame.name == "AzerothKartMinimapButton" then assert(not frame:IsShown(), "the half-made button is hidden") end
+    end
+    UI.Toggle()
+    click(Menu.view.homeButtons[5])
+    click(Menu.view.minimap); click(Menu.view.minimap)
+    assert(UI.window:IsShown() and AzerothKartDB.preferences.minimap == true, "Settings still works")
+end, function() _G.Minimap = {} end)
 
 -- Saved choices come back after a reload ------------------------------------------
 withMock({schemaVersion=1, preferences={version=1, track="mirage_raceway", kart="gyrocopter",
@@ -2435,5 +2606,6 @@ withMock({schemaVersion=1}, function(env, UI, Menu, AK)
     sameCounts(env, before, "the wings change crops only")
 end)
 
-print("mock menus: 8 screens, single-player flow, saved highscore pages, results paths, garage, settings, saved choices, " ..
+print("mock menus: 8 screens, single-player flow, saved highscore pages, results paths, garage, settings, " ..
+    "the minimap button, saved choices, " ..
     "explicit two-player lobby actions and fallbacks (client appearance still pending)")

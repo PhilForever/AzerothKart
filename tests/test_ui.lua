@@ -381,12 +381,17 @@ local UI_TEXTURES=112+GATE_STRIPS+EFFECT_TEXTURES+MENU_TEXTURES+ROOF_PIECES+TILE
 -- The Close results and Kart buttons add two Frames to the earlier nine; the
 -- Settings check "Outline my kart" adds a button and its two lines of text.
 local OUTLINE_CHECK_FRAMES,OUTLINE_CHECK_FONTS=1,2
+-- The Settings check "Minimap button" likewise; the minimap button itself
+-- hangs on the minimap (MinimapButton.lua), outside the window's pool.
+local MINIMAP_CHECK_FRAMES,MINIMAP_CHECK_FONTS=1,2
 -- Cups add no widgets: the pooled track lists show any cup's tracks.
 local SCARLET_CUP_FRAMES,SCARLET_CUP_FONTS=0,0
 local BATTLEGROUNDS_CUP_FRAMES,BATTLEGROUNDS_CUP_FONTS=0,0
-local UI_FRAMES=11+MENU_FRAMES+OUTLINE_CHECK_FRAMES+SCARLET_CUP_FRAMES+BATTLEGROUNDS_CUP_FRAMES+PARTY_FRAMES
+local UI_FRAMES=11+MENU_FRAMES+OUTLINE_CHECK_FRAMES+MINIMAP_CHECK_FRAMES+SCARLET_CUP_FRAMES
+    +BATTLEGROUNDS_CUP_FRAMES+PARTY_FRAMES
 -- (UI's own 14 font strings include the friend's name tag.)
-local UI_FONTS=14+MENU_FONTS+OUTLINE_CHECK_FONTS+SCARLET_CUP_FONTS+BATTLEGROUNDS_CUP_FONTS+PARTY_FONTS
+local UI_FONTS=14+MENU_FONTS+OUTLINE_CHECK_FONTS+MINIMAP_CHECK_FONTS+SCARLET_CUP_FONTS+BATTLEGROUNDS_CUP_FONTS
+    +PARTY_FONTS
 local PARTICLES_PATH="Interface\\AddOns\\AzerothKart\\Assets\\Effects\\Particles.tga"
 local FLAME_PATH="Interface\\AddOns\\AzerothKart\\Assets\\Effects\\Flame.tga"
 local function effectPieces(UI)
@@ -3946,7 +3951,7 @@ withMock({schemaVersion=1,preferences={version=1,track="test_oval",futureField="
     -- (The menus' pooled track lists and portrait grid, the four pooled roofs,
     -- the guiding arrow and the three pooled tiles are part of the production
     -- pool; see test_menu's budget.)
-    assert(UI.objects.frames==134 and UI.objects.textures==247 and UI.objects.fontStrings==295,
+    assert(UI.objects.frames==135 and UI.objects.textures==247 and UI.objects.fontStrings==297,
         "production pool excludes the 96 Oval bands and two fixture crates")
 end,nil,nil,true)
 
@@ -3975,7 +3980,7 @@ for _,failure in ipairs({"false","nil","throws","camera"}) do
     end,nil,nil,true)
 end
 
-originalPrint("test_ui production catalogue: fourteen multiplayer courses, real Mirage default/scenery, retired-save preservation, layered/sprint Ready and asset-failure Start guard PASS (134/247/295 pool)")
+originalPrint("test_ui production catalogue: fourteen multiplayer courses, real Mirage default/scenery, retired-save preservation, layered/sprint Ready and asset-failure Start guard PASS (135/247/297 pool)")
 
 -- Registered Warsong rendering (version 3). Its two covers, the ground over
 -- each tunnel, crop from Roofs.tga as the camera moves and fade as the

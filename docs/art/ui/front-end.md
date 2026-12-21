@@ -42,7 +42,7 @@ open window ─► Main menu ─► Single Player ─► Choose a Track ─► C
 | Multiplayer | **COMING SOON**. Disabled **Host a Race** and **Join a Race**, a disabled lobby preview (you, an open slot, track, Ready/Start/Leave), and how to help with today's connection test (`/akart net help`) |
 | How to Play | The controls and the racing rules; **Credits** opens a page with every kart's model credit, the tracks' art and the Blizzard notice |
 | Highscores | The same cup tabs and track list as the track screen beside the chosen board: its rule line, ten rows (the player's in gold), the scope and pages |
-| Settings | Window size (80–125%; sizes that would not fit the screen are disabled), drift and boost effects, **Outline my kart** (a bright yellow line round your own kart; [outlines](../karts/outlines.md), since 2026-10-23), sound effects, developer info (the timing line and Print Probe), and reset window position. The window can be dragged by its title bar |
+| Settings | Window size (80–125%; sizes that would not fit the screen are disabled), drift and boost effects, **Outline my kart** (a bright yellow line round your own kart; [outlines](../karts/outlines.md), since 2026-10-23), sound effects, **Minimap button** (on by default; [the button](minimap-button.md), since 2026-12-21), developer info (the timing line and Print Probe), and reset window position. The window can be dragged by its title bar |
 | Race | Big **LAP x/3** and the next gate at top left. The clock in tenths and the best lap at top right. "Controls active - Esc to release" at the bottom. A large gold 3-2-1-GO. **Stop** sits away from where Start was, so a double click cannot start and stop. In a two-player race, the place ("1st"/"2nd", "of 2") at bottom right and the friend's name over their kart ([race screens](#race-screens-and-score-celebrations), `claude/race-screens`) |
 | Results | A dark dialog with the result title, track and kart, total/last/best times and every lap time, the fastest in green. **Restart**, **Highscores** (the run's board at the player's page) and **Close results**, then **Change Kart**, **Change Track** and **Main Menu**. A top-ten best on the shared board, or a two-player place, adds a banner, a medal or wreath on a sunburst and confetti; a two-player race lists both racers ([race screens](#race-screens-and-score-celebrations)) |
 | Track view (after Close results) | The frozen run and its HUD, with **Start Race**, **Track**, **Kart** and **Main Menu** on the bar |
@@ -146,6 +146,8 @@ python scripts/preview_ui.py                       # the layout pictures, race-s
 | `effects`, `sound` | booleans | true |
 | `devInfo` | boolean | false |
 | `outline` | boolean (since 2026-10-23) | absent: off |
+| `minimap` | boolean (since 2026-12-21; [the button](minimap-button.md)) | true |
+| `minimapAngle` | the button's place in degrees, kept in [0, 360) to a tenth (since 2026-12-21) | absent: 200 |
 | `scale` | 0.8, 0.9, 1, 1.1 or 1.25 | 1 |
 
 Rules:

@@ -1,5 +1,17 @@
 # Manual client acceptance — F0/F1/F2/F5
 
+## Deferred minimap button check (proposed)
+
+**NOT RUN.** Fully restart the client after installing: `MinimapButton.lua` and `Assets/UI/MinimapIcon.tga` are new files. [What the button does](../docs/art/ui/minimap-button.md).
+
+1. **It is there:** a gold ring with a brass kart on the minimap's rim, on the left a little low. No "Lua error"; no "minimap button unavailable" line in the chat. Does the kart read at your UI scale?
+2. **Click** opens the main menu; a second click closes it. **Right-click** opens Settings, with **Minimap button** ticked.
+3. **Hover:** a blue glow and the tooltip "Azeroth Kart" with its three lines. Is the tooltip in a sensible place, not off the screen?
+4. **Drag** it round the rim: it follows the cursor, the tooltip stays away while dragging, and it does not open the window when let go. `/reload`: it is where you left it.
+5. **Settings → Minimap button** off: the button goes at once. `/reload`: still gone. On again: back where it was.
+6. **During a race:** right-click shows the race, not Settings; click ends the race and closes the window, as the Close button does.
+7. **Beside other minimap buttons** (AtlasLoot, RXP, TSM and the like): does it sit level with them on the rim? If a minimap addon makes the minimap square, does the button follow the edge?
+
 ## Deferred Alterac Valley check (registered)
 
 **NOT RUN.** The integrated build registers Alterac and implements opt-in ice traction; these are still actual-client checks. Fully restart the client: `Assets/Tracks/AlteracValley/` is new (five files).

@@ -147,7 +147,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_only_track_backgrounds_are_candidates(self):
         files, chosen = self.pictures()
-        self.assertEqual(len(files), 60)
+        self.assertEqual(len(files), 61)
         self.assertEqual(len(chosen), 17)
         for name in files:
             self.assertEqual(name in chosen, name.startswith("Assets/Tracks/") and "/Background" in name, name)

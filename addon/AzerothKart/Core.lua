@@ -30,6 +30,15 @@ eventFrame:SetScript("OnEvent",function(_,event,...)
         AK.SoloRecords.Init()
         if AK.ScoreSharing then AK.ScoreSharing.Init(eventFrame) end
         AK.UI.Create()
+        -- The minimap button (Settings can hide it). A failure costs only the
+        -- button: /azkart still opens the window.
+        if AK.MinimapButton then
+            local ok,err = pcall(AK.MinimapButton.Create,AK.Menu and AK.Menu.prefs)
+            if not ok and DEFAULT_CHAT_FRAME then
+                DEFAULT_CHAT_FRAME:AddMessage("Azeroth Kart: minimap button unavailable ("..tostring(err)..
+                    "); /azkart opens the window.")
+            end
+        end
         if AK.Menu and type(AK.Menu.SetSessionBridge)=="function" then
             AK.Menu.SetSessionBridge({view=AK.SessionTransport.GetView,
                 action=function(name,...)
