@@ -1,5 +1,15 @@
 # PROGRESS — persistent project handoff
 
+## 2026-12-21 — A minimap button; the CurseForge setup check passed (Claude)
+
+The owner pushed `main` (`50f70f0`) and is waiting for CurseForge's moderators to approve the project. The setup check that push started passed on GitHub (Actions run 1, job "Check the CurseForge setup (uploads nothing)"): "the token works, the project is 1890117, and a release of this TOC is tagged with game version 1.60.1 (id 17053). Nothing was uploaded." The release job was skipped, as it is for any push that is not a tag.
+
+His next request: "Let's add an optional minimap icon yeah? on by default but able to turn off in settings." Claude added [the minimap button](art/ui/minimap-button.md) (`5af9881`): a kart in the client's round minimap ring on the minimap's rim; click opens or closes the window as `/azkart` does, right-click opens Settings, a drag moves it round the rim (square minimaps from minimap addons included), and a tooltip says so. **Settings → Minimap button** (on by default) hides it; `preferences.minimap` and `preferences.minimapAngle` keep the choice and the place. The icon is the Steam Tank's own sprite frame side on, 32×32 (`scripts/build_minimap_icon.py`); the ring, disc and glow are the client's textures by file ID, found in the 1.60.1 client's files.
+
+Checked offline: `test_menu`'s new minimap checks (18 deliberate faults in the button and its preferences, each caught; the menu tests also under Lua 5.4); the full Lua 5.1 suite PASS (2 min 15 s); the Python tests (45) OK; the window's budget 135/247/297; `preview_ui.py --check` with the client's fonts, 0 layout faults (Settings with five rows); `validate_project.py` STATIC PASS (278 paths); a package built from it holds 112 files (the two new ones), 131.6 MB installed, ZIP 37.9 MB. **Not run in the client**: the [manual check](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-minimap-button-check-proposed) is open. The players' line waits under "Unreleased" in [the release notes](release/CHANGELOG.md).
+
+**Next exact task:** with the owner's word, install the build in his client for the manual check; then, when he chooses, release it as the next version (1.1.0 proposed): `AK.version` and both TOCs, the notes' heading, a line on the front page and the CurseForge description, then his tag.
+
 ## 2026-12-20 — CurseForge set up; a check of the setup (Claude)
 
 The owner set up publishing: pushed `main` (to `129f713`), created the CurseForge project Azeroth Kart (**1890117**, status "New", awaiting moderation) with `AzerothKart-1.0.0.zip` uploaded by hand as its first file (under review, tagged 1.60.1 and 1.60.2), and stored the token as the repository secret `CF_API_KEY`. Claude saw the project, the file and the secret's name in his CurseForge and GitHub settings pages; the project's public page answers 404 until approval.
