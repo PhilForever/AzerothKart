@@ -2,6 +2,16 @@
 
 Prepared 2026-12-05 at about 20:30 CET by Claude. **Owner-directed across the ownership boundary**: this task changes network and score code that Codex owns. Codex's review is requested before any integration.
 
+## An icon in the AddOn list — 2026-12-21 (the owner's question)
+
+The owner, with a screenshot of the game's AddOn list: **"no icon here?"** Azeroth Kart showed the client's question mark; its title was the normal gold, so nothing failed.
+
+- **Why:** neither TOC named an icon. Forever's AddOn list reads `## IconTexture:` (the addons installed beside this one use it, with 32×32 TGAs among them; one also uses `## Category:`, which puts it under a header).
+- **Changed:** both TOCs: `## IconTexture: Interface\AddOns\AzerothKart\Assets\UI\MinimapIcon.tga`, the minimap button's kart. `validate_project.py` requires that line in both TOCs and the file in the addon; a wrong path, a missing line and a missing file each fail it.
+- **Checked offline:** the validator, `test_publish_release` (it reads the TOCs), `test_menu` and `test_group_race` (they read the TOCs' load order), the layout check. **Not seen in the client**; it ships with the minimap button.
+- **Not done:** a `## Category:` header for Azeroth Kart; offered to the owner, not asked for.
+- **Waiting on the owner:** as in the section below: the push, the install for the manual check, the next version.
+
 ## A minimap button, on by default, off in Settings — 2026-12-21 (the owner's request)
 
 The owner: **"Aight, pushed, waiting for approvel from curseforge. Let's add an optional minimap icon yeah? on by default but able to turn off in settings."**

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — an icon in the AddOn list (2026-12-21, `claude/front-page`)
+The owner, with a screenshot of the game's AddOn list showing a question mark beside Azeroth Kart: "no icon here?"
+- **Both TOCs:** `## IconTexture: Interface\AddOns\AzerothKart\Assets\UI\MinimapIcon.tga`, the minimap button's kart. The list showed the client's question mark because the TOCs named no icon.
+- **`validate_project.py`:** both TOCs must name that icon, and the addon must ship it.
+
 ## Unreleased — a minimap button (2026-12-21, `claude/front-page`)
 The owner: "Let's add an optional minimap icon yeah? on by default but able to turn off in settings." ([the button](docs/art/ui/minimap-button.md))
 - **`MinimapButton.lua`** (new, loaded before `Core.lua`): a kart in the client's own round minimap ring on the minimap's rim. Click opens or closes the window as `/azkart` does, right-click opens Settings, a drag moves it round the rim (square and partly square minimaps from minimap addons included), and a tooltip says so. Made once at load; a failure costs only the button and says so in the chat.

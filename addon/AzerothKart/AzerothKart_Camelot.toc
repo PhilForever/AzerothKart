@@ -1,6 +1,7 @@
 ## Interface: 16001
 ## Title: Azeroth Kart
 ## Notes: Kart racing inside WoW Forever: solo with high scores, and party races for up to eight
+## IconTexture: Interface\AddOns\AzerothKart\Assets\UI\MinimapIcon.tga
 ## Author: Azeroth Kart contributors
 ## Version: 1.0.0
 ## SavedVariables: AzerothKartDB

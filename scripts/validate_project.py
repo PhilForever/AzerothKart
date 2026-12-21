@@ -185,6 +185,13 @@ for tocname in ('AzerothKart.toc','AzerothKart_Camelot.toc'):
  if len(loads)!=len(set(loads)): errors.append(f'{tocname}: duplicate module load')
  # The name and version a player sees: plain, and the same in both TOCs and in Core.lua.
  if '## Title: Azeroth Kart' not in lines: errors.append(f'{tocname}: the title is not plainly "Azeroth Kart"')
+ # The AddOn list's icon: the minimap button's kart, a file the addon ships.
+ icons=[x[len('## IconTexture:'):].strip() for x in lines if x.startswith('## IconTexture:')]
+ prefix='Interface\\AddOns\\AzerothKart\\'
+ if icons!=[prefix+'Assets\\UI\\MinimapIcon.tga']:
+  errors.append(f'{tocname}: the AddOn list icon is not the minimap kart: {icons}')
+ elif not (ADDON/icons[0][len(prefix):].replace('\\','/')).is_file():
+  errors.append(f'{tocname}: the AddOn list icon {icons[0]} is not in the addon')
  core_version=re.search(r'^AK\.version = "(\d+\.\d+\.\d+)"$',(ADDON/'Core.lua').read_text('utf-8'),re.M)
  if not core_version or f'## Version: {core_version.group(1)}' not in lines:
   errors.append(f'{tocname}: version differs from Core.lua AK.version')

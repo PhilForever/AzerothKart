@@ -1,5 +1,11 @@
 # PROGRESS — persistent project handoff
 
+## 2026-12-21 — An icon in the AddOn list (Claude)
+
+The owner sent a screenshot of the game's AddOn list: Azeroth Kart had the client's question mark where other addons show an icon ("no icon here?"). The TOCs named no icon. Both now carry `## IconTexture: Interface\AddOns\AzerothKart\Assets\UI\MinimapIcon.tga`, the minimap button's kart (32×32, as other Forever addons' icons are), and `validate_project.py` checks that both TOCs name it and that the addon ships it (three negative controls: a wrong path, no line, the file gone). Checked offline: the validator, the publishing tests, the menu and party tests, the layout check. Ships with the minimap button in the next version; not seen in the client.
+
+**Next exact task:** as before: with the owner's word, install the build in his client; then the next version when he chooses.
+
 ## 2026-12-21 — A minimap button; the CurseForge setup check passed (Claude)
 
 The owner pushed `main` (`50f70f0`) and is waiting for CurseForge's moderators to approve the project. The setup check that push started passed on GitHub (Actions run 1, job "Check the CurseForge setup (uploads nothing)"): "the token works, the project is 1890117, and a release of this TOC is tagged with game version 1.60.1 (id 17053). Nothing was uploaded." The release job was skipped, as it is for any push that is not a tag.

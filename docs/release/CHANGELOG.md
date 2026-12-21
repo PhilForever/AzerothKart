@@ -7,6 +7,7 @@ is the development log behind it.
 ## Unreleased
 
 - A minimap button: click to open Azeroth Kart, right-click for Settings, drag it round the minimap. Turn it off in Settings.
+- An icon in the AddOn list: the same brass kart.
 
 ## 1.0.0
 
