@@ -12,14 +12,17 @@ This version makes the work since 1.0.0 one that can be tagged. **Preparing it p
 
 - **What is in it:** [the players' notes](release/CHANGELOG.md): the minimap button, the AddOn list's icon, and a fifth cup, Road to Hyjal, with Felwood and Mount Hyjal.
 - **Version and interface:** `## Version: 1.1.0` in both TOCs and `AK.version`; `## Interface: 16001, 16002`, the live client's (1.60.1) and the test realm's (1.60.2; another addon in the owner's folder lists the same number). The upload is then tagged for both, as his first one is. Nothing was run on 1.60.2.
-- **Run in the client: nothing that is new in it.** Three checks are open in [the manual checklist](../tests/MANUAL_CLIENT_CHECKLIST.md): [the minimap button](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-minimap-button-check-proposed), [Felwood](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-felwood-check-proposed) and [Mount Hyjal](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-mount-hyjal-check-proposed).
-- **To publish it** (the owner's to do), from the repository's folder, one command that brings `main` up to date and makes the tag on GitHub, which starts the job:
+- **Run in the client:** the owner looked at both maps on 2026-12-22 and wrote "Maps look good, lets go." ([what that does and does not show](evidence/2026-12-22-release-1.1.0-in-the-client.md)). Point by point, three checks are still open in [the manual checklist](../tests/MANUAL_CLIENT_CHECKLIST.md): [the minimap button](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-minimap-button-check-proposed), [Felwood](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-felwood-check-proposed) and [Mount Hyjal](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-mount-hyjal-check-proposed).
+- **Rehearsed:** the job's own steps, in order, in a fresh clone with the runner's Python 3.12 and pinned tools, against a stand-in CurseForge that lists 1.60.1 and 1.60.2 and a stand-in `gh`: every step passed in 22 minutes (the checks 2 min 38 s, the build without any kept picture 19 min 37 s; the job may take 45). Its ZIP is the installed one byte for byte (SHA-256 `fcd714c1…`), and what reached the stand-in was that file, tagged for both game versions, with the 1.1.0 notes.
+- **In the owner's live client since 2026-12-22** at his word ("sweet, get the newest maps into my addons folder so i can test"): the package built from `6553c1f` (189 files, 176.6 MB, ZIP 60.2 MB, SHA-256 `fcd714c1…`) was copied over the 1.0.0 files in his live client's addon folder: 15 files changed, 79 new, none deleted, all 189 then read back and equal to the package's record. The 110 files that were there are kept beside the install record, `local-artifacts/installs/20261222-172030/` in Claude's worktree.
+- **On GitHub:** he pushed `6553c1f` to `main` at 18:29 the same evening. The setup check on it (run 4) passed against CurseForge itself: "a release of this TOC is tagged with game version 1.60.1 (id 17053), 1.60.2 (id 17629). Nothing was uploaded."
+- **To publish it** (the owner's to do), from the repository's folder, one command that makes the tag on GitHub at the commit he tested, which starts the job:
 
   ```
-  git push origin claude/front-page:main claude/front-page:refs/tags/v1.1.0
+  git push origin 6553c1f:refs/tags/v1.1.0
   ```
 
-  Tried on a throwaway copy of the repository: `main` moves forward from `fbb6ae8` and the tag appears at the same commit.
+  Tried on a throwaway copy of the repository. (`main` and a tag can go in one push too: `git push origin <branch>:main <branch>:refs/tags/v<version>`.)
 - **The addon's page on CurseForge keeps its text:** an upload brings the file and its notes only. [The new page text](release/DESCRIPTION.md) (sixteen tracks in five cups) is put on the page by hand.
 
 ## Release 1.0.0 (the owner's decision, 2026-12-20)

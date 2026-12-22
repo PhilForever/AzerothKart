@@ -2,6 +2,16 @@
 
 > **2026-12-20:** the central leaderboard store left `main` with its test and its catalogue export (`services/`, `tests/test_leaderboard_store.py`, `scripts/export_score_catalog.py`; the owner's clean-up of the public repository, [where they are now](DEVELOPMENT.md#agent-instruction-files)). Commands below that name them are of their time and no longer run on `main`. `python scripts/validate_project.py` now passes without exceptions: the two dead links it used to report are gone.
 
+## Release 1.1.0 (`claude/front-page`, 2026-12-22)
+
+- `tests/test_publish_release.py`: this repository's TOCs name the game versions 1.60.1 and 1.60.2; in the release job the CurseForge check stands before the build, the GitHub release and the upload.
+- **The release job rehearsed:** the job's own steps, in order, in a fresh clone with the runner's Python 3.12 and pinned tools, against a stand-in CurseForge that lists 1.60.1 and 1.60.2 and a stand-in `gh`: every step passed in 22 minutes (the checks 2 min 38 s, the build without any kept picture 19 min 37 s; the job may take 45). Its ZIP is the installed one byte for byte (SHA-256 `fcd714c1…`), and what reached the stand-in was that file, tagged for both game versions, with the 1.1.0 notes.
+- **The push that publishes** (`6553c1f:refs/tags/v1.1.0`) was tried on a throwaway bare copy: the tag is made at that commit. So was `main` and the tag in one push.
+- **Installed in the owner's live client** on 2026-12-22: 189 files, each read back and equal to the package's record.
+- **On GitHub:** the setup check passed on `6553c1f` against CurseForge itself: 1.60.1 (id 17053) and 1.60.2 (id 17629) are both known to it.
+- **In the client:** the owner looked at both maps ("Maps look good, lets go.", [the note](evidence/2026-12-22-release-1.1.0-in-the-client.md)).
+- **NOT RUN:** the release job on GitHub and the upload to CurseForge; in the client, the open checks point by point.
+
 ## Mount Hyjal (`claude/front-page`, 2026-12-22)
 
 Focused: `python scripts/test_lua.py --runtime lua51 --tests hyjal felwood menu ui score_sharing telemetry room_protocol race_protocol`; `python tests/test_zone_pictures.py -q`; `python tests/test_rebuild_commands.py -q`; `python tests/test_release_package.py -q`. [The course](art/tracks/mount-hyjal.md).
