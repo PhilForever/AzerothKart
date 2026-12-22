@@ -1,5 +1,17 @@
 # PROGRESS — persistent project handoff
 
+## 2026-12-22 — Winterspring, first in the Road to Hyjal; 1.1.0 is published (Claude)
+
+The owner, with his line drawn on the zone's map: "get started on Winterspring. Let's make it start at the flightpath outside Everlook, then down to Darkwhisper Gorge, ending in the tunnel at the end into hyjal. Add it at the top of Joruney to hyjal in the map selection. Stick to the theme as well." Claude built [Winterspring](art/tracks/winterspring.md) as the cup's other two were built, three units to the yard: one run of 11,206 units (about 54 seconds for a test driver; Felwood 78, Mount Hyjal 95) from the wind riders' nests outside Everlook, round the town and down the snow road, over Frostwhisper Gorge on its natural bridge of rock, and through Darkwhisper Gorge's canyons and the tunnels between them; the finish is inside the last, the one Mount Hyjal's run comes out of. Eight gates. It stands first in the cup's list.
+
+Two things are new in how such a course is made. A road may leave the terrain: through the rock, which hides the way and fades as the player's kart goes in under it, and over a gulf. And the canopy of all three zone runs is now drawn from the north down (`UI.lua`), because with the old rule a tree could be drawn over the one in front of it wherever the road does not run north; Mount Hyjal had it in 83 of 209 overlapping pairs.
+
+**1.1.0 is published:** the owner pushed the tag; the release job passed in 27 minutes, the GitHub release was made at 19:13 and CurseForge approved the file at 19:27 ([the record](RELEASE.md#release-110-prepared-2026-12-22)). Winterspring is not in it.
+
+Checked offline: the Lua 5.1 suite PASS (64 test files); thirty deliberate faults, each caught; the Python tests (60) OK; `validate_project.py` STATIC PASS (314 paths); the layout check 0 faults; the three zones' data and ninety-nine pictures rebuilt byte for byte from only the Warcraft III files the sheets' commands name, starting with no kept sprite; Winterspring's commands run on the owner's install (373 files, the same as the build read); the survey run again, the same file; the three battlegrounds' data and eleven pictures rebuilt byte for byte under the changed generators; a package of 212 files, 194.9 MB installed, ZIP 69.4 MB. On the developer machine (`a830d3d`): the validator, the Python tests (60), the thumbnails, the layout check with the client's fonts (0 faults) and the Lua 5.1 suite (64 files, in four parts), all PASS. **Not run in the client: nothing of it.** The [Winterspring check](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-winterspring-check-proposed) is written.
+
+**Next exact task:** the owner's word to install this build in his client, so that he can drive it. Waiting on him besides: his eyes on the pictures; the push; when to release (1.2.0 proposed); his word to put the new page text on the CurseForge page.
+
 ## 2026-12-22 — Why the pushes are not on CurseForge; version 1.1.0, looked at by the owner and ready to tag (Claude)
 
 The owner: "I've pushed the past updates to git but I dont see them on curseforge, check pls". Read on GitHub and CurseForge the same evening: his three pushes of 2026-12-21 ran the setup check and nothing else, as the release workflow is built to do; only a pushed version tag publishes, and `v1.0.0` was the only tag. The CurseForge project is approved and public with its first file, 1.0.0. The two zone maps were not on GitHub yet (`main` there: `fbb6ae8`).

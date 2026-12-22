@@ -16,7 +16,7 @@
 
 ## Deferred Mount Hyjal check (proposed)
 
-**NOT RUN.** Fully restart the client after installing: `Assets/Tracks/MountHyjal/` is new (forty-two files). [What the course is](../docs/art/tracks/mount-hyjal.md). It is built as Felwood is: do the Felwood check below on it too (its seams, its trees over the karts, no fences, its board, a friend, another track afterwards), and look at what only it has:
+**NOT RUN point by point.** The owner looked at it in version 1.1.0 on 2026-12-22 and asked for no change ([evidence](../docs/evidence/2026-12-22-release-1.1.0-in-the-client.md)). Fully restart the client after installing: `Assets/Tracks/MountHyjal/` is new (forty-two files). [What the course is](../docs/art/tracks/mount-hyjal.md). It is built as Felwood is: do the Felwood check below on it too (its seams, its trees over the karts, no fences, its board, a friend, another track afterwards), and look at what only it has:
 
 1. **The light:** the country changes along the road (night-blue foothills, green Scar, deep woods, ash, blue woods, open country, violet haze). Is the road easy to follow in the darkest of them, or is any too dark or too bright on your screen? A screenshot in each that is not right, and the last gate passed.
 2. **What stands over the road:** the tunnel's mouth (turn round at the start and drive under it), the rock arch after the third bridge, the World Tree's two roots after the fourth. Each is whole as you come to it, fades as the kart goes under, and comes back. Does any hide the road when you need to see it? Is there a wall where nothing stands, or a foot you drive through?
@@ -27,7 +27,7 @@
 
 ## Deferred Felwood check (proposed)
 
-**NOT RUN.** Fully restart the client after installing: `Zones.lua` and `Assets/Tracks/Felwood/` are new (thirty-five files). [What the course is](../docs/art/tracks/felwood.md).
+**NOT RUN point by point.** The owner looked at it in version 1.1.0 on 2026-12-22 and asked for no change ([evidence](../docs/evidence/2026-12-22-release-1.1.0-in-the-client.md)). Fully restart the client after installing: `Zones.lua` and `Assets/Tracks/Felwood/` are new (thirty-five files). [What the course is](../docs/art/tracks/felwood.md).
 
 1. **Track screen:** a fifth cup tab, **Road to Hyjal**, with Felwood in it, its preview (the road under the trees) and its copy. Do the five tabs' names fit at your UI scale? Note any hitch selecting it: thirty-two pictures and the trees load at once.
 2. **The look, first of all:** deep, dark woods, great trees up to both sides of the road? Is the road easy to follow, or is it too dark on your screen? A screenshot at the grid, one at a bridge and one in the thick of it.

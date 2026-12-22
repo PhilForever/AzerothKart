@@ -2,6 +2,26 @@
 
 > **2026-12-20:** the central leaderboard store left `main` with its test and its catalogue export (`services/`, `tests/test_leaderboard_store.py`, `scripts/export_score_catalog.py`; the owner's clean-up of the public repository, [where they are now](DEVELOPMENT.md#agent-instruction-files)). Commands below that name them are of their time and no longer run on `main`. `python scripts/validate_project.py` now passes without exceptions: the two dead links it used to report are gone.
 
+## Winterspring (`claude/front-page`, 2026-12-22)
+
+Focused: `python scripts/test_lua.py --runtime lua51 --tests winterspring felwood hyjal menu ui score_sharing telemetry room_protocol race_protocol`; `python tests/test_zone_pictures.py -q`; `python tests/test_rebuild_commands.py -q`; `python tests/test_release_package.py -q`. [The course](art/tracks/winterspring.md).
+
+- `tests/test_winterspring.lua` (new) on `tests/zone_checks.lua`: what every zone run is asked, with Winterspring's numbers; the grid north of every gate and between the nests; each gate passed the way the road goes, five of them southwards; **the finish inside the last tunnel**, 180 units or more from its mouth, with road beyond it; Winterspring first in its cup; **the ten things over the road**, in the order the road passes them, the street open under each; each tunnel's rock at its faintest over a kart in the middle of it.
+- `tests/zone_checks.lua`: new, that a bridge of rock and a tunnel are open to their walls and that nothing is open beyond them right across the corridor (`M.ways`); of the canopy it now asks only that never more than twenty-four trees show at once, the rule about trees sharing a texture having gone with the old drawing order.
+- `tests/test_ui.lua`: all three zone runs driven: every picture and tree in its place; **the trees in view take the pool's textures from the north down**, each at its opacity, and the rest of the pool is hidden; everything that stands over a road is whole from the road on either side of it and faded over a kart under it (four on Mount Hyjal, ten here).
+- `tests/test_score_sharing.lua`, `test_solo_records.lua`: seventeen finished courses, fourteen carried; Winterspring's board is its owner's own. `test_menu`: first of its cup, its copy, preview and unshared board, the quick cycle. `test_race_protocol`, `test_room_protocol`: its codes.
+- `tests/test_zone_pictures.py`: its cells, the tunnels' rock with its ragged edges among them. `tests/test_rebuild_commands.py`: its sheet's commands fetch every model its layout may ask for, tunnels, bridge and gulf included, and every texture. `tests/test_release_package.py`: 160 pictures, 110 candidates, 20 names.
+- **Deliberate faults:** thirty, each caught: in the drawing order (from the south up, by number, trees left showing, a stale opacity, a tree partly in view left out), in the registration (another cup, not first in the list or the menu, a wrong or missing code, its times sent to others, the wrong preview), in the data (the finish before the tunnel, a picture left out, a tunnel without its narrows or wider than its rock, the bridge without its hold, the rock over a tunnel missing or beside it, the arch of ice beside the road, a tree in the road, two gates' names changed over, a gate passed the wrong way, the grid turned round, no gate style, a roof that hardly fades) and in the sheet's commands (a model, a tunnel's stones).
+- **Rebuilt byte for byte** (`a830d3d`): `Zones.lua` and the three zones' ninety-nine pictures (`build_zone_tracks.py --course <zone> --check --jobs 2`, one zone after the other; one of Mount Hyjal's pictures, its canopy and its preview by the same functions alone, after a painter was killed for memory), from only the Warcraft III files the three sheets' commands name. The folder that keeps drawn models between runs (`CITY_SPRITE_CACHE`) was empty at the start. **The sheet's commands were run on the owner's install:** 373 files, every one the same as the build read here (of a texture, the stored copy the build reads). The survey, run again, is the checked-in file byte for byte.
+- `python scripts/build_battlegrounds.py --wc3 WC3 --check`: `Battlegrounds.lua` and the three battlegrounds' eleven pictures are the checked-in files byte for byte under the changed generators.
+- **The cities' generator** (`build_city_tracks.py`) passes a narrows' kind through and has a new mesh beside its old ones: no city's or battleground's narrows has a kind, and every older mesh's code is unchanged; their pictures were not built again.
+- **The canopy's order, measured on the data:** with the old rule 56 of Felwood's 312 overlapping pairs and 83 of Mount Hyjal's 209 had the tree behind drawn over the tree in front; with the new one none can.
+- The test driver on the final data (scratch: full throttle, steering for the road's middle 90 units ahead): 54.1 seconds, no wall touched, never off the road.
+- `python scripts/preview_ui.py --check`: every screen, 0 faults. The Lua 5.1 suite PASS (64 test files); the Python tests (60) OK; `validate_project.py` STATIC PASS (314 paths). The package builds: 212 files, 194.9 MB installed, ZIP 69.4 MB, and every one of the 118 pictures its `Courses.lua` names is in it.
+- **On the developer machine** (`a830d3d`): the validator, the Python tests (60), the thumbnails, the layout check with the client's fonts (0 faults) and the Lua 5.1 suite (64 files, in four parts), all PASS.
+
+**NOT RUN:** anything in the client ([the Winterspring check](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-winterspring-check-proposed)).
+
 ## Release 1.1.0 (`claude/front-page`, 2026-12-22)
 
 - `tests/test_publish_release.py`: this repository's TOCs name the game versions 1.60.1 and 1.60.2; in the release job the CurseForge check stands before the build, the GitHub release and the upload.
@@ -10,7 +30,8 @@
 - **Installed in the owner's live client** on 2026-12-22: 189 files, each read back and equal to the package's record.
 - **On GitHub:** the setup check passed on `6553c1f` against CurseForge itself: 1.60.1 (id 17053) and 1.60.2 (id 17629) are both known to it.
 - **In the client:** the owner looked at both maps ("Maps look good, lets go.", [the note](evidence/2026-12-22-release-1.1.0-in-the-client.md)).
-- **NOT RUN:** the release job on GitHub and the upload to CurseForge; in the client, the open checks point by point.
+- **Published:** the owner's tag ran the release job on GitHub (run 5, 26 min 53 s, every step passed); CurseForge took the file (10531337) and approved it fourteen minutes later ([the record](RELEASE.md#release-110-prepared-2026-12-22)).
+- **NOT RUN:** in the client, the open checks point by point; the published ZIP compared with the installed one file by file.
 
 ## Mount Hyjal (`claude/front-page`, 2026-12-22)
 

@@ -4,7 +4,7 @@ The last of the Road to Hyjal and its longest: a **sprint** along the whole of M
 
 ![Mount Hyjal: the whole road, north at the top, and eight places on it at the race window's scale](mount_hyjal-review.png)
 
-**Status:** version 1, by Claude (the addon's maintainer) on `claude/front-page`, registered for solo, two-player and party races with the flat courses' Physics12. **NOT RUN in the client:** its look (how dark it is on a real screen, the canopy and the arches over the karts and their fading), its pictures' seams, memory and frame cost, its handling and its length in play are all unchecked ([checklist](../../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-mount-hyjal-check-proposed)). The picture above is put together from the shipped files as the game's code puts them together; it is not a screenshot.
+**Status:** version 1, by Claude (the addon's maintainer) on `claude/front-page`, registered for solo, two-player and party races with the flat courses' Physics12. **In version 1.1.0.** The owner looked at it in the live client on 2026-12-22 and asked for no change ([what that shows and what it does not](../../evidence/2026-12-22-release-1.1.0-in-the-client.md)). Point by point nothing is recorded: the canopy and the arches fading over the kart, the pictures' seams, memory and frame cost, the handling and the length in play are open ([checklist](../../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-mount-hyjal-check-proposed)). The picture above is put together from the shipped files as the game's code puts them together; it is not a screenshot.
 
 ## What the owner asked
 
@@ -113,13 +113,13 @@ python scripts/wowcasc.py "%WOW%" extract KAL <the arguments it printed> --produ
 python scripts/wow_map_survey.py KAL community-listfile.csv scripts/hyjal_survey.json --map kalimdor --origin 18488 12947 --size 7680 4864 --relief 0 0.2 --wide-relief --scale 3 --grid 8 --ground-inside
 ```
 
-The pictures need these Warcraft III files (430, some 500 MB), and [Felwood's](felwood.md#rebuilding) and [Winterspring's](winterspring.md#rebuilding) beside them (`build_zone_tracks.py` lays out every zone before it paints one). With PyPy on two cores it took thirteen minutes, nine of them drawing each model once at every size and turn it is used in; a job needs some 4 GB of memory:
+The pictures need these Warcraft III files (430, some 500 MB), and [Felwood's](felwood.md#rebuilding) and [Winterspring's](winterspring.md#rebuilding) beside them (`build_zone_tracks.py` lays out every zone before it paints one). With PyPy on two cores it took thirteen minutes, nine of them drawing each model once at every size and turn it is used in; a job needs some 4 GB of memory ([on a machine with 8](felwood.md#rebuilding)):
 
 ```
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:_de\.w3mod:(buildings/(nightelf/(ancientoflore|ancientofwind|ancientprotector|chimaeraroost|huntershall|moonwell)|orc/(beastiary|greathall|orcbarracks|spiritlodge|trollburrow|warmill|watchtower)|other/(elvenfishvillagebuildingruined[01]|fountainof(life|mana)|furbolghut2?|taurentent2?|tent[12]?))|doodads/(ashenvale/(plants/(ashenbush0|ashencattail|ashenshrooms)|props/(ashenhollowstump|ashenlogangled|ashenlogstraight|brazier|keeperstatue|sentinelstatue)|rocks/ashenrock|structures/(arockarch|ashenbrokencolumn|ashenrubble|ashenruinsblocks|worldtree))|barrens/props/barrens_bones|cityscape/(props/crystallamp|structures/(archway1|citybuildinglarge_0|citybuildingsmall(0_0|45_0|90_1))_ruined)|icecrown/rocks/icecrown_crystal|lordaeronsummer/(plants/(corn|grasstuft)|props/(brazier|haycartbroken|weapons)|structures/(farmscorched|granaryburned|innscorched|towerscorched|windmillburned)|terrain/barricade)|northrend/props/firepit|ruins/(plants/(ruins_flower|ruins_shrub|vinyplant)|props/ruinsbrazier)|terrain/(icecrowntree|lordaerontree|scorchedtree))|replaceabletextures/(lordaerontree|scorchedtree))/[a-z0-9_-]+(\.mdx|_diffuse[a-z_]*\.dds)$" WC3
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:terrainart/(ashenvale|felwood|lordaeronwinter)/" WC3
 pypy3 scripts/build_zone_tracks.py --wc3 WC3 --course mount_hyjal --preview --jobs 2
-pypy3 scripts/build_zone_tracks.py --wc3 WC3 --check --jobs 2
+pypy3 scripts/build_zone_tracks.py --wc3 WC3 --course mount_hyjal --check --jobs 2
 python scripts/build_track_thumbs.py
 ```
 

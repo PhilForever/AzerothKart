@@ -114,14 +114,14 @@ python scripts/wowcasc.py "%WOW%" extract KAL <the arguments it printed> --produ
 python scripts/wow_map_survey.py KAL community-listfile.csv scripts/winterspring_survey.json --map kalimdor --origin 20888 12864 --size 3840 8192 --relief 0 0.2 --wide-relief --scale 3 --grid 8 --ground-inside
 ```
 
-The pictures need these Warcraft III files (373, some 300 MB), and [Felwood's](felwood.md#rebuilding) and [Mount Hyjal's](mount-hyjal.md#rebuilding) beside them (`build_zone_tracks.py` lays out every zone before it paints one). A job needs some 4 GB of memory:
+The pictures need these Warcraft III files (373, some 300 MB), and [Felwood's](felwood.md#rebuilding) and [Mount Hyjal's](mount-hyjal.md#rebuilding) beside them (`build_zone_tracks.py` lays out every zone before it paints one). A job needs some 4 GB of memory ([on a machine with 8](felwood.md#rebuilding)):
 
 ```
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:_de\.w3mod:(buildings/(demon/demongate|other/(ammodump|elvenfishvillagebuildingruined[01]|fruitstand|harpynest2?|sacrificialaltar|tent[12])|undead/boneyard)|doodads/(ashenvale/(plants/ashenbush0|props/(ashenhollowstump|ashenlogangled|ashenlogstraight|keeperstatue)|structures/(ashenbrokencolumn|ashenrubble|ashenruinsblocks))|barrens/props/barrens_bones|cityscape/props/crystallamp|dungeon/(rocks/(cave_fierycrator|dungeonrock|dungeonstalagmite)|structures/(drockarch|dungeonarchway1))|icecrown/(props/snowman|rocks/(glacier|ice_rock|ice_snowrock)|structures/(ic_icearch|igloo))|lordaeronsummer/(plants/(corn|grasstuft)|props/(brazier|goblinracingcheckerbanner|goblinracingsign|lanternpost))|northrend/(props/firepit|rocks/north_iceclaw|structures/nrockarch)|outland/rocks/(outland_magmarock|outland_spires)|terrain/(lordaerontree|scorchedtree))|replaceabletextures/(lordaerontree|scorchedtree)|units/(creeps/(goblinzeppelin|owlbear|wendigo)|orc/riderlesswyvern))/[a-z0-9_-]+(\.mdx|_diffuse[a-z_]*\.dds)$" WC3
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:terrainart/(ashenvale|dungeon|felwood|lordaeronwinter|northrend)/" WC3
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:textures/(ghost2|gutz)\.dds$" WC3
 pypy3 scripts/build_zone_tracks.py --wc3 WC3 --course winterspring --preview --jobs 2
-pypy3 scripts/build_zone_tracks.py --wc3 WC3 --check --jobs 2
+pypy3 scripts/build_zone_tracks.py --wc3 WC3 --course winterspring --check --jobs 2
 python scripts/build_track_thumbs.py
 ```
 

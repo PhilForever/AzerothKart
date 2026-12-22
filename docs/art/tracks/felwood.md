@@ -4,7 +4,7 @@ The first zone run, and the first course of a fifth cup, the Road to Hyjal: a **
 
 ![Felwood: the whole road, south at the bottom, and six places on it at the race window's scale](felwood-review.png)
 
-**Status:** version 1, by Claude (the addon's maintainer) on `claude/front-page`, registered for solo, two-player and party races with the flat courses' Physics12. **NOT RUN in the client:** its look (the canopy above the karts and its fading, how dark it is on a real screen), its pictures' seams, memory and frame cost, its handling and its length in play are all unchecked ([checklist](../../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-felwood-check-proposed)). The picture above is put together from the shipped files as the game's code puts them together; it is not a screenshot.
+**Status:** version 1, by Claude (the addon's maintainer) on `claude/front-page`, registered for solo, two-player and party races with the flat courses' Physics12. **In version 1.1.0.** The owner looked at it in the live client on 2026-12-22 and asked for no change ([what that shows and what it does not](../../evidence/2026-12-22-release-1.1.0-in-the-client.md)). Point by point nothing is recorded: the canopy fading over the kart, the pictures' seams, memory and frame cost, the handling and the length in play are open ([checklist](../../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-felwood-check-proposed)). The picture above is put together from the shipped files as the game's code puts them together; it is not a screenshot.
 
 ## What the owner asked
 
@@ -129,12 +129,12 @@ The pictures need these Warcraft III files, and [Mount Hyjal's](mount-hyjal.md#r
 ```
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:(buildings/(demon/(corruptedancientofwar|corruptedmoonwell|corruptedtreeoflife|demongate)|nightelf/(ancientofwind|bearden|moonwell)|orc/taurentotem|other/(furbolghut|furbolghut2|taurentent))/|doodads/(ashenvale/plants/ashencanopytree|dungeon/terrain/cavegate|felwood/(plants/(felwood_thorns|felwoodbush|felwoodshrooms)|props/(felwoodhollowstump|felwoodlogangled|felwoodlogstraight)|rocks/felwoodrock|structures/(felwoodbrokencolumn|felwoodrubble|felwoodruinsblocks))|terrain/ashentree)/)" WC3
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:(terrainart/(felwood|ashenvale|lordaeronwinter)/|replaceabletextures/(ashenvaletree|northrendtree|splats)/|textures/)" WC3
-pypy3 scripts/build_zone_tracks.py --wc3 WC3 --preview --jobs 2
-pypy3 scripts/build_zone_tracks.py --wc3 WC3 --check --jobs 2
+pypy3 scripts/build_zone_tracks.py --wc3 WC3 --course felwood --preview --jobs 2
+pypy3 scripts/build_zone_tracks.py --wc3 WC3 --course felwood --check --jobs 2
 python scripts/build_track_thumbs.py
 ```
 
-(`--jobs` needs a system that can fork, not Windows, and some 4 GB of memory a job. Without it, one picture at a time.)
+(`--jobs` needs a system that can fork, not Windows, and some 4 GB of memory a job. Without it, one picture at a time. On a machine with 8 GB: one zone at a time (`--course`), and one job unless the drawn models are kept from an earlier run (`CITY_SPRITE_CACHE=` a folder); Mount Hyjal is too big for two even then. A job killed for memory leaves the run waiting for it without end.)
 
 - **`scripts/zone_layouts.py`:** Felwood: the route's control points on the real road (`FW_ROUTE`), the two bridges, the street's widths, the corridor, the gates (each a place and the axis it is cut along), the grid; the passability rules (`FELWOOD["maps"]`); the painting data (the ground's tiles, relief, cliffs, water, the street, the bridges, the gloom, the preview); the great trees (`FW_TREES`), how the woods are grown (`FELWOOD["woods"]`) and the places (`FELWOOD["landmarks"]`).
 - **`scripts/build_zone_tracks.py`:** builds `Zones.lua` and the pictures with `zone_paint.py`.
