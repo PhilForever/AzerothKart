@@ -1,7 +1,7 @@
 # Azeroth Kart
 
 A top-down kart racer inside World of Warcraft: Forever. Race the clock on
-sixteen tracks across Azeroth, or race your party.
+seventeen tracks across Azeroth, or race your party.
 
 Fan-made addon, not affiliated with or endorsed by Blizzard Entertainment.
 
@@ -35,11 +35,11 @@ the minimap.
 | Enter | Open chat (this ends your run) |
 
 Pass the gates in order; the screen names the next one. Most tracks are
-three laps. The Scarlet Crusade tracks, Alterac Valley, Felwood and Mount
-Hyjal are sprints: one run from start to finish. Hold a drift longer for a
-stronger boost: the charge turns blue, then gold, then pink. Grass, rough
-ground, deep snow and undergrowth slow you down, walls scrub speed, and ice
-takes your grip.
+three laps. The Scarlet Crusade tracks, Alterac Valley and the Road to Hyjal
+are sprints: one run from start to finish. Hold a drift longer for a stronger
+boost: the charge turns blue, then gold, then pink. Grass, rough ground, deep
+snow and undergrowth slow you down, walls scrub speed, and ice takes your
+grip.
 
 ## Tracks
 
@@ -49,7 +49,7 @@ takes your grip.
   Undercity Slime Circuit
 - **Scarlet Crusade Cup** (sprints): Graveyard, Library, Armory, Cathedral
 - **Battlegrounds Cup**: Warsong Gulch, Arathi Basin, Alterac Valley (sprint)
-- **Road to Hyjal** (sprints): Felwood, Mount Hyjal
+- **Road to Hyjal** (sprints): Winterspring, Felwood, Mount Hyjal
 
 ## Karts
 
@@ -84,7 +84,7 @@ group.
 - Your best solo time on each track is saved. Times are exchanged
   automatically with guildmates and with people in your party or raid who
   also run Azeroth Kart. There is no realm-wide or global board. Times on
-  Felwood and Mount Hyjal stay on your own board for now.
+  the Road to Hyjal's tracks stay on your own board for now.
 - The keyboard is only taken over during a race you started, never in
   combat. Entering combat closes the game window.
 - Your times and settings are stored per account in
@@ -96,8 +96,8 @@ Goblin Mortar Trike: erwtenpeller and Chriz (Vast Graphics). Steam Tank,
 Dwarven Biker, Gryphon Rider and Gyrocopter: the ITE project on wc3c.
 Dwarf Car, Orc Demolisher, Meat Wagon and Glaive Thrower: Blizzard
 Entertainment (Warcraft III). Goblin Pod Racer: Blizzard Entertainment
-(World of Warcraft). The cities, the Scarlet Monastery, the battlegrounds,
-Felwood and Mount Hyjal are painted from Blizzard Entertainment's Warcraft
-III art. The in-game Credits page (How to Play, then Credits) has the full list.
+(World of Warcraft). The cities, the Scarlet Monastery, the battlegrounds
+and the Road to Hyjal are painted from Blizzard Entertainment's Warcraft III
+art. The in-game Credits page (How to Play, then Credits) has the full list.
 
 World of Warcraft and Warcraft are trademarks of Blizzard Entertainment, Inc.

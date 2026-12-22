@@ -128,6 +128,8 @@ def narrow_segments(city, centerline):
             f"narrows {spec['name']} must be one run of loop segments"
         out.append({"name": spec["name"], "first": inside[0], "last": inside[-1],
                     "wallRadius": spec["wall_radius"]})
+        if spec.get("kind"):               # what it is, for the painters: not a bridge's deck
+            out[-1]["kind"] = spec["kind"]
     return out
 
 

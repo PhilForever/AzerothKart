@@ -394,12 +394,13 @@ def sprint_gates(d, g, maps, log=print):
     """Each gate (d["gate_cuts"]: name, "y" or "x", value): the straight line
     across the open ground there, through the course, from wall to wall
     (the run of open cells it crosses that holds the course's crossing: the
-    first after the gate before it, as the karts meet it); tried nearest the
-    value first, within 160 units, until it parts the grid: with its cells
-    shut, the finish cannot be reached from the grid. A "y" gate is crossed
-    northwards, an "x" gate westwards, an "x+" gate eastwards. On a course
-    with a corridor the line runs on across what stands in it (a trunk, a
-    rock), from the corridor's one side to the other."""
+    first after the gate before it, as the karts meet it, that goes its way);
+    tried nearest the value first, within 160 units, until it parts the grid:
+    with its cells shut, the finish cannot be reached from the grid. A "y" gate is crossed
+    northwards, a "y-" gate southwards, an "x" gate westwards, an "x+" gate
+    eastwards. On a course with a corridor the line runs on across what
+    stands in it (a trunk, a rock), from the corridor's one side to the
+    other."""
     cell, cols, rows, grass = maps["cell"], maps["columns"], maps["rows"], maps["grass"]
     line = g["centerline"]
     sx, sy = g["spawn"][:2]
@@ -426,7 +427,8 @@ def sprint_gates(d, g, maps, log=print):
                     lo, hi = min(lo, k), max(hi, k)
         return lo, hi
     for name, axis, value in d["gate_cuts"]:
-        east = axis == "x+"
+        east, south = axis == "x+", axis == "y-"
+        onward = 1 if east or axis == "y" else -1
         axis = axis[0]
         found = None
         for offset in sorted(range(-160, 161, cell), key=abs):
@@ -436,7 +438,7 @@ def sprint_gates(d, g, maps, log=print):
             for k in range(after[0], len(line)):
                 (ax, ay), (bx, by) = line[k - 1], line[k]
                 a, b = (ay, by) if axis == "y" else (ax, bx)
-                if (a - v) * (b - v) <= 0 and a != b:
+                if (a - v) * (b - v) <= 0 and (b - a) * onward > 0:
                     t = (v - a) / (b - a)
                     if k == after[0] and t <= after[1]:
                         continue
@@ -453,7 +455,8 @@ def sprint_gates(d, g, maps, log=print):
                     continue
                 lo, hi = cut_span(lambda k: grass[r * cols + k], c, cols)
                 blocked = {r * cols + cc for cc in range(lo, hi + 1)}
-                gate = {"name": name, "ax": lo * cell, "ay": v, "bx": (hi + 1) * cell, "by": v, "nx": 0, "ny": 1}
+                gate = {"name": name, "ax": lo * cell, "ay": v, "bx": (hi + 1) * cell, "by": v, "nx": 0,
+                        "ny": -1 if south else 1}
             else:
                 c = int(v // cell)
                 r = int(cross[1] // cell)

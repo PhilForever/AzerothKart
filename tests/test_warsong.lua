@@ -254,7 +254,7 @@ for _,entry in ipairs(AK.Courses.LIST) do
             "each flat course keeps its exact physics context: " .. entry.id)
     end
 end
-assert(flat == 15 and layered == 1 and soon == 0 and not AK.Courses.get("alterac_valley").soon
+assert(flat == 16 and layered == 1 and soon == 0 and not AK.Courses.get("alterac_valley").soon
     and Physics.VERSION == 12 and Physics.FEATURE_VERSION == 13,
     "Warsong, Arathi and Alterac retain separate opt-in contexts; other flat courses keep Physics12")
 assert(not AK.Courses.get("test_oval") and not AK.Courses.available("test_oval")

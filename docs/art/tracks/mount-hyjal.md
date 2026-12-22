@@ -1,6 +1,6 @@
 # Mount Hyjal (Road to Hyjal)
 
-The Road to Hyjal's second course and its longest: a **sprint** along the whole of Mount Hyjal on the zone's one road at its real length, bottom to top: out of the tunnel from Winterspring in the south-east corner, west through the Tainted Foothills and over the slime of the Felblood Scar, north through the ruins of Mourning's Rest, east through Dae'gun, and round under the World Tree to the door of the Hyjal Summit raid. One run, eight gates, four bridges. It is a zone run of [Felwood](felwood.md)'s kind, by the same rules and the same generator; what is the same is described there.
+The last of the Road to Hyjal and its longest: a **sprint** along the whole of Mount Hyjal on the zone's one road at its real length, bottom to top: out of the tunnel from Winterspring in the south-east corner, west through the Tainted Foothills and over the slime of the Felblood Scar, north through the ruins of Mourning's Rest, east through Dae'gun, and round under the World Tree to the door of the Hyjal Summit raid. One run, eight gates, four bridges. It is a zone run of [Felwood](felwood.md)'s kind, by the same rules and the same generator; what is the same is described there.
 
 ![Mount Hyjal: the whole road, north at the top, and eight places on it at the race window's scale](mount_hyjal-review.png)
 
@@ -68,7 +68,7 @@ As [Felwood](felwood.md#how-it-plays): an open course run once, full grip on the
 
 ## Rendering
 
-As Felwood's, by the same code; nothing in the addon's code was added for it.
+As Felwood's, by the same code; nothing in the addon's code was added for it. (Since Winterspring the canopy is drawn [from the north down](winterspring.md#rendering).)
 
 - **The ground:** `Background1.tga` to `Background40.tga`, the whole of the tile pool.
 - **The canopy:** `Canopy.tga` (1024 × 2048): thirteen kinds of great tree, two of them scorched, and the three that stand over the road (the root twice). 157 stand along it; at most fifteen show at once from anywhere a kart can stand.
@@ -113,7 +113,7 @@ python scripts/wowcasc.py "%WOW%" extract KAL <the arguments it printed> --produ
 python scripts/wow_map_survey.py KAL community-listfile.csv scripts/hyjal_survey.json --map kalimdor --origin 18488 12947 --size 7680 4864 --relief 0 0.2 --wide-relief --scale 3 --grid 8 --ground-inside
 ```
 
-The pictures need these Warcraft III files (430, some 500 MB), and [Felwood's](felwood.md#rebuilding) beside them (`build_zone_tracks.py` lays out both zones before it paints one). With PyPy on two cores it took thirteen minutes, nine of them drawing each model once at every size and turn it is used in; a job needs some 4 GB of memory:
+The pictures need these Warcraft III files (430, some 500 MB), and [Felwood's](felwood.md#rebuilding) and [Winterspring's](winterspring.md#rebuilding) beside them (`build_zone_tracks.py` lays out every zone before it paints one). With PyPy on two cores it took thirteen minutes, nine of them drawing each model once at every size and turn it is used in; a job needs some 4 GB of memory:
 
 ```
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:_de\.w3mod:(buildings/(nightelf/(ancientoflore|ancientofwind|ancientprotector|chimaeraroost|huntershall|moonwell)|orc/(beastiary|greathall|orcbarracks|spiritlodge|trollburrow|warmill|watchtower)|other/(elvenfishvillagebuildingruined[01]|fountainof(life|mana)|furbolghut2?|taurentent2?|tent[12]?))|doodads/(ashenvale/(plants/(ashenbush0|ashencattail|ashenshrooms)|props/(ashenhollowstump|ashenlogangled|ashenlogstraight|brazier|keeperstatue|sentinelstatue)|rocks/ashenrock|structures/(arockarch|ashenbrokencolumn|ashenrubble|ashenruinsblocks|worldtree))|barrens/props/barrens_bones|cityscape/(props/crystallamp|structures/(archway1|citybuildinglarge_0|citybuildingsmall(0_0|45_0|90_1))_ruined)|icecrown/rocks/icecrown_crystal|lordaeronsummer/(plants/(corn|grasstuft)|props/(brazier|haycartbroken|weapons)|structures/(farmscorched|granaryburned|innscorched|towerscorched|windmillburned)|terrain/barricade)|northrend/props/firepit|ruins/(plants/(ruins_flower|ruins_shrub|vinyplant)|props/ruinsbrazier)|terrain/(icecrowntree|lordaerontree|scorchedtree))|replaceabletextures/(lordaerontree|scorchedtree))/[a-z0-9_-]+(\.mdx|_diffuse[a-z_]*\.dds)$" WC3

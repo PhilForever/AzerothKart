@@ -1,7 +1,8 @@
 -- What every zone run's test asks of its generated course (Zones.lua, from
 -- scripts/zone_layouts.py and scripts/zone_paint.py): shared by
--- tests/test_felwood.lua and tests/test_hyjal.lua, each with its own
--- numbers. Not a test file of its own (tests/run.lua does not list it).
+-- tests/test_winterspring.lua, tests/test_felwood.lua and
+-- tests/test_hyjal.lua, each with its own numbers. Not a test file of its
+-- own (tests/run.lua does not list it).
 local M = {}
 
 local function distance(ax, ay, bx, by) return math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2) end
@@ -132,6 +133,43 @@ function M.bridges(track, data, shortest, longest)
     end
 end
 
+-- Each way that leaves the terrain (a bridge of rock over a gulf, a tunnel
+-- through the rock; `reaches`: how far from its middle each holds the karts,
+-- by name): as far as that it is the road, and beyond it, right across the
+-- corridor, nothing is open. Its last 110 units at either end, where it
+-- widens to the street, are left out. Returns at how many places.
+function M.ways(track, data, reaches)
+    local looked, named = 0, 0
+    for _,n in ipairs(data.narrows) do
+        local reach = reaches[n.name]
+        assert(reach and n.wallRadius == reach, n.name .. " holds the karts " .. n.wallRadius .. " from its middle")
+        named = named + 1
+        local first, last = data.centerline[n.first], data.centerline[n.last + 1]
+        for index=n.first,n.last do
+            local a, b = data.centerline[index], data.centerline[index + 1]
+            local length = distance(a.x, a.y, b.x, b.y)
+            if length > 0 and distance(a.x, a.y, first.x, first.y) > 110 and distance(a.x, a.y, last.x, last.y) > 110 then
+                local nx, ny = -(b.y - a.y) / length, (b.x - a.x) / length
+                for _,side in ipairs({1, -1}) do
+                    for _,out in ipairs({0, reach / 2, reach - 10}) do     -- the grid's cells are 8 across
+                        assert(track.surfaceAt(a.x + side * nx * out, a.y + side * ny * out) == "road",
+                            ("%s is open %.0f from its middle at %.0f, %.0f"):format(n.name, out, a.x, a.y))
+                    end
+                    for out=reach + 12,168,8 do
+                        assert(track.surfaceAt(a.x + side * nx * out, a.y + side * ny * out) == "wall",
+                            ("%s is shut %.0f from its middle at %.0f, %.0f"):format(n.name, out, a.x, a.y))
+                    end
+                end
+                looked = looked + 1
+            end
+        end
+    end
+    local expected = 0
+    for _ in pairs(reaches) do expected = expected + 1 end
+    assert(named == expected, "every way is named: " .. named)
+    return looked
+end
+
 -- The reviewed route from the grid to the finish: kart-centre steps of at
 -- most 4 units through Circuit.resolveMovement, never meeting a wall; the
 -- gates counted in order by Checkpoints where the route's crossings say,
@@ -171,8 +209,9 @@ end
 
 -- A gate is a cut across the open ground: with its line shut, no way leads
 -- round it (the generator's flood fill); here, both its ends stand at a
--- wall, not on open ground.
-function M.gates(track, data, widest)
+-- wall, not on open ground. `narrowest`: 200 where nothing else is said (a
+-- gate inside a tunnel or on a bridge is as wide as that).
+function M.gates(track, data, widest, narrowest)
     for _,gate in ipairs(data.gates) do
         local ux, uy = gate.bx - gate.ax, gate.by - gate.ay
         local length = math.sqrt(ux * ux + uy * uy)
@@ -181,7 +220,7 @@ function M.gates(track, data, widest)
             assert(track.surfaceAt(e[1], e[2]) == "wall", "the " .. gate.name .. " gate reaches a wall at "
                 .. e[1] .. ", " .. e[2])
         end
-        assert(length >= 200 and length <= widest, gate.name .. " is " .. length .. " across")
+        assert(length >= (narrowest or 200) and length <= widest, gate.name .. " is " .. length .. " across")
     end
     -- The gates every racer's client counts are few enough for the marker pool.
     assert(#data.gates <= 8, "the gate markers' pool holds eight")
@@ -224,8 +263,9 @@ M.VIEW_W, M.VIEW_H = 800 / 1.5, 480 / 1.5     -- what the camera shows (UI.lua: 
 -- Its scenery: pictures of at most 1024 a side, a power of two each way,
 -- none over another, the first its background; and wherever a kart can
 -- stand, whichever way it faces, the camera (looking 60 ahead) shows only
--- ground that has a picture. Returns their texels.
-function M.pictures(course, data, open, folder)
+-- ground that has a picture. Returns their texels. `least`: from how many
+-- places it looks at the least (250,000 on the long roads).
+function M.pictures(course, data, open, folder, least)
     local map = data.grassMap
     local tiles = course.tiles
     assert(type(tiles) == "table" and #tiles == #data.tiles and tiles[1].path == course.background, "its pictures")
@@ -276,14 +316,16 @@ function M.pictures(course, data, open, folder)
             end
         end
     end
-    assert(looked > 250000, "looked from " .. looked .. " places")
+    assert(looked > (least or 250000), "looked from " .. looked .. " places")
     return texels
 end
 
 -- Its canopy: the great trees beside the road, drawn above the karts. Each
 -- kind has its own cell of the picture (`high`), at least `least` across and
 -- high; each tree stands off the street, its trunk in the karts' way; the
--- kinds of `spans` stand over the road, their feet either side of the street.
+-- kinds of `spans` stand over the road, their feet either side of the street
+-- (or are the rock over a tunnel). At most `most` of them show at once, 8 or
+-- more where nothing else is said.
 function M.canopy(track, course, data, fromRoad, spec)
     local canopy, spans = course.canopy, spec.spans or {}
     assert(type(canopy) == "table" and canopy.path:find(spec.folder .. "\\Canopy.tga", 1, true) and canopy.width == 1024
@@ -314,10 +356,10 @@ function M.canopy(track, course, data, fromRoad, spec)
         end
     end
     for kind=1,#canopy.cells do assert(used[kind], "kind " .. kind .. " stands somewhere") end
-    -- UI.lua keeps every tree on one of its textures (24) by its number along
-    -- the road: no two that show together may share one. Checked from the road's
-    -- middle and both edges of the ground a kart can stand on, all along it,
-    -- facing sixteen ways (the camera looks 60 ahead of the kart).
+    -- UI.lua has a texture (24) for every tree that shows: never more of them
+    -- at once. Checked from the road's middle and both edges of the ground a
+    -- kart can stand on, all along it, facing sixteen ways (the camera looks 60
+    -- ahead of the kart).
     local POOL, most, ahead = 24, 0, {}
     for k=0,15 do ahead[k + 1] = {60 * math.cos(k * math.pi / 8), 60 * math.sin(k * math.pi / 8)} end
     for index=1,#data.centerline - 1,2 do
@@ -328,25 +370,21 @@ function M.canopy(track, course, data, fromRoad, spec)
             for _,side in ipairs({-170, 0, 170}) do
                 local x, y = a.x + side * nx, a.y + side * ny
                 local close = {}
-                for number,tree in ipairs(canopy.trees) do
+                for _,tree in ipairs(canopy.trees) do
                     local cell = canopy.cells[tree[1]]
                     local left, top = tree[2] - cell.ox, tree[3] + cell.oy
                     if left < x + M.VIEW_W / 2 + 60 and left + cell.w > x - M.VIEW_W / 2 - 60
                         and top > y - M.VIEW_H / 2 - 60 and top - cell.h < y + M.VIEW_H / 2 + 60 then
-                        close[#close + 1] = {number, left, top, left + cell.w, top - cell.h}
+                        close[#close + 1] = {left, top, left + cell.w, top - cell.h}
                     end
                 end
                 for _,way in ipairs(ahead) do
                     local cx = math.max(M.VIEW_W / 2, math.min(data.width - M.VIEW_W / 2, x + way[1]))
                     local cy = math.max(M.VIEW_H / 2, math.min(data.height - M.VIEW_H / 2, y + way[2]))
-                    local slots, count = {}, 0
+                    local count = 0
                     for _,tree in ipairs(close) do
-                        if tree[2] < cx + M.VIEW_W / 2 and tree[4] > cx - M.VIEW_W / 2
-                            and tree[3] > cy - M.VIEW_H / 2 and tree[5] < cy + M.VIEW_H / 2 then
-                            local slot = (tree[1] - 1) % POOL
-                            assert(not slots[slot], ("trees %s and %d would share a texture near %.0f, %.0f"):format(
-                                tostring(slots[slot]), tree[1], x, y))
-                            slots[slot] = tree[1]
+                        if tree[1] < cx + M.VIEW_W / 2 and tree[3] > cx - M.VIEW_W / 2
+                            and tree[2] > cy - M.VIEW_H / 2 and tree[4] < cy + M.VIEW_H / 2 then
                             count = count + 1
                         end
                     end
@@ -355,7 +393,7 @@ function M.canopy(track, course, data, fromRoad, spec)
             end
         end
     end
-    assert(most >= 8 and most <= POOL, "at most " .. most .. " trees show at once")
+    assert(most >= (spec.most or 8) and most <= POOL, "at most " .. most .. " trees show at once")
     return canopy, over, most
 end
 

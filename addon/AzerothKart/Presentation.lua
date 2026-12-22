@@ -1138,6 +1138,9 @@ Presentation.GATE_STYLES = {
         ["Dun Baldar Bridge"]={{1024, 6530}, {1004, 6698}},
         ["Dun Baldar"]={{456, 6436}, false},
     }},
+    -- Winterspring: braziers burning violet, as those of Darkwhisper Gorge
+    -- (and a pale light vanishes on the snow).
+    winterspring={post="brazier", tint={0.66, 0.42, 1.00}},
     -- Felwood: braziers burning fel green.
     felwood={post="brazier", tint={0.56, 1.00, 0.36}},
     -- Mount Hyjal: braziers burning blue as moonfire.

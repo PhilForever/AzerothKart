@@ -47,7 +47,7 @@ for _, course in ipairs(Courses.LIST) do
     end
 end
 assert(narrowest >= 3, "eight on the narrowest start line are still apart: " .. narrowest)
-assert(lined == 16, "every finished course has its start line: " .. lined)
+assert(lined == 17, "every finished course has its start line: " .. lined)
 assert(Party.grid(nil, 2) == nil and Party.grid({spawn=function() return {} end}, 2) == nil and Party.grid(Courses.build("mirage_raceway", Track.crossesGate), 9) == nil)
 
 -- A plain driver (as tests/test_ghost.lua): follows the centerline.

@@ -1967,10 +1967,13 @@ def _bridges(d, g):
     (the deck and its approaches, where the karts' reach is the deck's, so
     its parapets run the whole way they would be met), as (ax, ay, ux, uy,
     length): its start, unit direction and length, along the centerline's
-    own straightened points (the karts' lane down its middle)."""
+    own straightened points (the karts' lane down its middle). A narrows of
+    another `kind` (zone_paint.py's ways under the rock) is no bridge."""
     line = g["centerline"]
     out = []
     for n in g["narrows"]:
+        if n.get("kind"):
+            continue
         points = line[n["first"] - 1:n["last"] + 1]          # segment k joins points k and k + 1
         (ax, ay), (bx, by) = points[1], points[-2]           # on the straightened chord
         length = sqrt((bx - ax) ** 2 + (by - ay) ** 2)
@@ -2006,15 +2009,20 @@ def paint_sprint_course(pic, d, g, street, sv, tiles, light):
     snow out to the grip's edge (`grip`, plus half a kart) in the plain
     snow's variations, wheel tracks along it, its edge blending into the
     valley's deep snow over ten units. The bridges' spans are left to
-    paint_sprint_bridges; beside a bridge the gorge shows."""
+    paint_sprint_bridges; beside a bridge the gorge shows. Where a zone's
+    country is not all snow, its packed snow has a `share` (of 256) by the
+    texel, the ground as it is showing through the rest, and the road there
+    is the `burnt` one; `drifts` (how thick, of 256) blow over the road
+    itself, thin in its ruts."""
     w, h, gs, cols, rows = pic.w, pic.h, sv.grid, sv.cols, sv.rows
     spec = d["course"]
-    road, packed = spec["road"], spec.get("packed")
+    road, packed, burnt = spec["road"], spec.get("packed"), spec.get("burnt")
     half, grip, rut = spec["road_half"], spec["grip"], spec["rut"]
     narrows = narrow_segments_of(g, street)
     bridges = _bridges(d, g)
     kart = street.kart
     ragged, wear, tracks = _Noise(14, 821), _Noise(6, 853), _Noise(40, 857)
+    blown, flakes, drifts = _Noise(46, 859), _Noise(15, 861), packed.get("drifts", 0) if packed else 0
     outer = grip + kart // 2
     # A zone's street runs over ground far steeper than a road: `flatten`
     # (of 256) takes the relief's light on it toward level ground's.
@@ -2044,11 +2052,21 @@ def paint_sprint_course(pic, d, g, street, sv, tiles, light):
                     if tracks.at(x, y + int(lane)) > 0.58 and int(lane + 3 * wear.at(x, y)) % 23 < 3:
                         ks = k * 232 >> 8                   # a wheel track in the packed snow
                     snow = _shade(snow, ks)
+                    if "share" in packed:
+                        snow = _mix((pic.r[i], pic.g[i], pic.b[i]), snow, packed["share"](x, y))
                 rim = half + 8 * (ragged.at(x, y) - 0.5)
                 if lane <= rim + 4:
                     dirt = _tile(tiles, road, x, y, 17)
                     kd = k * 222 >> 8 if abs(lane - rut[0]) < rut[1] else k
                     dirt = _shade(dirt, kd)
+                    if burnt is not None:
+                        dirt = _mix(_shade(_tile(tiles, burnt, x, y, 17), kd), dirt, packed["share"](x, y))
+                    if drifts:
+                        lie = (0.6 * blown.at(x, y) + 0.4 * flakes.at(x, y) - 0.55) / 0.15
+                        if lie > 0.0:
+                            thin = 0.45 if abs(lane - rut[0]) < rut[1] + 3 else 1.0
+                            much = int(drifts * min(1.0, lie) * thin) * packed["share"](x, y) >> 8
+                            dirt = _mix(dirt, _shade(_tile(tiles, packed, x, y, 23), k), much)
                     f = 0 if lane <= rim - 4 else int(256 * (lane - (rim - 4)) / 8.0)
                     _put(pic, i, _mix(dirt, snow, f))      # the road's edge, soft
                     continue

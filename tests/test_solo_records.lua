@@ -249,7 +249,8 @@ fixture({schemaVersion=1}, function(R, ns, run)
         and view.context.lapCount == 1 and #view.rows == 1, "Felwood's board is the saved one, marked unshared")
     assert(R.GetView("mirage_raceway").unshared == false and R.GetView("stormwind_city").unshared == false,
         "a carried course's saved board is not unshared")
-    assert(R.GetView("mount_hyjal").unshared == true, "Mount Hyjal's is")
+    assert(R.GetView("mount_hyjal").unshared == true and R.GetView("winterspring").unshared == true,
+        "Mount Hyjal's and Winterspring's are")
     assert(R.GetView("test_oval").unshared == false and R.GetView("nowhere").unshared == false
         and R.GetView(nil).unshared == false, "nor is a course that is not in the catalogue")
     token, race = felwood(2400)

@@ -102,6 +102,11 @@ Menu.TRACKS = {
         facts={"Drift wide: deep snow only past the verge", "The Field of Strife is ice: steer early",
             "Horde to Alliance, one long run"}},
     -- The Road to Hyjal: zone runs, laid out from the game's own map.
+    {id="winterspring", name="Winterspring", cell="winterspring", laps=1, gates=8,
+        blurb="From the flight path outside Everlook down the snow road, over Frostwhisper Gorge on a bridge "
+            .. "of rock and through Darkwhisper Gorge, into the tunnel to Hyjal.",
+        facts={"From snow to cinders, north to south", "Five tunnels: the rock clears as you go in",
+            "The finish is inside the last tunnel"}},
     {id="felwood", name="Felwood", cell="felwood", laps=1, gates=8,
         blurb="Up the corrupted wood's one road from Ashenvale's edge: by the Emerald Sanctuary and "
             .. "Jaedenar, over the Bloodvenom River and east to Timbermaw Hold.",
@@ -209,6 +214,9 @@ Menu.PREVIEW_CELLS = {
     -- Alterac Valley's: the Field of Strife from above, a 2048-square part of
     -- the 2048 x 7168 valley.
     alteracvalley={path="Interface\\AddOns\\AzerothKart\\Assets\\Tracks\\AlteracValley\\Preview.tga",
+        left=0, right=1, top=0, bottom=1, width=320, height=320},
+    -- Winterspring's: the bridge of rock over Frostwhisper Gorge.
+    winterspring={path="Interface\\AddOns\\AzerothKart\\Assets\\Tracks\\Winterspring\\Preview.tga",
         left=0, right=1, top=0, bottom=1, width=320, height=320},
     -- Felwood's: a 1024-square part of the road, its canopy over it.
     felwood={path="Interface\\AddOns\\AzerothKart\\Assets\\Tracks\\Felwood\\Preview.tga",

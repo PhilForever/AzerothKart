@@ -204,7 +204,7 @@ local course = Courses.get("alterac_valley")
 assert(course and not course.soon and course.cup == "battlegrounds" and course.geometry == "circuit"
     and not course.guideArrow and Courses.available("alterac_valley")
     and Courses.multiplayer("alterac_valley")
-    and Courses.next("arathi_basin") == "alterac_valley" and Courses.next("alterac_valley")=="felwood",
+    and Courses.next("arathi_basin") == "alterac_valley" and Courses.next("alterac_valley")=="winterspring",
     "Alterac Valley is registered for solo and the current multiplayer flow")
 for _,key in ipairs({"grassMap","iceMap"}) do
     local saved=data[key];data[key]=nil

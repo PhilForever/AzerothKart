@@ -19,7 +19,7 @@ The first version drew the zone at one unit to the yard, in two pictures: a run 
 | "felwood road should be long" | Three units to the yard, as the battlegrounds: the road is as long as it is in the game, **15,968 units**. A test driver that keeps to the road's middle takes **about 78 seconds** (Alterac Valley's run, 8,232 units: 38). |
 | "Trees big" | Great trees some 230 units across (the road is 104 wide, the race window shows 533 × 320) down both sides of the road, 208 of them, their crowns over its verge, and the woods packed behind them. |
 | "the deep dark woods" | The light falls off a kart length from the road; the road is flecked by it and barred by the trees' shadows; mushrooms glow under the trunks. |
-| A cup of such runs (his Hyjal idea) | A fifth cup, **Road to Hyjal**, with Felwood its first course and [Mount Hyjal](mount-hyjal.md) its second. The cup's name is a proposal: his to change. |
+| A cup of such runs (his Hyjal idea) | A fifth cup, **Road to Hyjal**: Felwood was its first course, [Mount Hyjal](mount-hyjal.md) followed, and [Winterspring](winterspring.md) now stands before both. The cup's name is a proposal: his to change. |
 
 ## How it was made
 
@@ -83,7 +83,7 @@ The generators:
 All of it reads the simulation's copied state and writes none of it.
 
 - **The ground:** `Background1.tga` to `Background32.tga`, each at most 1024 a side, a box of the world (`Zones.felwood.tiles`; `Courses` makes the course's `tiles` from it, the files named after its `background`). Drawn as Alterac Valley's bands are, from the same pool, now of forty; only the pictures the camera is over are placed.
-- **The canopy:** `Canopy.tga` (1024 × 1024) holds sixteen great trees; `Zones.felwood.canopy` says which stands where. `UI.lua` draws those near the camera above every kart, from a pool of twenty-four textures at the roofs' sublevel (at most thirteen show at once from anywhere a kart can stand), each tree always on the same texture so that none swaps places with another. **A tree fades to three tenths** as the player's kart comes under its crown (`Presentation.canopyAlpha`) and comes back as it leaves. The crowns stay off the road itself: the nearest leaf is 55 units or more from its middle. Another racer under a crown the player is not under is hidden by it, as under Warsong Gulch's roofs.
+- **The canopy:** `Canopy.tga` (1024 × 1024) holds sixteen great trees; `Zones.felwood.canopy` says which stands where. `UI.lua` draws those near the camera above every kart, from a pool of twenty-four textures at the roofs' sublevel (at most thirteen show at once from anywhere a kart can stand), from the north down, so that what stands nearer covers what stands behind it, wherever the road turns. **A tree fades to three tenths** as the player's kart comes under its crown (`Presentation.canopyAlpha`) and comes back as it leaves. The crowns stay off the road itself: the nearest leaf is 55 units or more from its middle. Another racer under a crown the player is not under is hidden by it, as under Warsong Gulch's roofs.
 - **`Preview.tga`** (512 × 512): a 1024-square part of the road under its trees, for the track screen.
 - **No guiding arrow:** the road is the way. The reviewed route stays in the data for the tests.
 - **Gate markers** are the existing pool (eight of eight): braziers with a fel-green light (`Presentation.GATE_STYLES.felwood`), the trees kept clear of them and their light painted on the ground.
@@ -124,7 +124,7 @@ python scripts/wowcasc.py "%WOW%" extract KAL <the arguments it printed> --produ
 python scripts/wow_map_survey.py KAL community-listfile.csv scripts/felwood_survey.json --map kalimdor --origin 17544 13939 --size 5248 11392 --relief 0 0.2 --wide-relief --scale 3 --grid 8 --ground-inside
 ```
 
-The pictures need these Warcraft III files, and [Mount Hyjal's](mount-hyjal.md#rebuilding) beside them (the builder lays out both zones before it paints one), then build (about five minutes with PyPy on two cores; much longer with CPython):
+The pictures need these Warcraft III files, and [Mount Hyjal's](mount-hyjal.md#rebuilding) and [Winterspring's](winterspring.md#rebuilding) beside them (the builder lays out every zone before it paints one), then build (about five minutes with PyPy on two cores; much longer with CPython):
 
 ```
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:(buildings/(demon/(corruptedancientofwar|corruptedmoonwell|corruptedtreeoflife|demongate)|nightelf/(ancientofwind|bearden|moonwell)|orc/taurentotem|other/(furbolghut|furbolghut2|taurentent))/|doodads/(ashenvale/plants/ashencanopytree|dungeon/terrain/cavegate|felwood/(plants/(felwood_thorns|felwoodbush|felwoodshrooms)|props/(felwoodhollowstump|felwoodlogangled|felwoodlogstraight)|rocks/felwoodrock|structures/(felwoodbrokencolumn|felwoodrubble|felwoodruinsblocks))|terrain/ashentree)/)" WC3

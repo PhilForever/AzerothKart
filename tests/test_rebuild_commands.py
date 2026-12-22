@@ -17,8 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 TRACKS = ROOT / "docs" / "art" / "tracks"
 SHEETS = {"warsong_gulch": "warsong-gulch.md", "arathi_basin": "arathi-basin.md",
-          "alterac_valley": "alterac-valley.md", "felwood": "felwood.md", "mount_hyjal": "mount-hyjal.md"}
-ZONES = ("felwood", "mount_hyjal")
+          "alterac_valley": "alterac-valley.md", "felwood": "felwood.md", "mount_hyjal": "mount-hyjal.md",
+          "winterspring": "winterspring.md"}
+ZONES = ("felwood", "mount_hyjal", "winterspring")
 
 
 def patterns(sheet):
@@ -34,7 +35,8 @@ def courses():
 
 def placed(d):
     """Every model a layout can ask for: a battleground's scenery as it lists
-    it; a zone's places, its lamps and whatever its woods are grown from
+    it; a zone's places, its lamps, whatever its woods are grown from, and
+    what stands by its tunnels, along its bridges of rock and in its gulfs
     (zone_paint.py). The project's own meshes are not files."""
     if "woods" not in d:
         items = d["props"]
@@ -43,6 +45,9 @@ def placed(d):
         items = list(d["landmarks"]) + list(woods["trees"]) + [lamp["model"] for lamp in d.get("lamps", ())]
         for group in list(woods["floor"]) + list(woods["dressing"]) + [woods.get("banks") or {"models": ()}]:
             items += group["models"]
+        items += list(d.get("below", ())) + [arch for way in d.get("burrows", ()) for arch in way["arches"]]
+        items += [m for way in d.get("causeways", ()) for m in way["edge"]["models"]]
+        items += (d.get("burrow") or {"rocks": {"models": ()}})["rocks"]["models"]
     return sorted({item["model"] for item in items if item.get("model") and not item["model"].startswith("mesh:")})
 
 
@@ -90,7 +95,8 @@ class RebuildCommands(unittest.TestCase):
                 elif isinstance(value, (list, tuple)):
                     for inner in value:
                         walk(inner)
-            for key in ("ground", "cliffs", "course", "water", "survey_roads", "woods", "landmarks", "lamps"):
+            for key in ("ground", "cliffs", "course", "water", "survey_roads", "woods", "landmarks", "lamps", "burrow",
+                        "burrows", "causeways", "below"):
                 walk(d.get(key))
             self.assertGreater(len(names), 15, zone)
             missing = sorted(n for n in names if not any(p.search(n) for p in found))

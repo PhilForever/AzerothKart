@@ -354,8 +354,8 @@ assert(scarlet == 4 and Courses.get("scarlet_cathedral") and not Courses.get("sc
 assert(Courses.next("undercity_slime") == "scarlet_graveyard" and Courses.next("scarlet_graveyard") == "scarlet_library"
     and Courses.next("scarlet_library") == "scarlet_armory" and Courses.next("scarlet_armory") == "scarlet_cathedral"
     and Courses.next("scarlet_cathedral") == "warsong_gulch"
-    and Courses.next("warsong_gulch") == "arathi_basin" and Courses.next("arathi_basin") == "alterac_valley" and Courses.next("alterac_valley") == "felwood"
-    and Courses.next("felwood") == "mount_hyjal" and Courses.next("mount_hyjal") == "mirage_raceway",
+    and Courses.next("warsong_gulch") == "arathi_basin" and Courses.next("arathi_basin") == "alterac_valley" and Courses.next("alterac_valley") == "winterspring"
+    and Courses.next("winterspring") == "felwood" and Courses.next("felwood") == "mount_hyjal" and Courses.next("mount_hyjal") == "mirage_raceway",
     "the Track button steps on through the four dungeons, the battlegrounds and the Road to Hyjal, then round to Mirage")
 
 -- Scarlet Graveyard: one run from the entrance to Honor's Tomb. The spawn

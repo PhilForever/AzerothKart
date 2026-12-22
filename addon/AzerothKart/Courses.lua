@@ -108,21 +108,32 @@ Courses.LIST = {
         rough={label="Deep snow",feedback="Slowing in deep snow"},
         dust={0.90,0.93,0.97}, ground={0.70,0.72,0.76},
         status="Alterac Valley | Sprint to Dun Baldar | Deep snow off the road; ice on the Field of Strife"},
-    -- The Road to Hyjal's first leg: Felwood's one road from the Ashenvale
-    -- border north to Timbermaw Hold, as long as it is in the game (5248 x
-    -- 11392, three units to the yard; zoneScenery: only what a camera can
-    -- show has a picture, and the great trees beside the road are its
-    -- canopy). An open circuit run once, as Alterac Valley; full grip on the
-    -- street, slow ground between the trunks beyond it, shut by the thick of
-    -- the woods (its grassMap); two bridges. No ice. Its times stay on the
-    -- player's own board for now: ScoreSync's HELLO has no slot for a
-    -- fifteenth course.
+    -- The Road to Hyjal's first: Winterspring, from the wind riders' roost
+    -- outside Everlook south down the snow road, over Frostwhisper Gorge and
+    -- through Darkwhisper Gorge into the tunnel Mount Hyjal's run comes out
+    -- of (3840 x 8192, three units to the yard), built and drawn as Felwood
+    -- below. One narrow bridge of rock and five tunnels: the rock over each
+    -- tunnel is a piece of the canopy, so it fades as the player's kart goes
+    -- in under it. Its times stay on the player's own board too.
+    {id="winterspring", name="Winterspring", cup="hyjal", geometry="circuit", source="Zones", laps=1,
+        background=TRACKS .. "Winterspring\\Background1.tga",
+        rough={label="Rough ground",feedback="Slowing on rough ground"},
+        dust={0.80,0.80,0.86}, ground={0.05,0.05,0.08},
+        status="Winterspring | Sprint into the tunnel to Hyjal | Full grip on the road and its verge; beyond is slow"},
+    -- Felwood's one road from the Ashenvale border north to Timbermaw Hold,
+    -- as long as it is in the game (5248 x 11392, three units to the yard;
+    -- zoneScenery: only what a camera can show has a picture, and the great
+    -- trees beside the road are its canopy). An open circuit run once, as
+    -- Alterac Valley; full grip on the street, slow ground between the trunks
+    -- beyond it, shut by the thick of the woods (its grassMap); two bridges.
+    -- No ice. Its times stay on the player's own board for now: ScoreSync's
+    -- HELLO has no slot for a fifteenth course.
     {id="felwood", name="Felwood", cup="hyjal", geometry="circuit", source="Zones", laps=1,
         background=TRACKS .. "Felwood\\Background1.tga",
         rough={label="Undergrowth",feedback="Slowing in the undergrowth"},
         dust={0.60,0.58,0.42}, ground={0.05,0.06,0.04},
         status="Felwood | Sprint to Timbermaw Hold | Full grip on the road and its verge; the woods are slow"},
-    -- Its second leg: Mount Hyjal's one road from the tunnel out of
+    -- The last: Mount Hyjal's one road from the tunnel out of
     -- Winterspring up to the raid's door (7680 x 4864, three units to the
     -- yard), built and drawn as Felwood; the country changes along it, and
     -- its canopy holds what stands over the road: a rock arch and two of the

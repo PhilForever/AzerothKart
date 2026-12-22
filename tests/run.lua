@@ -3,7 +3,7 @@
 local tests = {
     "tests/test_group_probe.lua",
     "tests/test_throttle.lua", "tests/test_telemetry.lua", "tests/test_ghost.lua", "tests/test_room_protocol.lua", "tests/test_room.lua", "tests/test_party_race.lua", "tests/test_group_race.lua", "tests/test_net_check.lua",
-    "tests/test_layered_track.lua", "tests/test_layered_physics.lua", "tests/test_grass_boost.lua", "tests/test_ice.lua", "tests/test_open_grass.lua", "tests/test_arathi_grass_map.lua", "tests/test_warsong.lua", "tests/test_arathi.lua", "tests/test_arathi_guide.lua", "tests/test_alterac.lua", "tests/test_felwood.lua", "tests/test_hyjal.lua",
+    "tests/test_layered_track.lua", "tests/test_layered_physics.lua", "tests/test_grass_boost.lua", "tests/test_ice.lua", "tests/test_open_grass.lua", "tests/test_arathi_grass_map.lua", "tests/test_warsong.lua", "tests/test_arathi.lua", "tests/test_arathi_guide.lua", "tests/test_alterac.lua", "tests/test_felwood.lua", "tests/test_hyjal.lua", "tests/test_winterspring.lua",
     "tests/test_score_channel_probe.lua",
     "tests/test_highscores.lua", "tests/test_community_scores.lua", "tests/test_solo_records.lua",
     "tests/test_kart_handling.lua",

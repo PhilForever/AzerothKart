@@ -4,6 +4,13 @@ What changed for players, newest first. This is the text for the changelog
 field of each uploaded file. The repository's [CHANGELOG.md](../../CHANGELOG.md)
 is the development log behind it.
 
+## Unreleased
+
+- A new track, first in Road to Hyjal: **Winterspring**. From the flight path outside Everlook down the snow road, over Frostwhisper Gorge on a narrow bridge of rock, and through Darkwhisper Gorge's canyons and tunnels; the finish is inside the tunnel to Hyjal.
+  - Its times stay on your own board for now, and everyone in a race on it needs this version.
+- Felwood and Mount Hyjal: trees, arches and roots now overlap the right way round wherever the road turns.
+- This version adds files, so restart the game completely after updating.
+
 ## 1.1.0
 
 - Two new tracks in a new cup, Road to Hyjal, each one long run up a whole zone:

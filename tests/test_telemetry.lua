@@ -205,7 +205,7 @@ for _, course in ipairs(Courses.LIST) do
         end
     end
 end
-assert(courses == 16 and checked > 16 * 60, "every course driven: " .. checked .. " states checked")
+assert(courses == 17 and checked > 17 * 60, "every course driven: " .. checked .. " states checked")
 assert(walled <= 3, "the wire seldom rounds a kart across a wall's face: " .. walled)
 
 -- States the wire cannot carry are refused, never clipped into a wrong place.

@@ -1,5 +1,19 @@
 # Manual client acceptance — F0/F1/F2/F5
 
+## Deferred Winterspring check (proposed)
+
+**NOT RUN.** Fully restart the client after installing: `Assets/Tracks/Winterspring/` is new (twenty-three files). [What the course is](../docs/art/tracks/winterspring.md). It is built as Felwood is: do the Felwood check below on it too (its seams, its trees over the karts, no fences, its board, a friend, another track afterwards), and look at what only it has:
+
+1. **The list:** Road to Hyjal shows Winterspring first, then Felwood, then Mount Hyjal; its preview is the bridge over the gorge.
+2. **The start:** the grid between the two nests, the chequered banner whole ahead of you; it fades as the kart goes under.
+3. **The light:** snow is the brightest ground of any track. Is the road easy to follow with snow blown over it, are the names and the next gate's violet light easy to see on it, and is the burnt gorge too dark on your screen? A screenshot in each that is not right, and the last gate passed.
+4. **The bridge of rock:** does it read as a bridge over a deep gulf? Can it be taken at full speed by keeping to the road, and is there a wall where none is drawn, short of its stones?
+5. **The five tunnels, first of all:** the rock over each is whole as you come to it, clears as you go in and closes behind you. Does it clear soon enough? Can you see the road inside, and its walls? Does anything flicker or jump at a mouth?
+6. **The finish** is inside the last tunnel: do you see the chequered line in time, and is it where you want it?
+7. **Which tree stands before which,** on all three of the cup's tracks: a crown in front should cover the trunk behind it, and none should swap places or flicker as the camera moves. (This changed for Felwood and Mount Hyjal too.)
+8. **The run:** eight gates in order. How long does a clean run take (a test driver on the road's middle takes about 54 seconds), and is that the right length beside the other two?
+9. **Memory and frame time** with it selected and while racing, against Felwood.
+
 ## Deferred Mount Hyjal check (proposed)
 
 **NOT RUN.** Fully restart the client after installing: `Assets/Tracks/MountHyjal/` is new (forty-two files). [What the course is](../docs/art/tracks/mount-hyjal.md). It is built as Felwood is: do the Felwood check below on it too (its seams, its trees over the karts, no fences, its board, a friend, another track afterwards), and look at what only it has:

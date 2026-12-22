@@ -65,11 +65,13 @@ roundtrip(message("READY",{ready=false}),"2RABC1230010")
 roundtrip(message("READY",{ready=true}),"2RABC1230011")
 local startWire = roundtrip(message("INVITE",{physicsVersion=15,trackId="alterac_valley",trackVersion=1,laps=1}),
     "2IABC1230010FE011")
--- A course added since takes the next code (Felwood: F, Mount Hyjal: G); none of the others moves.
+-- A course added since takes the next code (Felwood: F, Mount Hyjal: G, Winterspring: H); none of the others moves.
 roundtrip(message("INVITE",{physicsVersion=12,trackId="felwood",trackVersion=1,laps=1}),
     "2IABC1230010CF011")
 roundtrip(message("INVITE",{physicsVersion=12,trackId="mount_hyjal",trackVersion=1,laps=1}),
     "2IABC1230010CG011")
+roundtrip(message("INVITE",{physicsVersion=12,trackId="winterspring",trackVersion=1,laps=1}),
+    "2IABC1230010CH011")
 roundtrip(message("START",{startTick=0,seed=0}),"2SABC123001000000000000")
 roundtrip(message("START",{startTick=36^6-1,seed=2147483647}),"2SABC123001ZZZZZZZIK0ZJ")
 for index,reason in ipairs({"left","timeout","incompatible","combat","world_leave","error"}) do

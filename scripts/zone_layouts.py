@@ -927,3 +927,454 @@ HYJAL["landmarks"] = [
          name="raid_light", building=True, plan_below=1, shine=1.5, glow=(170, (30, 120, 24))),
     _stand(_ASHV + "structures/arockarch/arockarch", 7376, 4570, 0.62, name="hyjal_summit_door", plan_below=36),
 ]
+
+
+# ---------------------------------------------------------------------------
+# Winterspring: from Everlook's flight path to the tunnel into Hyjal.
+#
+# The owner (2026-12-22), with his line drawn on the zone's map: "get
+# started on Winterspring. Let's make it start at the flightpath outside
+# Everlook, then down to Darkwhisper Gorge, ending in the tunnel at the end
+# into hyjal. Add it at the top of Joruney to hyjal in the map selection.
+# Stick to the theme as well." So: from the wind riders' roost outside the
+# goblins' town, round its gate onto the snow road and south down it, past
+# Ice Thistle Hills and Owl Wing Thicket, over the bridge of rock that spans
+# Frostwhisper Gorge, out of the snow into the burnt Darkwhisper Gorge and
+# from one of its canyons to the next through the tunnels between them, to
+# the last: the one Mount Hyjal's run comes out of.
+#
+# Measured from the owner's WoW Forever client (winterspring_survey.json: the
+# Kalimdor map's tiles 38-43 x 17-25, build 1.60.1.71542): a placement at
+# (px, pz) yards stands at X = (px - 20888) * 3, Y = (12864 - pz) * 3, over
+# 3840 x 8192 units. The route is the client's path (its winterspringdirt
+# texture, in the gorge its burningsteppsspireroad) traced over the survey by
+# least cost, evened, its corners opened to a radius of 117 or more, straight
+# over the bridge and through the tunnels, and cut into control points some
+# 110 units apart. The client's gorge has two ways from its second canyon to
+# its fifth, by a pond in the south or under a serpent's bones in the north;
+# the owner's line runs nearer the second.
+WS_SIZE = (3840, 8192)
+WS_ORIGIN = (20888.0, 12864.0)
+WS_ROUTE = [
+    # From the wind riders' roost, south past Everlook's gate and round below the town.
+    (2420, 8050), (2394, 7944), (2367, 7837), (2334, 7733), (2306, 7627), (2290, 7519), (2323, 7417), (2413, 7359),
+    (2521, 7338), (2618, 7293),
+    # South-east onto the snow road.
+    (2708, 7230), (2792, 7160), (2875, 7088), (2955, 7014), (3030, 6934), (3093, 6845), (3165, 6763), (3228, 6673),
+    # South under Ice Thistle Hills.
+    (3260, 6569), (3254, 6460), (3227, 6354), (3206, 6249), (3221, 6140), (3247, 6034), (3277, 5929), (3295, 5821),
+    (3302, 5712), (3304, 5602), (3300, 5493), (3291, 5384), (3272, 5276),
+    # South-west by Owl Wing Thicket.
+    (3235, 5174), (3167, 5088), (3090, 5010), (3011, 4934), (2925, 4866), (2881, 4768), (2837, 4668), (2795, 4567),
+    (2745, 4470), (2721, 4363), (2707, 4254), (2689, 4147), (2661, 4041), (2627, 3937), (2627, 3829), (2675, 3731),
+    # South over Frostwhisper Gorge.
+    (2742, 3644), (2778, 3542), (2776, 3434), (2684, 3016),
+    # Out of the snow, down into Darkwhisper Gorge.
+    (2616, 2935), (2518, 2880), (2438, 2808), (2374, 2715), (2321, 2616), (2269, 2517), (2214, 2419), (2181, 2313),
+    (2183, 2200), (2221, 2095), (2261, 1991), (2320, 1901), (2402, 1824), (2447, 1721),
+    # Through the first tunnel, west under the broken gate.
+    (2497, 1628), (2510, 1388), (2495, 1275), (2412, 1199), (2297, 1193), (2182, 1201), (2070, 1175), (1959, 1198),
+    # Through the second, round under the serpent's spine.
+    (1896, 1292), (1822, 1508), (1774, 1610), (1679, 1675), (1570, 1711), (1457, 1697), (1381, 1613),
+    # Through the third and the fourth.
+    (1356, 1502), (1356, 1218), (1332, 1101), (1236, 1034), (996, 970),
+    # West to the tunnel into Hyjal.
+    (897, 931), (796, 897), (691, 916), (596, 966), (502, 1018), (409, 1071), (316, 1124), (222, 1176),
+    (128, 1229), (40, 1279),
+]
+# The bridge of rock over Frostwhisper Gorge (the client's
+# winterspringrockbridge) and the tunnels between Darkwhisper Gorge's
+# canyons (its md_cavetunnel01, one between each two mouths): each from end
+# to end, straight, the karts held at WS_BRIDGE_REACH and WS_TUNNEL_REACH
+# from the middle, WS_APPROACH before it and beyond. The last tunnel is the
+# way to Mount Hyjal: the run ends in it.
+WS_BRIDGE = ("Frostwhisper bridge", (2776, 3434), (2684, 3016))
+WS_TUNNELS = [("First tunnel", (2497, 1628), (2510, 1388)), ("Second tunnel", (1896, 1292), (1822, 1508)),
+              ("Third tunnel", (1356, 1502), (1356, 1218)), ("Fourth tunnel", (1236, 1034), (996, 970)),
+              ("Hyjal tunnel", (446, 1049), (40, 1279))]
+WS_BRIDGE_REACH, WS_TUNNEL_REACH, WS_APPROACH = 66, 72, 40
+WINTER_LINE = _line(WS_ROUTE, [WS_BRIDGE] + WS_TUNNELS, WS_APPROACH)
+WS_GATES = [
+    ("Everlook", "y-", 7528),
+    ("Ice Thistle Hills", "y-", 6060),
+    ("Owl Wing Thicket", "y-", 4700),
+    ("Frostwhisper Gorge", "y-", 3230),
+    ("Darkwhisper Gorge", "y-", 2240),
+    ("The Broken Gate", "x", 2290),
+    ("The Serpent's Spine", "x", 1484),
+    ("Hyjal Tunnel", "x", 280),
+]
+
+
+def _held(span, reach, kind):
+    """A narrows over a straight stretch and its approaches."""
+    name, a, b = span
+    return {"name": name, "kind": kind, "wall_radius": reach,
+            "from": round(max(0.0, _open_arc(WINTER_LINE, *a) - WS_APPROACH), 1),
+            "to": round(_open_arc(WINTER_LINE, *b) + WS_APPROACH, 1)}
+
+
+WINTER = {
+    "id": "winterspring",
+    "name": "Winterspring",
+    "version": 1,
+    "kind": "sprint",
+    "size": WS_SIZE,
+    "laps": 1,
+    "centerline": WINTER_LINE,
+    "branches": [],
+    "plazas": [],
+    "narrows": [_held(WS_BRIDGE, WS_BRIDGE_REACH, "causeway")] +
+               [_held(tunnel, WS_TUNNEL_REACH, "burrow") for tunnel in WS_TUNNELS],
+    "gate_cuts": WS_GATES,
+    "spawn": _spawn(WINTER_LINE, 2394, 7944),
+    "solids": [],
+    "full_speed_to_walls": True,
+    "road_radius": FW_GRIP, "wall_radius": FW_GRIP,
+    "survey": "winterspring_survey.json",
+    "tunnels": 16, "lane_reach": 1100,
+}
+WINTER["maps"] = {"cell": 8, "steep": 1.1, "smooth": 1, "trunk": 30, "corridor": FW_CORRIDOR, "water": 1.5}
+ZONES.append(WINTER)
+
+# ---------------------------------------------------------------------------
+# Winterspring's painting.
+#
+# The ground is the zone's own, each of the client's textures as a Warcraft
+# III tile: its snow as Lordaeron's and Northrend's, its ice as Northrend's,
+# the burnt gorge's ash and charcoal as Felwood's rough dirt turned to
+# cinders, its glowing cracks as the caves' lava; Hyjal's slopes beyond the
+# last tunnel as in Mount Hyjal.
+NR, CAVE = TA + "northrend/", TA + "dungeon/"
+_WS_CINDER = (2.2, 1.36, 1.36, 0.25)
+WS_GROUND = dict({name: HY_GROUND[name] for name in (
+    "hyjaldirtrock_s", "hyjalrocksmooth_s", "hyjalrockc_s", "hyjalgrassbase_s", "hyjalflowerbase_s",
+    "alphawestfallleaf_s", "alphahyjalroad_s", "alteracrockbase_s")}, **{
+    "ironforgesnow01solid_s": {"tile": LW + "lordw_snow.dds", "shade": (0.98, 1.0, 1.04, 0.22)},
+    "winterspringsnowripple_s": {"tile": NR + "north_snow.dds", "shade": (0.95, 0.98, 1.04, 0.3)},
+    "winterspringrocksnow_s": {"tile": NR + "north_snow.dds", "shade": (0.88, 0.92, 1.0, 0.36)},
+    "winterspringicesnowalpha_s": {"tile": NR + "north_snow.dds", "shade": (0.94, 0.98, 1.06, 0.3)},
+    "winterspringfootprints_s": {"tile": LW + "lordw_snow.dds", "shade": (0.86, 0.88, 0.94, 0.3)},
+    "winterspringrock_s": {"tile": LW + "lordw_rock.dds", "shade": (0.82, 0.88, 1.06, 0.36)},
+    "ironforgesnow05scrapebrown_s": {"tile": LW + "lordw_rock.dds", "shade": (0.9, 0.9, 0.96, 0.35)},
+    "winterspringdirt_s": {"tile": LW + "lordw_dirt.dds", "shade": (1.5, 1.3, 1.18, 0.45)},
+    "winterspringice_s": {"tile": NR + "north_ice.dds", "shade": (1.0, 1.04, 1.06, 0.2)},
+    "winterspringicecracked_s": {"tile": NR + "north_ice.dds", "shade": (0.96, 1.0, 1.04, 0.2)},
+    "ironforgeice01_s": {"tile": NR + "north_ice.dds", "shade": (1.0, 1.04, 1.06, 0.2)},
+    "burningsteppsash01_s": {"tile": FEL + "felwood_dirtrough.dds", "shade": (2.5, 1.6, 1.62, 0.25)},
+    "burningsteppscharcoal01_s": {"tile": FEL + "felwood_dirtrough.dds", "shade": _WS_CINDER},
+    "burningsteppsrock01_s": {"tile": FEL + "felwood_dirtrough.dds", "shade": (2.0, 1.28, 1.32, 0.3)},
+    "burningsteppsrock02_s": {"tile": FEL + "felwood_dirtrough.dds", "shade": (2.0, 1.28, 1.32, 0.3)},
+    "burningsteppsashcracks_s": {"tile": CAVE + "cave_lavacracks.dds", "shade": (0.96, 1.7, 1.5, 0.8)},
+    "burningsteppsspireroad01_s": {"tile": LW + "lordw_dirt.dds", "shade": (1.5, 1.3, 1.18, 0.45)},
+    "cooledlavac_s": {"tile": FEL + "felwood_dirtrough.dds", "shade": _WS_CINDER},
+    "ashzaradirt_s": {"tile": ASH + "ashen_dirt.dds", "shade": (1.0, 0.96, 0.9, 0.6)},
+    "ashzaragrass_s": {"tile": ASH + "ashen_grass.dds", "shade": (0.95, 1.0, 0.85, 0.8)},
+    "ashzaragrasshighlight_s": {"tile": ASH + "ashen_grass.dds", "shade": (0.95, 1.0, 0.85, 0.8)},
+})
+_WS_DIRT = {"tile": LW + "lordw_dirt.dds", "shade": (1.95, 1.62, 1.42, 0.4), "variations": _PLAIN}
+WINTER.update({
+    "folder": "Winterspring", "builder": "build_zone_tracks.py",
+    "lean": 0.6, "team": (0.62, 0.12, 0.1), "supersample": 3,
+    "texture_limit": 1024, "ground_level": 0.0,
+    "ground": WS_GROUND,
+    "relief": {"light": (-0.5, 0.6, 0.62), "exaggerate": 1.3, "ambient": 0.5, "smooth": 1, "height_tint": 0.06,
+               "occlusion": {"step": 4, "reach": 96, "strength": 0.45}},
+    "cliffs": {"from": 0.95, "full": 1.6, "smooth": 1, "strata": 1.6, "light": (-0.6, 0.8, 0.95),
+               "face": (LW + "lordw_cliff0.dds", (0, 0, 192, 63), (0.92, 0.94, 1.0, 0.3)),
+               "flatten": 0.3, "dark": 0.34, "bright": 0.86, "brink": (190, 198, 216), "lip": 0.55, "foot": 0.45,
+               "shadow": (16, 0.42)},
+    # The street: a frozen dirt road, and out to the grip's edge snow packed
+    # hard by wheels, where there is snow (the moods' `packed`).
+    "course": {
+        "road": _WS_DIRT,
+        "burnt": {"tile": LW + "lordw_dirt.dds", "shade": (1.5, 1.12, 1.06, 0.3), "variations": _PLAIN},
+        "packed": {"tile": LW + "lordw_snow.dds", "shade": (0.86, 0.88, 0.94, 0.3), "variations": _PLAIN, "share": True,
+                   "drifts": 176},
+        "deck": _WS_DIRT,
+        "bridge": {"half": 50, "parapet": 6, "post": 32, "height": 8, "post_height": 13, "shadow": (18, 0.6),
+                   "wing": FW_CORRIDOR + 60, "wing_height": 6, "depth": (12, 60),
+                   "river": {"inset": 12, "depth": 4.0, "fade": 70, "wander": 24}},
+        "thicket": {"tile": LW + "lordw_snow.dds", "shade": (0.7, 0.76, 0.9, 0.4), "from": FW_GRIP + 18,
+                    "over": 60, "strength": 0.5},
+        "road_half": FW_ROAD_HALF, "grip": FW_GRIP, "rut": (24, 3), "flatten": 216,
+    },
+    "wall_styles": {"bridge": ((96, 70, 44), (150, 112, 70), (52, 36, 24))},
+    "street_reach": 24, "street_far": FW_CORRIDOR + 80,
+    "decks": [],
+    "wall": {"thickness": 4},
+    "preview": (2240, 2720, 1024),
+    "water": {"shallow": (96, 150, 176), "deep": (44, 92, 134), "bank": (176, 200, 220), "shore": 0.3,
+              "full": 6.0, "rim": 0.7, "smooth": 1, "shine": 0.7},
+    "post_glow": (100, (10, 22, 44)),
+})
+
+# The stretches, from the town down: its lamps' warmth on the snow, moonlit
+# snow under the pines, a violet dusk in Owl Wing Thicket, the open air over
+# Frostwhisper Gorge, and the burnt gorge's embers.
+WINTER.update({
+    "blend": 420,
+    "moods": {
+        "town": {"light": ((0, 1.0), (46, 0.99), (84, 0.94), (130, 0.86), (220, 0.72), (420, 0.54)),
+                 "flecks": (0.92, 1.05), "tint": (0.94, 0.96, 1.08), "tone": (0.66, 0.76, 1.10), "air": (14, 16, 38),
+                 "under": 0.0, "packed": 1.0},
+        "snow": {"light": ((0, 1.0), (46, 0.98), (84, 0.88), (130, 0.72), (220, 0.56), (420, 0.42)),
+                 "flecks": (0.86, 1.07), "tint": (0.88, 0.94, 1.10), "tone": (0.54, 0.68, 1.10), "air": (10, 14, 40),
+                 "under": 0.0, "packed": 1.0},
+        "dusk": {"light": ((0, 1.0), (46, 0.96), (84, 0.76), (130, 0.55), (220, 0.42), (420, 0.32)),
+                 "flecks": (0.78, 1.06), "tint": (0.78, 0.79, 1.0), "tone": (0.64, 0.60, 1.10), "air": (20, 13, 46),
+                 "under": 0.0, "packed": 1.0},
+        "gulf": {"light": ((0, 1.0), (46, 1.0), (84, 0.96), (130, 0.88), (220, 0.80), (420, 0.66)),
+                 "flecks": (0.92, 1.03), "tint": (0.80, 0.87, 1.03), "tone": (0.6, 0.74, 1.12), "air": (10, 16, 40),
+                 "under": 0.0, "packed": 1.0},
+        "ember": {"light": ((0, 1.0), (46, 0.97), (84, 0.86), (130, 0.72), (220, 0.56), (420, 0.42)),
+                  "flecks": (0.84, 1.05), "tint": (1.02, 0.92, 0.86), "tone": (1.06, 0.80, 0.74), "air": (26, 11, 13),
+                  "under": 0.0, "packed": 0.0},
+    },
+    "stretches": [
+        {"name": "everlook", "mood": "town", "every": (190, 300), "deep": 420, "trees": ("snow", "frost", "snow")},
+        {"name": "snowfield", "from": (2792, 7160), "mood": "snow", "every": (108, 150),
+         "trees": ("snow", "frost", "snow", "teal", "white")},
+        {"name": "thistle", "from": (3240, 6400), "mood": "snow", "every": (112, 156),
+         "trees": ("frost", "snow", "white", "frost", "teal")},
+        {"name": "thicket", "from": (3090, 5010), "mood": "dusk", "every": (104, 142),
+         "trees": ("violet", "murk", "frost", "murk", "violet", "violet")},
+        {"name": "gulf", "from": (2776, 3560), "mood": "gulf", "every": (150, 220), "deep": 500, "trees": ()},
+        {"name": "ledge", "from": (2650, 2980), "mood": "gulf", "every": (170, 260), "deep": 420,
+         "trees": ("frost", "snow", "white")},
+        {"name": "gorge", "from": (2246, 2470), "mood": "ember", "every": (170, 270), "deep": 460,
+         "trees": ("spire", "scorched", "spire", "scorched", "spire")},
+    ],
+})
+
+# The great trees: Reforged's tall pines under its snow, their needles from
+# the texture's teal toward blue, frost white and violet, some in its winter
+# needles without any; the burnt gorge's scorched trees; and spires of
+# Outland's dark rock, which stand among them like trees.
+_PINE_SNOW = DE + "replaceabletextures/lordaerontree/lordaeronsnowtree_diffuse.dds"
+_PINE_WINTER = DE + "replaceabletextures/lordaerontree/lordaeronwintertree_diffuse.dds"
+_SPIRE = DE + "doodads/outland/rocks/outland_spires/outland_spires%d.mdx"
+
+
+def _snowy(kin, n, yaw, scale, needles, mood, lit=0.95, texture=_PINE_SNOW):
+    return dict(prop(_PINE % n, 0, 0, yaw=yaw, scale=scale, recolor=((110, 240) + needles, _WOOD), alpha_shadow=True),
+                kin=kin, lift=112, replaceables={31: texture}, mood=mood, lit=lit)
+
+
+def _mouths(tunnel, shut=False):
+    """The arches of a tunnel: one at each mouth that is seen from the south
+    or east (a mouth that faces north shows only the brow of the rock over
+    it, one that faces the west or east its edge), its opening's middle on
+    the road's."""
+    (ax, ay), (bx, by) = tunnel[1:]
+    length = sqrt((bx - ax) ** 2 + (by - ay) ** 2)
+    ux, uy = (bx - ax) / length, (by - ay) / length
+    out = []
+    for x, y, ox, oy in ((ax, ay, -ux, -uy),) + (() if shut else ((bx, by, ux, uy),)):
+        if oy > -0.4:
+            continue
+        yaw, dx, dy = (270, -7, 0) if oy < -0.85 else (315, -5, -5) if ox > 0 else (225, -5, 5)
+        out.append(dict(prop(DE + "doodads/dungeon/structures/drockarch/drockarch.mdx", int(x) + dx, int(y) + dy, yaw=yaw,
+                             scale=0.42), plan_below=36, mood="ember", lit=0.94))
+    return out
+
+
+# What the tunnels share: how wide they are drawn, how far the roof laps over
+# their walls, the karts' `reach`, their floor, their dark, and the stones on
+# the roof.
+WINTER["burrow"] = {
+    "half": 96, "lap": 14, "reach": WS_TUNNEL_REACH,
+    "floor": {"tile": FEL + "felwood_dirtrough.dds", "shade": (2.4, 1.5, 1.5, 0.25), "variations": _PLAIN},
+    "dark": 0.54, "day": 84, "tone": (0.94, 0.84, 0.98),
+    "rocks": {"models": [prop(DE + "doodads/dungeon/rocks/%s.mdx" % n, 0, 0, tint=tint) for n, tint in (
+                  ("dungeonrock/dungeonrock0", (1.3, 1.1, 1.14)), ("dungeonrock/dungeonrock3", (1.3, 1.1, 1.14)),
+                  ("dungeonrock/dungeonrock9", (1.3, 1.1, 1.14)), ("dungeonstalagmite/dungeonstalagmite0", (2.7, 2.2, 2.26)),
+                  ("dungeonstalagmite/dungeonstalagmite1", (2.7, 2.2, 2.26)),
+                  ("dungeonstalagmite/dungeonstalagmite2", (2.7, 2.2, 2.26)))],
+              "sizes": (0.5, 0.65, 0.8), "every": 74, "share": 640},
+}
+WINTER["burrows"] = [
+    {"name": tunnel[0], "a": tunnel[1], "b": tunnel[2], "reach": WS_TUNNEL_REACH, "shut": tunnel is WS_TUNNELS[-1],
+     "arches": _mouths(tunnel, tunnel is WS_TUNNELS[-1])} for tunnel in WS_TUNNELS]
+WINTER["burrows"][-1]["b"] = (-60, 1336)             # the last leads on, out of the world
+# The light at the end of the last tunnel: Mount Hyjal's, and at its finish the braziers' own.
+WINTER["glows"] = [(0, 1302, 250, (54, 190, 138)), (130, 1228, 170, (26, 92, 78)), (290, 1137, 150, (84, 38, 142))]
+_SNOWROCKS = [_de("doodads/icecrown/rocks/ice_snowrock/ice_snowrock%d" % n) for n in range(10)]
+_ICE = ((130, 230, 206, 0.1, 0.56, 1.3),)
+_ICECLAWS = [_de("doodads/northrend/rocks/north_iceclaw/north_iceclaw%d" % n, recolor=_ICE) for n in range(10)]
+WINTER["causeways"] = [{
+    "name": WS_BRIDGE[0], "a": WS_BRIDGE[1], "b": WS_BRIDGE[2], "half": 100, "flare": 80, "lead": 110,
+    "reach": WS_BRIDGE_REACH, "thick": 24, "cast": 190,
+    "top": {"tile": LW + "lordw_snow.dds", "shade": (0.95, 0.97, 1.02, 0.25)},
+    "rock": {"tile": LW + "lordw_rock.dds", "shade": (0.82, 0.88, 1.06, 0.36)},
+    "edge": {"models": _SNOWROCKS * 2 + _ICECLAWS[:3], "sizes": (0.34, 0.42, 0.52), "every": 32, "in": 5},
+}]
+WINTER["chasms"] = [{"box": (2080, 2700, 3520, 3760), "level": 806, "from": 12, "full": 84, "strength": 0.84,
+                     "colour": (20, 38, 88), "mist": ((104, 140, 204), 0.5), "far": 0.6}]
+
+WS_TREES = [
+    _snowy("snow", 1, 270, 3.1, (208, 0.12, 0.72, 0.98), "snow"),
+    _snowy("snow", 2, 180, 3.0, (212, 0.1, 0.66, 1.0), "snow"),
+    _snowy("frost", 9, 270, 3.2, (220, 0.1, 0.7, 0.94), "snow"),
+    _snowy("teal", 7, 90, 2.8, (194, 0.12, 0.8, 0.86), "snow"),
+    _snowy("white", 4, 0, 3.05, (208, 0.1, 0.5, 1.06), "gulf"),
+    _snowy("violet", 5, 270, 3.2, (234, 0.1, 0.62, 0.92), "dusk"),
+    _snowy("murk", 6, 270, 2.95, (212, 0.1, 0.55, 0.64), "dusk", texture=_PINE_WINTER),
+    dict(prop(_SCORCHED % 1, 0, 0, yaw=270, scale=4.5, alpha_shadow=True), kin="scorched", lift=13,
+         replaceables={34: _BLACK}, mood="ember", lit=0.9),
+    dict(prop(_SPIRE % 2, 0, 0, yaw=270, scale=0.5, tint=(1.0, 0.92, 0.84)), kin="spire", mood="ember", lit=0.96),
+    dict(prop(_SPIRE % 6, 0, 0, yaw=270, scale=0.5, tint=(1.0, 0.92, 0.84)), kin="spire", mood="ember", lit=0.96),
+    # What stands over the road: the goblins' start, an arch of ice and rock, the broken gates of the burnt
+    # gorge, a great serpent's spine; and the rock over the tunnels.
+    dict(_de("doodads/lordaeronsummer/props/goblinracingcheckerbanner/goblinracingcheckerbanner", scale=0.44),
+         kin="start_banner", plan_below=36, mood="town", lit=1.0),
+    dict(_de("doodads/northrend/structures/nrockarch/nrockarch", scale=0.57), kin="ice_arch", plan_below=36,
+         mood="snow", lit=1.0),
+    dict(_de("doodads/dungeon/structures/dungeonarchway1/dungeonarchway1", yaw=315, scale=0.64), kin="broken_gate",
+         plan_below=36, mood="ember", lit=0.96),
+    dict(_de("doodads/dungeon/structures/dungeonarchway1/dungeonarchway1", yaw=0, scale=0.64), kin="broken_gate_2",
+         plan_below=36, mood="ember", lit=0.96),
+    dict(mesh_prop("spine_arch", 0, 0, yaw=0, scale=1.0), kin="serpent", plan_below=36, mood="ember", lit=1.0),
+] + [{"kin": way["name"], "roof": way} for way in WINTER["burrows"]]
+
+_FROSTED = [_de(_ASHV + "plants/ashenbush0/ashenbush0", recolor=((60, 220, hue, 0.08, 0.3, 1.5),)) for hue in (205, 222)]
+_DRYTUFTS = [_de("doodads/lordaeronsummer/plants/grasstuft/grass%d" % n, recolor=((40, 200, 46, 0.08, 0.34, 1.05),))
+             for n in (0, 2, 3)]
+_ICEROCKS = [_de("doodads/icecrown/rocks/ice_rock/ice_rock%d" % n, recolor=_ICE) for n in range(8)]
+_CINDERROCKS = [dict(m, tint=(2.2, 1.8, 1.76) if "stalagmite" in m["model"] else (0.96, 0.84, 0.8))
+                for m in WINTER["burrow"]["rocks"]["models"]] + \
+    [_de("doodads/dungeon/rocks/dungeonrock/dungeonrock%d" % n, tint=(0.96, 0.84, 0.8)) for n in (1, 2, 5, 6, 7)]
+_EMBER = (150, (74, 24, 5))
+_MAGMA = [dict(_de("doodads/outland/rocks/outland_magmarock/outland_magmarock%d" % n), shine=1.5, glow=_EMBER)
+          for n in range(5)]
+_VENTS = [dict(_de("doodads/dungeon/rocks/cave_fierycrator/cave_fierycrator"), glow=(110, (60, 18, 4)))]
+_WSTUMPS = [_de(_ASHV + "props/" + n, tint=(0.72, 0.76, 0.86)) for n in (
+    "ashenhollowstump/ashenhollowstump", "ashenlogangled/ashenlogangled", "ashenlogstraight/ashenlogstraight")]
+_COLDRUINS = [dict(m, tint=(0.86, 0.9, 1.04)) for m in _HRUINS]
+_SNOWS, _COLD = ("everlook", "snowfield", "thistle", "thicket", "gulf", "ledge"), ("snowfield", "thistle", "thicket")
+WINTER["woods"] = {
+    "trees": WS_TREES,
+    "front": {"first": 60, "every": (108, 150), "lane": (58, 94), "foot": 24, "apart": 60, "trunk": 1.0,
+              "south": 0.42, "roots": 104},
+    "fill": {"every": 118, "apart": 74, "steep": 1.7},
+    "spans": [("start_banner", 2336, 7744), ("ice_arch", 3311, 5690), ("broken_gate", 2309, 1912),
+              ("broken_gate_2", 2210, 1200), ("serpent", 1592, 1706)],
+    "floor": [
+        {"models": _SNOWROCKS, "sizes": (0.7, 0.95, 1.2), "every": 96, "share": 330, "lanes": (126, 420), "where": _SNOWS},
+        {"models": _FROSTED, "sizes": (0.34, 0.46), "every": 62, "share": 330, "lanes": (124, 420), "where": _SNOWS},
+        {"models": _DRYTUFTS, "sizes": (0.55, 0.75), "every": 46, "share": 240, "lanes": (74, 380), "low": 66,
+         "where": _SNOWS},
+        {"models": _ICECLAWS, "sizes": (0.5, 0.7), "every": 190, "share": 280, "lanes": (132, 420), "where": _COLD},
+        {"models": _WSTUMPS, "sizes": (0.4, 0.5), "every": 210, "share": 260, "lanes": (130, 400), "where": _COLD},
+        {"models": _CINDERROCKS, "sizes": (0.45, 0.65, 0.85), "every": 74, "share": 420, "lanes": (124, 420),
+         "where": ("gorge",)},
+        {"models": _HBONES, "sizes": (0.3, 0.42), "every": 120, "share": 300, "lanes": (120, 340), "where": ("gorge",)},
+        {"models": _MAGMA, "sizes": (0.26, 0.36), "every": 190, "share": 420, "lanes": (138, 340), "where": ("gorge",)},
+    ],
+    "dressing": [
+        {"names": ("volcanicvent",), "models": _VENTS, "sizes": (0.7, 0.9), "blocks": "plan"},
+        {"names": ("lavapillar",), "models": _MAGMA, "sizes": (0.42, 0.54), "blocks": "plan"},
+        {"names": ("burningsteppesboulders", "burningsteppscliffrock", "elwynncliffrock", "hyjalrock"),
+         "models": _CINDERROCKS, "sizes": (0.8, 1.0, 1.2), "blocks": "plan"},
+        {"names": ("winterspringrock",), "models": _ICEROCKS + _SNOWROCKS[6:], "sizes": (0.7, 0.9, 1.1), "blocks": "plan"},
+        {"names": ("newelfruin", "snowclassicalelfruin", "classicalelfruin"), "models": _COLDRUINS, "sizes": (0.6, 0.72),
+         "blocks": "plan"},
+        {"names": ("blastedlandsbone", "blastedlandsskull", "blastedlandsspine", "trollskullpile", "raptorbone",
+                   "swampbeastbone", "dragonbones"), "models": _HBONES, "sizes": (0.36, 0.5)},
+        {"names": ("winterspringfallentree", "ironstump", "stonetreestump"), "models": _WSTUMPS, "sizes": (0.46, 0.56)},
+    ],
+}
+
+
+def _by_mouth(tunnel, end, side):
+    """Where a brazier stands by a tunnel's mouth: beside the road, clear in
+    front of the arch or the brow."""
+    (ax, ay), (bx, by) = tunnel[1:]
+    length = sqrt((bx - ax) ** 2 + (by - ay) ** 2)
+    ux, uy = (bx - ax) / length, (by - ay) / length
+    x, y, ox, oy = (ax, ay, -ux, -uy) if end == 0 else (bx, by, ux, uy)
+    out = 96 if oy < -0.4 else 34
+    return int(round(x + ox * out - oy * side * 124)), int(round(y + oy * out + ox * side * 124))
+
+
+_LANTERN = (120, (88, 56, 20))
+# The burnt gorge's braziers, two at each mouth of each tunnel as the client
+# has them; the goblins' lanterns and fires; the elves' broken lamps.
+WINTER["lamps"] = [
+    {"names": ("-",), "at": [_by_mouth(tunnel, end, side) for tunnel in WS_TUNNELS
+                                               for end in ((0,) if tunnel is WS_TUNNELS[-1] else (0, 1))
+                                               for side in (1, -1)],
+     "lane": 118, "apart": 70, "reach": 260,
+     "model": _lamp("lordaeronsummer/props/brazier/brazierpurple", 0.84, 34, 9, _DUSK_FLAME, (140, (52, 18, 82)))},
+    {"names": ("generaltorch", "ogrewalltorch"), "at": ((2215, 7262), (2790, 7010)), "lane": 124,
+     "apart": 110,
+     "model": _lamp("lordaeronsummer/props/lanternpost/lanternpost0", 0.5, 60, 6, _FLAME, _LANTERN)},
+    {"names": ("elwynncampfire", "om_campfire", "g_bonfire", "tuskarrcampfire"), "at": ((2476, 7436), (2556, 4430)),
+     "lane": 150, "apart": 90,
+     "model": _lamp("northrend/props/firepit/firepit", 0.44, 3, 11, _FLAME, (140, (84, 48, 16)))},
+    {"names": ("darnassusstreetlamp", "darnassuswreckedstreetlamp"), "lane": 120, "apart": 90,
+     "model": _lamp("cityscape/props/crystallamp/crystallamp", 0.62, 16, 6, _MOON_FLAME, (110, (12, 40, 74)))},
+]
+# Wisps by the elves' ruins; embers over the burnt ground.
+WINTER["sparks"] = [
+    {"where": ("thicket", "ledge"), "every": 120, "share": 200, "radius": (6, 10), "colours": _WISPS},
+    {"where": ("gorge",), "every": 40, "share": 330, "radius": (3, 5), "lane": 40,
+     "colours": ((255, 140, 50), (255, 96, 30), (255, 190, 90))},
+]
+
+
+def _ws(path, x, y, scale, lane, **kw):
+    """A place by its spot in the world, brought to `lane` units from the
+    road's middle, or as much farther as it needs to stand clear of it."""
+    x, y, out = _beside(WINTER_LINE, x, y, lane)
+    return dict(_landmark(DE + path + ".mdx", x, y, scale, **kw), out=out)
+
+
+_RACE, _ICESTRUCT = "doodads/lordaeronsummer/props/goblinracing", "doodads/icecrown/structures/"
+_COLDWORN = {"tint": (0.84, 0.88, 1.02)}
+WINTER["landmarks"] = [
+    # Everlook: the wind riders' roost where the run starts, the goblins' igloos and stores, and what they put up
+    # for a race.
+    _ws(_OT + "harpynest2/harpynest2", 2600, 7936, 0.74, 196, name="everlook_roost", glow=_FIRE),
+    _ws(_OT + "harpynest/harpynest", 2180, 7900, 0.7, 200, name="everlook_roost_2"),
+    _ws("units/orc/riderlesswyvern/riderlesswyvern", 2592, 7512, 0.72, 176, name="everlook_wyvern"),
+    _ws(_RACE + "sign/goblinracingsign1", 2120, 7660, 0.62, 214, name="everlook_sign"),
+    _ws(_ICESTRUCT + "igloo/igloo", 2580, 7740, 0.92, 230, name="everlook_igloo", glow=_FIRE),
+    _ws(_OT + "ammodump/ammodump", 2800, 7430, 0.62, 200, name="everlook_munitions", glow=_FIRE),
+    _ws(_ICESTRUCT + "igloo/igloo", 2980, 7250, 0.92, 186, yaw=225, name="everlook_igloo_2", glow=_FIRE),
+    _ws(_OT + "fruitstand/fruitstand", 2110, 7400, 0.56, 200, name="everlook_stall"),
+    _ws(_RACE + "sign/goblinracingsign2", 2330, 7180, 0.62, 196, name="everlook_sign_2"),
+    _ws(_RACE + "sign/goblinracingsign3", 2500, 7110, 0.62, 200, name="everlook_sign_3"),
+    _ws("doodads/icecrown/props/snowman/snowman", 2720, 7080, 0.5, 150, name="everlook_snowman"),
+    _ws("doodads/icecrown/props/snowman/snowman", 2160, 7792, 0.46, 160, name="everlook_snowman_2"),
+    # The snow road: a zeppelin come down beside it, a goblin's sign, trappers' tents, and what lives there.
+    _ws("units/creeps/goblinzeppelin/goblinzeppelin", 3440, 6560, 0.8, 226, name="snow_zeppelin"),
+    _ws("units/creeps/wendigo/wendigo", 3060, 6190, 0.66, 184, name="thistle_yeti"),
+    _ws("units/creeps/wendigo/wendigo", 3490, 5900, 0.7, 196, yaw=225, name="thistle_yeti_2"),
+    _ws(_RACE + "sign/goblinracingsign1", 3060, 5260, 0.6, 196, name="thicket_sign"),
+    _ws(_OT + "tent1/tent1", 2520, 4500, 0.62, 212, name="thicket_tent", glow=_FIRE),
+    _ws(_OT + "tent2/tent2", 2530, 4330, 0.62, 226, yaw=315, name="thicket_tent_2"),
+    _ws("units/creeps/owlbear/owlbear", 2920, 4240, 0.66, 190, yaw=225, name="thicket_owlbear"),
+    _ws("units/creeps/owlbear/owlbear", 2440, 3980, 0.6, 196, yaw=315, name="thicket_owlbear_2"),
+    # Past the bridge: what the frost left of an elven town.
+    _ws(_OT + "elvenfishvillagebuildingruined1/elvenfishvillagebuildingruined1", 2420, 3060, 0.66, 214,
+        name="ledge_tower", **_COLDWORN),
+    _ws(_OT + "elvenfishvillagebuildingruined0/elvenfishvillagebuildingruined0", 2560, 2620, 0.7, 214,
+        name="ledge_ruin", **_COLDWORN),
+    _ws(_ASHV + "props/keeperstatue/keeperstatue", 2210, 2900, 0.52, 190, name="ledge_keeper", glow=_MOON,
+        tint=(0.7, 0.74, 0.86)),
+    # Darkwhisper Gorge: the demons' altars, their gate, the bones of what they killed.
+    _ws(_OT + "sacrificialaltar/sacrificialaltar", 2040, 1980, 0.72, 200, name="gorge_altar", glow=_EMBER),
+    _ws("buildings/demon/demongate/demongate", 2128, 1500, 0.44, 214, name="gorge_gate", glow=(150, (70, 12, 16))),
+    _ws(_OT + "sacrificialaltar/sacrificialaltar", 2090, 990, 0.66, 200, name="gorge_altar_2", glow=_EMBER),
+    _ws("buildings/undead/boneyard/boneyard", 1800, 1950, 0.62, 214, name="gorge_bones"),
+    _ws(_OT + "sacrificialaltar/sacrificialaltar", 1180, 1700, 0.7, 206, name="gorge_altar_3", glow=_EMBER),
+]
+# At the bottom of Frostwhisper Gorge: a giant's ribs in the ice, glaciers, ruins; small, so far down.
+WINTER["below"] = [dict(_item, x=_x, y=_y) for _item, _x, _y in (
+    (_de("doodads/icecrown/structures/ic_icearch/ic_icearch", scale=0.3), 3010, 3180),
+    (_de("doodads/icecrown/rocks/glacier/glacier2", scale=0.3), 2486, 3310),
+    (_de("doodads/icecrown/rocks/glacier/glacier6", scale=0.28), 3150, 3300),
+    (_de("doodads/icecrown/rocks/glacier/glacier0", scale=0.3), 2410, 3190),
+    (_de("doodads/icecrown/rocks/glacier/glacier2", yaw=90, scale=0.24), 2940, 3060),
+    (_de(_OT + "elvenfishvillagebuildingruined0/elvenfishvillagebuildingruined0", scale=0.26), 2560, 3440))]

@@ -1117,16 +1117,17 @@ local function layoutTiles(course)
 end
 
 -- A course's canopy, laid out: its trees by the squares their pictures
--- touch, so the frame looks only at those near the camera. Every other
--- course hides the pool.
+-- touch, so the frame looks only at those near the camera, and their order
+-- from the north down (`canopyRank`). Every other course hides the pool.
 local function layoutCanopy(course)
-    UI.canopy,UI.canopyBlocks = nil,nil
+    UI.canopy,UI.canopyBlocks,UI.canopyRank = nil,nil,nil
     UI.canopyShown,UI.canopyAlphas = {},{}
     for _,piece in ipairs(UI.canopyTextures or {}) do piece:Hide() end
     local canopy = UI.tiles and course and course.canopy
     if not canopy then return end
-    local blocks = {}
+    local blocks,order,rank = {},{},{}
     for index,tree in ipairs(canopy.trees) do
+        order[index] = index
         local cell = canopy.cells[tree[1]]
         local left,top = tree[2]-cell.ox,tree[3]+cell.oy
         for row=math.floor((top-cell.h)/CANOPY_BLOCK),math.floor(top/CANOPY_BLOCK) do
@@ -1138,53 +1139,75 @@ local function layoutCanopy(course)
             end
         end
     end
-    UI.canopy,UI.canopyBlocks = canopy,blocks
+    table.sort(order,function(a,b)
+        local first,second = canopy.trees[a][3],canopy.trees[b][3]
+        if first ~= second then return first > second end
+        return a < b
+    end)
+    for place,index in ipairs(order) do rank[index] = place end
+    UI.canopy,UI.canopyBlocks,UI.canopyRank = canopy,blocks,rank
 end
 
 -- The canopy's trees near the camera, each at its opacity for the player's
--- kart at (wx, wy). A tree keeps one texture of the pool while it shows (its
--- number along the road, counted round the pool from its last texture down:
--- farther up the road is behind, so a crown stands before the trunk beyond
--- it), so trees that overlap never swap places as the camera moves.
+-- kart at (wx, wy). Those that show take the pool's textures in their order
+-- from the north down, and each texture is drawn over the ones before it: a
+-- crown stands before the trunk beyond it, whichever way the road runs.
 local function placeCanopy(wx, wy)
     local view,canopy,pool,shown = UI.view,UI.canopy,UI.canopyTextures,UI.canopyShown
     local left,bottom = -view.offsetX/view.scale,-view.offsetY/view.scale
     local right,top = left+view.viewWidth,bottom+view.viewHeight
     local stamp = (UI.canopyStamp or 0)+1
     UI.canopyStamp = stamp
-    local seen = UI.canopySeen
+    local seen,near,rank,count = UI.canopySeen,UI.canopyNear,UI.canopyRank,0
     for row=math.floor(bottom/CANOPY_BLOCK),math.floor(top/CANOPY_BLOCK) do
         for column=math.floor(left/CANOPY_BLOCK),math.floor(right/CANOPY_BLOCK) do
-            for _,index in ipairs(UI.canopyBlocks[row*1024+column] or {}) do
-                local slot = #pool-(index-1)%#pool
-                if seen[slot] ~= stamp then
+            local list = UI.canopyBlocks[row*1024+column]
+            for number=1,list and #list or 0 do
+                local index = list[number]
+                if seen[index] ~= stamp then
+                    seen[index] = stamp
                     local tree = canopy.trees[index]
-                    local px,py,pw,ph,l,r,t,b = Presentation.canopyCrop(view,canopy,tree)
-                    if px then
-                        local piece = pool[slot]
-                        seen[slot] = stamp
-                        piece:ClearAllPoints()
-                        piece:SetPoint("BOTTOMLEFT",UI.canvas,"BOTTOMLEFT",px,py)
-                        piece:SetSize(pw,ph)
-                        piece:SetTexCoord(l,r,t,b)
-                        local alpha = Presentation.canopyAlpha(canopy,tree,wx,wy)
-                        if UI.canopyAlphas[slot] ~= alpha then
-                            UI.canopyAlphas[slot] = alpha
-                            piece:SetAlpha(alpha)
+                    local cell = canopy.cells[tree[1]]
+                    local x,y = tree[2]-cell.ox,tree[3]+cell.oy
+                    if x < right and x+cell.w > left and y > bottom and y-cell.h < top then
+                        local place = count
+                        while place > 0 and rank[near[place]] > rank[index] do
+                            near[place+1] = near[place]
+                            place = place-1
                         end
-                        if shown[slot] ~= index then
-                            shown[slot] = index
-                            piece:Show()
-                        end
+                        near[place+1] = index
+                        count = count+1
                     end
                 end
             end
         end
     end
-    for slot=1,#pool do
-        if shown[slot] and seen[slot] ~= stamp then
-            shown[slot] = nil
-            pool[slot]:Hide()
+    local slot = 0
+    for place=1,count do
+        local tree = canopy.trees[near[place]]
+        local px,py,pw,ph,l,r,t,b = Presentation.canopyCrop(view,canopy,tree)
+        if px and slot < #pool then
+            slot = slot+1
+            local piece = pool[slot]
+            piece:ClearAllPoints()
+            piece:SetPoint("BOTTOMLEFT",UI.canvas,"BOTTOMLEFT",px,py)
+            piece:SetSize(pw,ph)
+            piece:SetTexCoord(l,r,t,b)
+            local alpha = Presentation.canopyAlpha(canopy,tree,wx,wy)
+            if UI.canopyAlphas[slot] ~= alpha then
+                UI.canopyAlphas[slot] = alpha
+                piece:SetAlpha(alpha)
+            end
+            if not shown[slot] then
+                shown[slot] = true
+                piece:Show()
+            end
+        end
+    end
+    for index=slot+1,#pool do
+        if shown[index] then
+            shown[index] = nil
+            pool[index]:Hide()
         end
     end
 end
@@ -2055,7 +2078,7 @@ function UI.Create()
     end
     -- A zone run's canopy: pooled textures over every kart, one a tree near
     -- the camera (placeCanopy); hidden on every other course.
-    UI.canopyTextures,UI.canopySeen = {},{}
+    UI.canopyTextures,UI.canopySeen,UI.canopyNear = {},{},{}
     for index=1,MAX_CANOPY do
         local piece = texture(UI.canvas,"OVERLAY")
         if type(piece.SetDrawLayer) == "function" then

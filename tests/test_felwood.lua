@@ -87,7 +87,7 @@ assert(low == 0 and lowAt < 90 and high > 1300 and high < 1450 and highAt > #hei
     ("the road climbs %.0f units from the border to Timbermaw Hold (points %d to %d)"):format(high, lowAt, highAt))
 
 -- Its registration, its pictures and its canopy.
-local course = Zone.registered(AK, data, "alterac_valley", "mount_hyjal")
+local course = Zone.registered(AK, data, "winterspring", "mount_hyjal")
 local texels = Zone.pictures(course, data, open, "Felwood")
 assert(texels < 0.5 * data.width * data.height, "only the ground by the road has a picture: " .. texels)
 local canopy = Zone.canopy(track, course, data, fromRoad, {folder="Felwood", high=1024, kinds=16, least={150, 180}})

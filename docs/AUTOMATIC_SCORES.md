@@ -84,11 +84,11 @@ saved. No save migration or board reset. [Contract](API_CONTRACTS.md),
 [decision](adr/0023-mixed-version-score-sync.md), [maps](PRODUCTION_MAPS.md).
 
 **A course added after 1.0.0 is not exchanged (2026-12-22).** Felwood is the
-fifteenth course, Mount Hyjal the sixteenth, and the catalogue above has no
-slot for either: adding one would
+fifteenth course, Mount Hyjal the sixteenth, Winterspring the seventeenth, and
+the catalogue above has no slot for any of them: adding one would
 change the HELLO's fixed count, which a 1.0.0 client refuses, and the catalogue
 hash, which decides whether two clients exchange anything at all. So
-`ScoreSync.Carries(trackId)` is true for the fourteen and false for those two;
+`ScoreSync.Carries(trackId)` is true for the fourteen and false for those three;
 `ScoreSharing` builds contexts only for the fourteen, and its `GetView`
 returns nothing for a finished course it does not carry, so
 `SoloRecords.GetView` shows that course's saved board instead (`scope="local"`,

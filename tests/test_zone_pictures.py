@@ -16,8 +16,11 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 ADDON = ROOT / "addon" / "AzerothKart"
-FOLDERS = {"felwood": "Felwood", "mount_hyjal": "MountHyjal"}
-SPANS = {"mount_hyjal": (14, 15, 16)}             # the kinds that stand over the road: no trees
+FOLDERS = {"winterspring": "Winterspring", "felwood": "Felwood", "mount_hyjal": "MountHyjal"}
+# The kinds that stand over the road, and the rock over Winterspring's tunnels: no trees.
+SPANS = {"mount_hyjal": (14, 15, 16), "winterspring": tuple(range(11, 21))}
+ROCK = {"winterspring": tuple(range(16, 21))}     # those of them that are rock over a tunnel, their edges ragged
+FEWEST = {"winterspring": 40}                     # trees beside the road: over 140 but where it runs through a gorge
 ROAD = 52                                         # the road's half width
 
 
@@ -81,9 +84,11 @@ class ZonePictures(unittest.TestCase):
         for zone, data in self.zones.items():
             picture = tga(ADDON / "Assets/Tracks" / FOLDERS[zone] / "Canopy.tga")
             alpha = picture[..., 3].copy()
-            for x, y, w, h, ox, oy in data["cells"]:
+            for kind, (x, y, w, h, ox, oy) in enumerate(data["cells"], 1):
                 cell = alpha[y:y + h, x:x + w] > 40
-                self.assertTrue(cell.any(0)[[0, -1]].all() and cell.any(1)[[0, -1]].all(), "a cell fits its tree")
+                slack = 12 if kind in ROCK.get(zone, ()) else 1
+                self.assertTrue(cell[:, :slack].any() and cell[:, -slack:].any() and cell[:slack].any()
+                                and cell[-slack:].any(), ("a cell fits its tree", zone, kind))
                 # a crown most of its cell, a bare tree or an arch a good part of it
                 self.assertTrue(0.15 < cell.mean() < 0.95, (zone, x, y, round(float(cell.mean()), 2)))
                 alpha[y:y + h, x:x + w] = 0
@@ -100,7 +105,7 @@ class ZonePictures(unittest.TestCase):
                 rows, cols = np.nonzero(solid[1:-1, 1:-1] & ~inner)
                 rims.append(np.stack([cols - ox + 0.5, oy - rows - 0.5], 1)[::3])
             trees = [tree for tree in data["trees"] if tree[0] not in SPANS.get(zone, ())]
-            self.assertGreater(len(trees), 140, zone)
+            self.assertGreater(len(trees), FEWEST.get(zone, 140), zone)
             nearest = [from_road(data["line"], rims[kind - 1] + (x, y)).min() for kind, x, y in trees]
             self.assertGreater(min(nearest), ROAD + 3, zone)
             # and most of them reach over the verge a kart can drive on

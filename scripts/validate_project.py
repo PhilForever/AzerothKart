@@ -110,6 +110,11 @@ REQUIRED=[
  'addon/AzerothKart/Assets/Tracks/MountHyjal/Preview.tga',
  'docs/art/tracks/mount-hyjal.md','docs/art/tracks/mount_hyjal-overview.png','docs/art/tracks/mount_hyjal-review.png',
  'docs/art/tracks/mount_hyjal-sources.txt',
+ 'scripts/winterspring_survey.json','tests/test_winterspring.lua',
+ 'addon/AzerothKart/Assets/Tracks/Winterspring/Background1.tga','addon/AzerothKart/Assets/Tracks/Winterspring/Canopy.tga',
+ 'addon/AzerothKart/Assets/Tracks/Winterspring/Preview.tga',
+ 'docs/art/tracks/winterspring.md','docs/art/tracks/winterspring-overview.png','docs/art/tracks/winterspring-review.png',
+ 'docs/art/tracks/winterspring-sources.txt',
  'docs/art/ui/race-screens-review.png',
  'addon/AzerothKart/Assets/Karts/SteamTank.tga','addon/AzerothKart/Assets/Karts/DwarvenBiker.tga',
  'addon/AzerothKart/Assets/Karts/GryphonRider.tga','addon/AzerothKart/Assets/Karts/Gyrocopter.tga',
@@ -226,7 +231,7 @@ for file in [ROOT/'README.md', *sorted((ROOT/'docs').rglob('*.md')), *sorted((RO
 # name must cover every file its generated sources list says the pictures use.
 for sheet,listing in (('warsong-gulch.md','warsong_gulch-sources.txt'),('arathi-basin.md','arathi_basin-sources.txt'),
   ('alterac-valley.md','alterac_valley-sources.txt'),('felwood.md','felwood-sources.txt'),
-  ('mount-hyjal.md','mount_hyjal-sources.txt')):
+  ('mount-hyjal.md','mount_hyjal-sources.txt'),('winterspring.md','winterspring-sources.txt')):
  tracks=ROOT/'docs'/'art'/'tracks'
  if not (tracks/sheet).is_file() or not (tracks/listing).is_file(): continue  # reported above as missing
  patterns=[re.compile(p,re.I) for p in re.findall(r'wc3casc\.py %W3% extract "([^"]+)" WC3',(tracks/sheet).read_text('utf-8'))]

@@ -1,5 +1,19 @@
 # Implemented simulation and rendering contracts
 
+## Winterspring, the third zone run; the canopy drawn from the north down (Claude, `claude/front-page`, 2026-12-22)
+
+The owner: "get started on Winterspring ... Add it at the top of Joruney to hyjal in the map selection." [The course](art/tracks/winterspring.md). It is a zone run by the contract two sections below, which holds for it. Offline tests only; nothing of it is run in the client.
+
+- **`Zones.winterspring`:** `open`, `laps` 1, `fullSpeedToWalls`, `roadRadius` and `wallRadius` 112, six `narrows` (a bridge of rock at 66, five tunnels at 72), no `solids`, no `iceMap`, 3840 × 8192, a `grassMap` of 480 × 1024 cells, twenty-one `tiles`, a `canopy` of 1024 × 2048. Its gates are the first passed southwards (`ny=-1`); `Circuit` and `Checkpoints` always took them.
+- **`Courses`:** `winterspring`, `cup="hyjal"`, listed **before** `felwood` (the cup's first, as he asked); `geometry="circuit"`, `source="Zones"`, `laps=1`, rough ground as Mount Hyjal's; flat Physics12. `Courses.next` steps `alterac_valley`, `winterspring`, `felwood`, `mount_hyjal`, `mirage_raceway`. A course's place in the list is not on the wire or in a saved record.
+- **Wire, appended:** `RaceProtocol` track code `H`; `RoomProtocol.TRACKS[17] = "winterspring"`; `PeerSession` admits it. An older client refuses both; no other code moves.
+- **Scores:** not carried by the exchange (`ScoreSync.Carries("winterspring")` is false): its board is the saved one, `unshared`, as the other two's.
+- **A canopy may hold the rock over a tunnel.** Five of its entries are roofs: the ground point is the middle of the way under them, the picture hides that way from mouth to mouth, and it fades as a crown does. The way inside is in the ground's picture. Another racer in a tunnel the player is not in is hidden by it.
+- **The canopy's drawing order (`UI.lua`, all three zone runs):** `layoutCanopy` ranks a course's trees by their ground points from the north down (`UI.canopyRank`); each frame `placeCanopy` gives the trees whose pictures the window touches the pool's textures in that order, so the later texture, drawn over the earlier, is the one nearer the viewer. Before, a tree kept one texture by its number along the road, which put a tree behind over a tree in front wherever the road did not run north. The pool is still twenty-four; the rule that no two trees twenty-four apart may show together is gone, and what the data must keep is that never more than twenty-four show at once (`tests/zone_checks.lua`: nine here).
+- **Budget:** unchanged, 137 / 307 / 297.
+- **Release package:** 109 of 110 track backgrounds become BLP, and the package's `Courses.lua` differs in 20 names.
+- **Generators:** `zone_paint.py`'s burrows, causeways and chasms, lights inside a tunnel, drifts over the road, and a canopy sheet packed by trying orders; `battleground_paint.py`'s share of packed snow and burnt road; `battleground_sprint.py`'s southward gates, each taken where the road crosses its line the gate's way; `city_meshes.py`'s `spine_arch`. Each is off unless a layout asks for it.
+
 ## Release metadata for 1.1.0 (Claude, `claude/front-page`, 2026-12-22)
 
 - **Both TOCs:** `## Version: 1.1.0`, equal to `AK.version` in `Core.lua`; `## Interface: 16001, 16002`, the one line in both, which `validate_project.py` holds exactly and `publish_release.py` reads as CurseForge's game versions 1.60.1 and 1.60.2.
@@ -49,7 +63,7 @@ The owner: "Alright, lets make some maps. Start with Felwood. Bottom to top." An
 
 - `Presentation.canopyCrop(view, canopy, tree)` → where the tree's picture shows on the canvas and its crop of the atlas, as `atlasCrop`'s eight values; nil off the canvas. `Presentation.atlasCrop` takes the atlas' height as an optional last argument where it is not square.
 - `Presentation.canopyAlpha(canopy, tree, x, y)` → its opacity for the player's kart there: 1 clear of the crown (the ellipse its picture fills), `CANOPY_FADED` (0.3) under its middle, evenly between.
-- `UI.canopyTextures`: a pool of twenty-four textures at the roofs' sublevel, created with the window. A tree uses the same one whenever it shows (its number along the road, counted round the pool), so no two that show together may be twenty-four apart: `test_felwood` checks it all along the road. On a course with a canopy the karts and their effects use the draw sublevels of a two-floor course's ground floor. The canopy's picture is loaded with the course's tiles, and a refusal refuses the course as a tile's does.
+- `UI.canopyTextures`: a pool of twenty-four textures at the roofs' sublevel, created with the window. Each frame the trees in view take them in order from the north down (since the third zone run, above; until then a tree kept one by its number along the road). On a course with a canopy the karts and their effects use the draw sublevels of a two-floor course's ground floor; on every other the pool is hidden. The canopy's picture is loaded with the course's tiles, and a refusal refuses the course as a tile's does.
 - The pool of tiles is forty (four before); `placeTiles` places only those under the camera.
 
 **Budget (shared):** 135 frames / 247 textures / 297 font strings → **137 / 307 / 297**: the fifth cup's tab on the track screen's list and on the board's; thirty-six more pooled tiles and the canopy's twenty-four.

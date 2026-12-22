@@ -147,8 +147,8 @@ class PolicyTests(unittest.TestCase):
 
     def test_only_track_backgrounds_are_candidates(self):
         files, chosen = self.pictures()
-        self.assertEqual(len(files), 137)
-        self.assertEqual(len(chosen), 89)                      # Felwood's 32, Mount Hyjal's 40 and seventeen others
+        self.assertEqual(len(files), 160)
+        self.assertEqual(len(chosen), 110)     # Winterspring's 21, Felwood's 32, Mount Hyjal's 40 and seventeen others
         for name in files:
             self.assertEqual(name in chosen, name.startswith("Assets/Tracks/") and "/Background" in name, name)
         for name in build_release.KEEP_ORIGINAL:
@@ -167,9 +167,9 @@ class PolicyTests(unittest.TestCase):
         source = (ADDON / "Courses.lua").read_text("utf-8")
         converted = [name for name in self.pictures()[1] if name not in build_release.KEEP_ORIGINAL]
         rewritten, counts = build_release.rewrite_courses(source, converted)
-        self.assertEqual(sum(counts.values()), 19)              # Alterac's first tile is named twice
-        self.assertEqual(rewritten.count(".blp"), 19)
-        self.assertEqual(rewritten.count(".tga"), source.count(".tga") - 19)
+        self.assertEqual(sum(counts.values()), 20)              # Alterac's first tile is named twice
+        self.assertEqual(rewritten.count(".blp"), 20)
+        self.assertEqual(rewritten.count(".tga"), source.count(".tga") - 20)
         self.assertIn('"SaltFlats\\\\Background.tga"', rewritten)
         self.assertEqual(rewritten.replace(".blp", ".tga"), source)
         with self.assertRaises(SystemExit):
@@ -177,7 +177,7 @@ class PolicyTests(unittest.TestCase):
         # A zone run's pictures past its first are named after it, so Courses.lua
         # names none of them; they need the first beside them, and only a zone
         # run's pictures are named so.
-        for folder, number in (("Felwood", 32), ("MountHyjal", 40)):
+        for folder, number in (("Winterspring", 21), ("Felwood", 32), ("MountHyjal", 40)):
             zone = [name for name in converted if f"/{folder}/" in name]
             self.assertEqual(len(zone), number)
             self.assertEqual([counts[name] for name in zone if name.endswith("/Background1.tga")], [1])
@@ -232,7 +232,7 @@ class PolicyTests(unittest.TestCase):
         self.assertGreater(before.count("Background"), 20)
         self.assertNotEqual(before, after)
         self.assertEqual(after.replace(".blp", ".tga"), before)
-        self.assertEqual(after.count(".blp"), 91)              # every tile of the zone runs' among them
+        self.assertEqual(after.count(".blp"), 113)              # every tile of the zone runs' among them
 
 
 if __name__ == "__main__":

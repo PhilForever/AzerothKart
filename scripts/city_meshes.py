@@ -1,8 +1,9 @@
 """Procedural scenery models for city, dungeon and zone tracks: what Warcraft
 III has no model for (the Great Forge's Great Anvil and its pumps, the
 Scarlet Armory's training dummies, the World Tree's root over Hyjal's road,
-the light in a raid's door), built from simple solids (boxes, prisms,
-cylinders, tubes) and painted with Warcraft III textures.
+the light in a raid's door, a serpent's spine over Winterspring's road),
+built from simple solids (boxes, prisms, cylinders, tubes) and painted with
+Warcraft III textures.
 
 A mesh is posed like a Warcraft III model for wc3render.render: world-unit
 triangles round its origin on the ground, a stand-in model whose materials
@@ -463,9 +464,39 @@ def raid_door(mesh):
         mesh.face([(0.0, 0.0, tall), a, b], paint, [lit] * 3, [(0.5, 0.5), ua, ub])
 
 
+BONE, BONE_DARK = (196, 182, 150), (142, 126, 100)
+
+
+def spine_arch(mesh):
+    """A great serpent's spine, risen over the road: vertebra on vertebra in
+    an arch across x, a thorn on the back of each, and its ribs, spread to
+    both sides and curved down round what was the snake."""
+    line = _arch(372.0, 150.0, 14.0, n=26, foot=40.0)
+    last = len(line) - 1
+    mesh.tube(line, [13.0 + 5.0 * (1.0 - abs(2.0 * k / last - 1.0)) for k in range(len(line))], 10, BONE_DARK)
+    for k in range(1, last):
+        (ax, ay, az), (x, y, z), (bx, by, bz) = line[k - 1], line[k], line[k + 1]
+        dx, dz = bx - ax, bz - az
+        size = sqrt(dx * dx + dz * dz)
+        ux, uz = dx / size, dz / size                       # along the spine; (-uz, ux) is out of its back
+        big = 0.72 + 0.28 * (1.0 - abs(2.0 * k / last - 1.0))
+        r = 25.0 * big
+        mesh.tube([(x - ux * 6.5, y, z - uz * 6.5), (x - ux * 3.0, y, z - uz * 3.0), (x + ux * 3.0, y, z + uz * 3.0),
+                   (x + ux * 6.5, y, z + uz * 6.5)], [r * 0.7, r, r, r * 0.7], 10, BONE)
+        mesh.tube([(x - uz * q, y, z + ux * q) for q in (r * 0.7, r * 1.5, r * 2.3)], [6.0 * big, 4.4 * big, 0.8], 6, BONE)
+        if z < 92.0:                                       # none so low that a kart would meet it
+            continue
+        for side in (1.0, -1.0):
+            rib = []
+            for t in (0.0, 0.25, 0.5, 0.75, 1.0):
+                out, down = side * (r * 0.7 + 58.0 * big * t * (1.0 - 0.32 * t)), 52.0 * big * t * t
+                rib.append((x + uz * (down + 4.0), y + out, z - ux * (down + 4.0)))
+            mesh.tube(rib, [6.4 * big, 6.0 * big, 5.2 * big, 3.8 * big, 1.4], 6, BONE)
+
+
 MESHES = {"great_anvil": great_anvil, "great_pump": great_pump, "pump": pump,
           "training_dummy": training_dummy, "sack_dummy": sack_dummy,
-          "root_arch": root_arch, "raid_door": raid_door}
+          "root_arch": root_arch, "raid_door": raid_door, "spine_arch": spine_arch}
 
 
 def build(name, yaw=270, scale=1.0, wc3=None, limit=None):

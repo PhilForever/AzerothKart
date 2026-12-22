@@ -13,8 +13,9 @@ assert(P.VERSION == 1 and P.PREFIX == "AZKROOM1" and #P.PREFIX <= 16 and P.MAX_R
 for _, course in ipairs(Courses.LIST) do
     if not course.soon then assert(P.knowsTrack(course.id), course.id) end
 end
-assert(#P.TRACKS == 16 and P.TRACKS[1] == "mirage_raceway" and P.TRACKS[14] == "alterac_valley"
-    and P.TRACKS[15] == "felwood" and P.TRACKS[16] == "mount_hyjal", "a new course takes the next code; none moves")
+assert(#P.TRACKS == 17 and P.TRACKS[1] == "mirage_raceway" and P.TRACKS[14] == "alterac_valley"
+    and P.TRACKS[15] == "felwood" and P.TRACKS[16] == "mount_hyjal"
+    and P.TRACKS[17] == "winterspring", "a new course takes the next code; none moves")
 for _, id in ipairs(AK.RaceGrid.KART_IDS) do assert(P.knowsKart(id) and Physics.GetHandling(id), id) end
 assert(P.knowsKart("basic") and not P.knowsKart("no_such_kart") and not P.knowsTrack("test_oval"))
 assert(#P.KARTS <= 36 and #P.TRACKS < 36)

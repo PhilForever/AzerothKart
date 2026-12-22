@@ -3917,7 +3917,7 @@ withMock({schemaVersion=1,preferences={version=1,track="test_oval",futureField="
     local ids={"mirage_raceway","stormwind_city","ironforge_gp","darnassus_canopy",
         "orgrimmar_canyon","thunder_bluff_skyway","undercity_slime","scarlet_graveyard",
         "scarlet_library","scarlet_armory","scarlet_cathedral","warsong_gulch","arathi_basin","alterac_valley",
-        "felwood","mount_hyjal"}
+        "winterspring","felwood","mount_hyjal"}
     local offered,readyCalls="test_oval",0
     AK.SessionTransport={GetView=function()
         return {liveMode=true,canSetReady=true,transportBusy=false,offer={trackId=offered},session="MAP001"}
@@ -3987,7 +3987,7 @@ for _,failure in ipairs({"false","nil","throws","camera"}) do
     end,nil,nil,true)
 end
 
-originalPrint("test_ui production catalogue: sixteen multiplayer courses, real Mirage default/scenery, retired-save preservation, layered/sprint Ready and asset-failure Start guard PASS (137/307/297 pool)")
+originalPrint("test_ui production catalogue: seventeen multiplayer courses, real Mirage default/scenery, retired-save preservation, layered/sprint Ready and asset-failure Start guard PASS (137/307/297 pool)")
 
 -- Registered Warsong rendering (version 3). Its two covers, the ground over
 -- each tunnel, crop from Roofs.tga as the camera moves and fade as the
@@ -4424,11 +4424,35 @@ withMock(nil,false,function(env,UI)
         and UI.mirageBackground.point[4]==0 and UI.mirageBackground.point[5]==0,
         "back on Mirage its picture fills the canvas again")
     for _,piece in ipairs(UI.tileTextures) do assert(not piece:IsShown(),"no tile shows on Mirage") end
-    -- The zone runs (Felwood, Mount Hyjal): their pictures are boxes of the
-    -- zone side by side as well as one above another, and only those the
-    -- camera is over show.
+    -- The zone runs (Winterspring, Felwood, Mount Hyjal): their pictures are
+    -- boxes of the zone side by side as well as one above another, and only
+    -- those the camera is over show. What stands over each road (`over`), and
+    -- how many trees to a place its canopy shows at least (`trees`): few in
+    -- Winterspring's gorge.
     local function near(a,b) return math.abs(a-b)<1e-6 end
-    for _,zone in ipairs({"mount_hyjal","felwood"}) do
+    -- The trees whose picture the camera touches, from the north down (what
+    -- stands farther south is drawn over what stands behind it), and the
+    -- pooled texture each has: the first the first tree's, and so on.
+    local function inView(canopy)
+        local view=UI.view
+        local left,bottom=-view.offsetX/view.scale,-view.offsetY/view.scale
+        local right,top=left+800/1.5,bottom+480/1.5
+        local list,pieces={},{}
+        for number,tree in ipairs(canopy.trees) do
+            local cell=canopy.cells[tree[1]]
+            local x0,y1=tree[2]-cell.ox,tree[3]+cell.oy
+            if x0<right-1e-6 and x0+cell.w>left+1e-6 and y1>bottom+1e-6 and y1-cell.h<top-1e-6 then list[#list+1]=number end
+        end
+        table.sort(list,function(a,b)
+            local ya,yb=canopy.trees[a][3],canopy.trees[b][3]
+            if ya~=yb then return ya>yb end
+            return a<b
+        end)
+        for slot,number in ipairs(list) do pieces[number]=UI.canopyTextures[slot] end
+        return list,pieces,left,bottom
+    end
+    local expected={mount_hyjal={over=4,trees=3,whole=10},winterspring={over=10,trees=1.5,whole=2},felwood={over=0,trees=3,whole=10}}
+    for _,zone in ipairs({"mount_hyjal","winterspring","felwood"}) do
         local entry=AK.Courses.get(zone)
         local tiles,canopy=entry.tiles,entry.canopy
         assert(#tiles>8 and #tiles<=#UI.tileTextures+1 and #UI.tileTextures==39 and #UI.canopyTextures==24,
@@ -4452,7 +4476,8 @@ withMock(nil,false,function(env,UI)
         -- At places along the road, facing either way: every texel of the window
         -- is a picture's, each texel once, and exactly the pictures under the
         -- camera show; the trees shown are those whose picture the camera
-        -- touches, each over its own ground point, one texel to the unit.
+        -- touches, each over its own ground point, one texel to the unit,
+        -- those farther south over those behind them.
         local places,trees,whole,faded=0,0,0,0
         local line=AK.Zones[zone].centerline
         for index=16,#line-1,37 do
@@ -4475,46 +4500,51 @@ withMock(nil,false,function(env,UI)
                 end
             end
             assert(math.abs(area-800*480)<1e-3,"the pictures fill the window, none over another: "..area)
-            local wanted,shownNow=0,0
-            for number,tree in ipairs(canopy.trees) do
+            local wanted,pieces=inView(canopy)
+            assert(#wanted<=#UI.canopyTextures,"the pool holds every tree in view")
+            for _,number in ipairs(wanted) do
+                local tree,piece=canopy.trees[number],pieces[number]
                 local cell=canopy.cells[tree[1]]
                 local x0,y1=tree[2]-cell.ox,tree[3]+cell.oy
-                if x0<right-1e-6 and x0+cell.w>left+1e-6 and y1>bottom+1e-6 and y1-cell.h<top-1e-6 then
-                    wanted=wanted+1
-                    local piece=UI.canopyTextures[24-(number-1)%24]
-                    assert(piece:IsShown(),"tree "..number.." shows")
-                    local l,r,t,b=(table.unpack or unpack)(piece.texCoords)
-                    assert(near(left+piece.point[4]/1.5-x0,l*canopy.width-cell.x)
-                        and near(y1-bottom-(piece.point[5]+piece.height)/1.5,t*canopy.height-cell.y)
-                        and near(piece.width/1.5,(r-l)*canopy.width) and near(piece.height/1.5,(b-t)*canopy.height),
-                        "tree "..number.." is drawn over its own ground point from its kind's cell")
-                    assert(piece.alpha==AK.Presentation.canopyAlpha(canopy,tree,line[index].x,line[index].y),"at its opacity")
-                    if piece.alpha==1 then whole=whole+1 else faded=faded+1 end
-                end
+                assert(piece:IsShown(),"tree "..number.." shows")
+                local l,r,t,b=(table.unpack or unpack)(piece.texCoords)
+                assert(near(left+piece.point[4]/1.5-x0,l*canopy.width-cell.x)
+                    and near(y1-bottom-(piece.point[5]+piece.height)/1.5,t*canopy.height-cell.y)
+                    and near(piece.width/1.5,(r-l)*canopy.width) and near(piece.height/1.5,(b-t)*canopy.height),
+                    "tree "..number.." is drawn over its own ground point from its kind's cell")
+                assert(piece.alpha==AK.Presentation.canopyAlpha(canopy,tree,line[index].x,line[index].y),"at its opacity")
+                if piece.alpha==1 then whole=whole+1 else faded=faded+1 end
             end
-            for _,piece in ipairs(UI.canopyTextures) do if piece:IsShown() then shownNow=shownNow+1 end end
-            assert(shownNow==wanted,"and no other tree does: "..shownNow.." of "..wanted)
-            places,trees=places+1,trees+wanted
+            for slot,piece in ipairs(UI.canopyTextures) do
+                assert(piece:IsShown()==(slot<=#wanted),"and no other tree does: texture "..slot.." of "..#wanted)
+            end
+            places,trees=places+1,trees+#wanted
         end
-        assert(places>20 and trees>=3*places and whole>10*faded,
+        assert(places>=18 and trees>=expected[zone].trees*places and whole>expected[zone].whole*faded,
             ("down %s's road %d trees at %d places, %d of them faded"):format(zone,trees,places,faded))
-        if zone=="mount_hyjal" then
-            -- What spans the road is whole as the kart comes to it and lets
-            -- the kart be seen under it.
+        do
+            -- What spans the road (Mount Hyjal's tunnel mouth, rock arch and
+            -- two roots; Winterspring's banner, arches, spine and the rock over
+            -- its five tunnels) is whole as the kart comes to it and lets the
+            -- kart be seen under it.
             local over={}
             for number,tree in ipairs(canopy.trees) do
                 if UI.track.surfaceAt(tree[2],tree[3])=="road" then over[#over+1]=number end
             end
-            assert(#over==4,"the tunnel's mouth, the rock arch and two roots: "..#over)
+            assert(#over==expected[zone].over,zone..": "..#over.." things over the road")
             for _,number in ipairs(over) do
                 local tree=canopy.trees[number]
                 local cell=canopy.cells[tree[1]]
-                local piece=UI.canopyTextures[24-(number-1)%24]
-                drawAt(tree[2],tree[3]+cell.oy-cell.h/2)
-                assert(piece:IsShown() and math.abs(piece.alpha-AK.Presentation.CANOPY_FADED)<0.05,
-                    "under it the kart shows: "..piece.alpha)
-                drawAt(tree[2],tree[3]+cell.oy-cell.h-40)
-                assert(piece:IsShown() and piece.alpha==1,"and from the road before it, it is whole")
+                local function drawn(y)
+                    drawAt(tree[2],y)
+                    local _,pieces=inView(canopy)
+                    assert(pieces[number]:IsShown(),"what stands over the road shows")
+                    return pieces[number].alpha
+                end
+                local under=drawn(tree[3]+cell.oy-cell.h/2)
+                assert(math.abs(under-AK.Presentation.CANOPY_FADED)<0.05,"under it the kart shows: "..under)
+                assert(drawn(tree[3]+cell.oy-cell.h-40)==1,"and from the road south of it, it is whole")
+                assert(drawn(tree[3]+cell.oy+40)==1,"and from the road north of it")
             end
         end
         UI.Stop(zone.."'s scenery checked")
@@ -4526,9 +4556,9 @@ withMock(nil,false,function(env,UI)
     -- Under a tree's crown it fades to let the kart be seen; clear of it, it is whole again.
     local under=canopy.trees[40]
     local cell=canopy.cells[under[1]]
-    local piece=UI.canopyTextures[24-39%24]
     drawAt(under[2]-cell.ox+cell.w/2,under[3]+cell.oy-cell.h/2)
-    assert(piece:IsShown() and math.abs(piece.alpha-AK.Presentation.CANOPY_FADED)<1e-9,"a crown over the kart fades")
+    local _,pieces=inView(canopy)
+    assert(pieces[40]:IsShown() and math.abs(pieces[40].alpha-AK.Presentation.CANOPY_FADED)<1e-9,"a crown over the kart fades")
     UI.Stop("Felwood's scenery checked")
     -- One of its pictures, or its canopy's, refused when it has to be loaded
     -- again (the pool holding Alterac Valley's in between): Felwood is

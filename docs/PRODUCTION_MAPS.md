@@ -33,16 +33,18 @@ No eight-player implementation or capacity acceptance is claimed.
 | Alterac Valley (`alterac_valley`) | 2 | E |
 | Felwood (`felwood`) | 1 | F |
 | Mount Hyjal (`mount_hyjal`) | 1 | G |
+| Winterspring (`winterspring`) | 1 | H |
 
-**Felwood and Mount Hyjal (2026-12-22, after 1.0.0)** are the fifteenth and
-sixteenth courses and a fifth cup, the Road to Hyjal: zone runs from
-`Zones.lua`, one ordered run each, flat Physics12
-([Felwood](art/tracks/felwood.md), [Mount Hyjal](art/tracks/mount-hyjal.md)).
+**Felwood and Mount Hyjal (in 1.1.0) and Winterspring (after it)** are the
+fifteenth to seventeenth courses and a fifth cup, the Road to Hyjal, listed
+Winterspring, Felwood, Mount Hyjal: zone runs from `Zones.lua`, one ordered run
+each, flat Physics12 ([Winterspring](art/tracks/winterspring.md),
+[Felwood](art/tracks/felwood.md), [Mount Hyjal](art/tracks/mount-hyjal.md)).
 They are in solo, Highscores, the two-peer lobby and party rooms. Two things
 differ from the fourteen: their boards are saved and shown on the player's own
-computer and are **not** in the score exchange (below), and a client still on
-1.0.0 reads neither an invitation to one of them nor a party room's notices
-while it is chosen.
+computer and are **not** in the score exchange (below), and a client on a
+version from before one of them reads neither an invitation to it nor a party
+room's notices while it is chosen.
 
 The fourteen earlier courses are available in solo, Highscores and the two-peer lobby
 (owner direction,2026-10-27). Circuits use three laps; the four Scarlet dungeons and Alterac Valley
@@ -85,8 +87,8 @@ including retired O=0. Existing codes stay stable; Arathi code B is retained; Al
 154 bytes including prefix and maximum legal NEW/ROW is150; the native158-byte
 ceiling remains. The prior fourteen-slot HELLO cannot complete catch-up with
 this build, so both peers need to update. Existing scores remain saved without
-migration. [Exact bounds](AUTOMATIC_SCORES.md#implementation). Felwood and
-Mount Hyjal are not among them: the fifteen slots are full, a 1.0.0 client refuses any other count,
+migration. [Exact bounds](AUTOMATIC_SCORES.md#implementation). The Road to
+Hyjal's three are not among them: the fifteen slots are full, a 1.0.0 client refuses any other count,
 and a different catalogue would end the exchange between 1.0.0 and later
 builds. `ScoreSync.Carries(trackId)` names the fourteen; the greeting's
 catalogue hash is still 1.0.0's (`98CE7E58`, pinned in `test_score_sharing`). The server-store

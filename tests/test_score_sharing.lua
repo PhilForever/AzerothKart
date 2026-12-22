@@ -254,16 +254,16 @@ do
     for _,course in ipairs(owner.namespace.Courses.LIST) do
         if owner.namespace.Courses.available(course.id) then ids[#ids+1]=course.id end
     end
-    assert(#ids==16 and ids[15]=="felwood" and ids[16]=="mount_hyjal",
-        "sixteen finished courses, including Mount Hyjal, Felwood, Alterac, Arathi and layered Warsong")
+    assert(#ids==17 and ids[15]=="winterspring" and ids[16]=="felwood" and ids[17]=="mount_hyjal",
+        "seventeen finished courses, including Winterspring, Felwood, Mount Hyjal, Alterac, Arathi and layered Warsong")
     -- The exchange carries the fourteen boards its HELLO has slots for.
     -- The Road to Hyjal's times are saved and shown on their owner's board, and stay there.
-    local unshared={felwood=true,mount_hyjal=true}
+    local unshared={winterspring=true,felwood=true,mount_hyjal=true}
     local Carries=owner.namespace.ScoreSync.Carries
     local shared={}
     for _,id in ipairs(ids) do if Carries(id) then shared[#shared+1]=id end end
-    assert(#shared==14 and not Carries("felwood") and not Carries("mount_hyjal") and not Carries("test_oval"),
-        "fourteen boards travel; the Road to Hyjal's two do not")
+    assert(#shared==14 and not Carries("winterspring") and not Carries("felwood") and not Carries("mount_hyjal")
+        and not Carries("test_oval"), "fourteen boards travel; the Road to Hyjal's three do not")
     -- The greeting of the 1.0.0 release (measured from its own files against
     -- this build: the same catalogue hash, each learning the other's rows).
     -- A build that greets otherwise no longer exchanges scores with it:
@@ -303,10 +303,12 @@ do
         for _,id in ipairs(shared) do if #learner:view(id).rows~=1 then return false end end
         return true
     end,90)
-    assert(#owner:view("felwood").rows==1 and owner:view("felwood").rows[1].totalTicks==2015
+    assert(#owner:view("felwood").rows==1 and owner:view("felwood").rows[1].totalTicks==2016
         and #learner:view("felwood").rows==0,"Felwood's time is on its owner's board and nobody else's")
-    assert(#owner:view("mount_hyjal").rows==1 and owner:view("mount_hyjal").rows[1].totalTicks==2016
-        and owner:view("mount_hyjal").unshared==true and #learner:view("mount_hyjal").rows==0,"and so is Mount Hyjal's")
+    for id,ticks in pairs({winterspring=2015,mount_hyjal=2017}) do
+        assert(#owner:view(id).rows==1 and owner:view(id).rows[1].totalTicks==ticks
+            and owner:view(id).unshared==true and #learner:view(id).rows==0,"and so is that of "..id)
+    end
     -- Its board is the saved one, and says so; its finish was placed on it.
     local own=owner:view("felwood")
     assert(own.scope=="local" and own.unshared==true and own.context.trackId=="felwood" and own.context.lapCount==1

@@ -1344,7 +1344,7 @@ do
         assert(K.posts[style.post] and #style.tint == 3, id .. ": a post of the kit and a light")
         styled = styled + 1
     end
-    assert(styled == 16, "every production course has its gates' style")
+    assert(styled == 17, "every production course has its gates' style")
     -- A gate from x 100 to 300 along y 50 (east-west): the posts 12 past each
     -- end, leaning north away from the road.
     local post = K.posts.horde
