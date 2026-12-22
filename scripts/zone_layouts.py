@@ -4,18 +4,19 @@ A zone run is a sprint as Alterac Valley's (battleground_sprint.py: an open
 Circuit.lua course run once, its street the karts' full grip, slower ground
 beyond it), on a zone of the continent instead of a battleground:
 
-- the world is the zone at ONE unit to the yard (a battleground's is three),
-  so a road a zone long fits the pictures a course may have; the survey
-  (scripts/wow_map_survey.py --scale 1 --wide-relief) says so, and the
-  generator and the painter take the scale from it;
-- the road is still a kart's road (52 units either side of its middle) and
-  the scenery still stands as tall as on any course: the zone is drawn as a
-  map the karts drive over, its brooks widened to be seen and its landmarks
-  at their places beside the road;
-- the drivable ground keeps to a corridor either side of the road
-  (`maps.corridor`): a forest has no walls of its own, so beyond the
-  corridor the undergrowth is drawn too thick to drive and the ground is
-  shut; water deeper than `maps.water` yards is no ground either.
+- the world is the zone at three units to the yard, as the battlegrounds: a
+  road a zone long is a long road (the survey, scripts/wow_map_survey.py
+  --scale 3 --grid 8 --wide-relief, says so, and the generator and the
+  painter take the scale from it). The wire carries places up to 11,663
+  units (LiveProtocol.lua, Telemetry.lua), which bounds the world;
+- no picture holds such a world, and most of it is never on the screen: the
+  karts keep to a corridor either side of the road (`maps.corridor`: beyond
+  it the woods are too thick to drive) and the camera to the karts. Only
+  what a camera can show is painted, in pictures of at most 1024 a side
+  (zone_paint.cover);
+- the woods stand up to the road: great trees along both its sides, those
+  whose crowns reach over ground a kart can drive drawn above the karts
+  (`woods.front`: the course's canopy), the rest in the pictures.
 
 World units, bottom-left origin, one texel per unit in the pictures.
 """
@@ -29,6 +30,7 @@ TA = "war3.w3mod:terrainart/"
 D3 = "war3.w3mod:doodads/"
 B3 = "war3.w3mod:buildings/"
 FEL, ASH, LW = TA + "felwood/", TA + "ashenvale/", TA + "lordaeronwinter/"
+NE, DEMON, OTHERB = B3 + "nightelf/", B3 + "demon/", B3 + "other/"
 
 ZONES = []
 
@@ -59,36 +61,52 @@ def _line(route, bridges, approach):
     return line
 
 
-class _Reach:
-    """Distance from a point to a centerline, by a bucket grid."""
+def _spawn(line, x, y):
+    """The grid: the centerline's point nearest (x, y), heading up the road."""
+    start = min(line, key=lambda p: (p[0] - x) ** 2 + (p[1] - y) ** 2)
+    k = line.index(start)
+    return start + (round(atan2(line[k + 1][1] - line[k - 1][1], line[k + 1][0] - line[k - 1][0]), 6),)
 
-    def __init__(self, line, bucket=256):
-        self.line, self.bucket, self.cells = line, bucket, {}
-        for k in range(1, len(line)):
-            (ax, ay), (bx, by) = line[k - 1], line[k]
-            for j in range(int(min(ay, by) // bucket) - 2, int(max(ay, by) // bucket) + 3):
-                for i in range(int(min(ax, bx) // bucket) - 2, int(max(ax, bx) // bucket) + 3):
-                    self.cells.setdefault((i, j), []).append(k)
 
-    def distance(self, x, y):
-        """To the line, or 1e9 more than two buckets from it."""
-        best = None
-        for k in self.cells.get((int(x // self.bucket), int(y // self.bucket)), ()):
-            (ax, ay), (bx, by) = self.line[k - 1], self.line[k]
-            dx, dy = bx - ax, by - ay
-            length = dx * dx + dy * dy
-            t = 0.0 if length == 0 else max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / length))
-            d = (ax + dx * t - x) ** 2 + (ay + dy * t - y) ** 2
-            if best is None or d < best:
-                best = d
-        return sqrt(best) if best is not None else 1e9
+def _beside(line, x, y, lane):
+    """The place `lane` units from the `line`'s middle, straight out from its
+    point nearest (x, y) on (x, y)'s own side (a place too far from the road
+    to be seen from it, brought beside it), and the way out."""
+    best = None
+    for k in range(1, len(line)):
+        (ax, ay), (bx, by) = line[k - 1], line[k]
+        dx, dy = bx - ax, by - ay
+        length = dx * dx + dy * dy
+        t = 0.0 if length == 0 else max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / length))
+        px, py = ax + dx * t, ay + dy * t
+        d = (px - x) ** 2 + (py - y) ** 2
+        if best is None or d < best[0]:
+            best = (d, px, py)
+    d, px, py = best
+    d = sqrt(d) or 1.0
+    ux, uy = (x - px) / d, (y - py) / d
+    return int(round(px + ux * lane)), int(round(py + uy * lane)), (round(ux, 4), round(uy, 4))
+
+
+def _landmark(model, x, y, scale, yaw=270, sequence="Stand", name=None, glow=None, **kw):
+    """A place's building: it stands where it is put, in the karts' way.
+    `glow`: a pool of light round its foot (how far, its colour)."""
+    item = prop(model, x, y, yaw=yaw, scale=scale, sequence=sequence, name=name, **kw)
+    if glow:
+        item["glow"] = glow
+    item["blocks_karts"] = "plan"
+    item["building"] = True
+    return item
 
 
 # ---------------------------------------------------------------------------
 # Felwood: from the Ashenvale border to Timbermaw Hold.
 #
 # The owner (2026-12-21): "Alright, lets make some maps. Start with Felwood.
-# Bottom to top." The zone's one road, south to north: in from Ashenvale's
+# Bottom to top." And of its first picture, the zone at one unit to the yard
+# (2026-12-22): "Nah, felwood road should be long. Trees big. It's literally
+# the deep dark woods and the road through is long". The zone's one road,
+# south to north, as long as it is in the game: in from Ashenvale's
 # Nightsong Woods, past Morlos'Aran and the Emerald Sanctuary, over the
 # stream below the Ruins of Constellas, north under Jaedenar, over the
 # Bloodvenom River at its falls, round Shatter Scar Vale, east through
@@ -96,69 +114,64 @@ class _Reach:
 #
 # Measured from the owner's WoW Forever client (felwood_survey.json: the
 # Kalimdor map's tiles 31-37 x 17-26, build 1.60.1.71542): a placement at
-# (px, pz) yards stands at X = px - 17394, Y = 14034 - pz, over 2048 x 4096
-# units. The route is the client's road (its felwoodroad texture) traced over
-# the survey by least cost from the world's south edge to the hold, evened,
-# and cut into control points a hundred units apart.
-FW_SIZE = (2048, 4096)
-FW_ORIGIN = (17394.0, 14034.0)
+# (px, pz) yards stands at X = (px - 17544) * 3, Y = (13939 - pz) * 3, over
+# 5248 x 11392 units. The route is the client's road (its felwoodroad
+# texture) traced over the survey by least cost, evened, and cut into
+# control points 160 units apart, its two sharpest corners rounded.
+FW_SIZE = (5248, 11392)
+FW_ORIGIN = (17544.0, 13939.0)
 FW_ROUTE = [
     # In from Ashenvale (Nightsong Woods), north past Morlos'Aran.
-    (1449, 31), (1407, 122), (1330, 187), (1247, 238), (1197, 322), (1190, 422), (1189, 522), (1172, 622),
-    (1142, 714),
+    (3783, 67), (3677, 184), (3541, 268), (3402, 347), (3272, 440), (3170, 563), (3134, 717), (3125, 877),
+    (3123, 1036), (3110, 1196), (3117, 1356), (3104, 1515), (3031, 1656), (3014, 1814), (2912, 1936), (2799, 2049),
     # West past the Emerald Sanctuary, Deadwood Village to the south.
-    (1073, 788), (994, 846), (902, 883), (802, 885), (748, 958), (703, 1048), (633, 1122),
+    (2686, 2162), (2553, 2247), (2407, 2313), (2258, 2364), (2098, 2376), (1956, 2392), (1850, 2468), (1796, 2606),
+    (1732, 2752), (1641, 2880), (1528, 2994), (1420, 3112), (1310, 3228),
     # Over the stream, north below the Ruins of Constellas.
-    (565, 1194), (524, 1282), (523, 1382), (522, 1482), (492, 1578), (453, 1666),
+    (1203, 3343), (1138, 3438), (1124, 3560), (1122, 3681), (1124, 3801), (1122, 3961), (1112, 4119), (1100, 4278),
+    (1044, 4414), (959, 4550), (914, 4701),
     # Under Jaedenar.
-    (420, 1762), (415, 1862), (420, 1962), (423, 2058),
+    (863, 4850), (808, 5000), (800, 5159), (796, 5319), (796, 5478), (815, 5637), (828, 5796), (808, 5955),
+    (782, 6114), (734, 6254),
     # Over the Bloodvenom River at its falls, round Shatter Scar Vale.
-    (404, 2157), (389, 2254), (345, 2342), (289, 2422), (261, 2518), (261, 2618), (310, 2706), (333, 2802),
-    (357, 2902), (382, 2998), (389, 3098),
+    (718, 6390), (708, 6530), (617, 6700), (516, 6825), (419, 6950), (374, 7106), (336, 7254), (322, 7414),
+    (340, 7573), (410, 7709), (485, 7846), (529, 8002), (562, 8158), (602, 8310), (632, 8469), (672, 8622),
+    (708, 8777), (724, 8930), (754, 9078), (838, 9200),
     # East through Jadefire Run and Irontree Woods.
-    (427, 3180), (522, 3211), (618, 3237), (681, 3310), (729, 3398), (790, 3474), (870, 3537), (958, 3578),
-    (1058, 3589), (1154, 3610), (1246, 3569), (1338, 3524), (1422, 3481),
+    (950, 9282), (1080, 9336), (1223, 9372), (1369, 9414), (1493, 9502), (1583, 9635), (1642, 9778), (1735, 9909),
+    (1830, 10039), (1939, 10155), (2059, 10258), (2192, 10345), (2332, 10421), (2483, 10460), (2642, 10476),
+    (2796, 10504), (2946, 10541), (3102, 10522), (3244, 10449), (3386, 10376), (3525, 10306), (3659, 10219),
+    (3800, 10170), (3959, 10166), (4116, 10183), (4273, 10210), (4421, 10253),
     # Past Felpaw Village, north to Timbermaw Hold.
-    (1522, 3489), (1618, 3514), (1717, 3524), (1755, 3606), (1754, 3706), (1784, 3793),
+    (4569, 10285), (4690, 10340), (4774, 10440), (4806, 10574), (4816, 10733), (4818, 10892), (4836, 11048),
 ]
 # The two bridges (the client's darkshorebridge01 at each): the deck from
 # bank to bank, straight, walled at FW_BRIDGE_RADIUS and FW_APPROACH beyond.
-# The brooks under them are a few yards wide: drawn wider (`water.grow`).
 FW_BRIDGE_RADIUS = 42
 FW_APPROACH = 24
-FW_BRIDGES = [("Constellas bridge", (560, 1202), (526, 1274)),
-              ("Bloodvenom bridge", (399, 2199), (380, 2276))]
-# The karts' full grip, as Alterac Valley's: the road and three kart
-# lengths beyond its edge. The ground is drivable (slow) out to the
-# corridor's edge; beyond it the undergrowth shuts it.
+FW_BRIDGES = [("Constellas bridge", (1196, 3351), (1140, 3424)),
+              ("Bloodvenom bridge", (717, 6412), (711, 6508))]
+# The road is a road's width (52 either side of its middle) and the karts
+# hold their full grip two kart lengths beyond it; between the trunks beyond
+# that the ground is slow, and past the corridor the woods shut it.
 FW_ROAD_HALF = 52
-FW_MARGIN = 93
-FW_GRIP = FW_ROAD_HALF + FW_MARGIN
-FW_CORRIDOR = 300
+FW_GRIP = FW_ROAD_HALF + 60
+FW_CORRIDOR = 176
 
 FELWOOD_LINE = _line(FW_ROUTE, FW_BRIDGES, FW_APPROACH)
-_FW_REACH = _Reach(FELWOOD_LINE)
-
-
 # The gates, in the course's order, each a straight cut across the corridor
 # near a place (battleground_sprint.sprint_gates): ("y", Y) crossed
 # northwards, ("x", X) westwards, ("x+", X) eastwards. The last is the finish.
 FW_GATES = [
-    ("Emerald Sanctuary", "x", 900),
-    ("Ruins of Constellas", "y", 1400),
-    ("Jaedenar", "y", 1820),
-    ("Bloodvenom Falls", "y", 2330),
-    ("Shatter Scar Vale", "y", 2700),
-    ("Jadefire Run", "x+", 560),
-    ("Irontree Woods", "x+", 1150),
-    ("Timbermaw Hold", "y", 3733),
+    ("Emerald Sanctuary", "x", 2330),
+    ("Ruins of Constellas", "y", 3960),
+    ("Jaedenar", "y", 5240),
+    ("Bloodvenom Falls", "y", 6640),
+    ("Shatter Scar Vale", "y", 8080),
+    ("Jadefire Run", "x+", 1150),
+    ("Irontree Woods", "x+", 3010),
+    ("Timbermaw Hold", "y", 10900),
 ]
-# The grid: on the road in Nightsong Woods, a quarter of a thousand units in,
-# heading up the road (north-west).
-_FW_START = min(FELWOOD_LINE, key=lambda p: (p[0] - 1287) ** 2 + (p[1] - 211) ** 2)
-_k = FELWOOD_LINE.index(_FW_START)
-FW_SPAWN = _FW_START + (round(atan2(FELWOOD_LINE[_k + 1][1] - FELWOOD_LINE[_k - 1][1],
-                                    FELWOOD_LINE[_k + 1][0] - FELWOOD_LINE[_k - 1][0]), 6),)
 
 FELWOOD = {
     "id": "felwood",
@@ -174,7 +187,7 @@ FELWOOD = {
                  "to": round(_open_arc(FELWOOD_LINE, *b) + FW_APPROACH, 1), "wall_radius": FW_BRIDGE_RADIUS}
                 for name, a, b in FW_BRIDGES],
     "gate_cuts": FW_GATES,
-    "spawn": FW_SPAWN,
+    "spawn": _spawn(FELWOOD_LINE, 3541, 268),
     "solids": [],
     "full_speed_to_walls": True,
     "road_radius": FW_GRIP, "wall_radius": FW_GRIP,
@@ -186,11 +199,11 @@ FELWOOD = {
 # `smooth` times), under water `water` yards deep, on a landmark's or a
 # rock's plan or a tree's trunk, and beyond the `corridor`; the street's
 # grip is always open. No ice.
-FELWOOD["maps"] = {"cell": 8, "steep": 1.1, "smooth": 2, "trunk": 7, "corridor": FW_CORRIDOR, "water": 1.5}
+FELWOOD["maps"] = {"cell": 8, "steep": 1.1, "smooth": 1, "trunk": 14, "corridor": FW_CORRIDOR, "water": 1.5}
 ZONES.append(FELWOOD)
 
 # ---------------------------------------------------------------------------
-# Felwood's painting (battleground_paint.build_sprint).
+# Felwood's painting (zone_paint.py).
 #
 # The ground is the zone's own, each of the client's textures as a Warcraft
 # III tile: Felwood's sick earth as Felwood's grass turned olive, its orange
@@ -261,195 +274,169 @@ FELWOOD.update({
                      32: "war3.w3mod:replaceabletextures/ashenvaletree/felwoodtree.dds",
                      34: "war3.w3mod:replaceabletextures/northrendtree/northtree.dds"},
     "ground": FW_GROUND,
-    "relief": {"light": (-0.5, 0.6, 0.62), "exaggerate": 1.3, "ambient": 0.5, "smooth": 2, "height_tint": 0.1,
+    "relief": {"light": (-0.5, 0.6, 0.62), "exaggerate": 1.3, "ambient": 0.5, "smooth": 1, "height_tint": 0.1,
                "occlusion": {"step": 4, "reach": 96, "strength": 0.45}},
-    "cliffs": {"from": 0.95, "full": 1.6, "smooth": 1, "strata": 0.55, "light": (-0.6, 0.8, 0.95),
+    "cliffs": {"from": 0.95, "full": 1.6, "smooth": 1, "strata": 1.6, "light": (-0.6, 0.8, 0.95),
                "face": (FEL + "felwood_cliff0.dds", (0, 0, 192, 63), (1.55, 1.45, 1.25, 0.4)),
                "flatten": 0.3, "dark": 0.34, "bright": 0.9, "brink": (150, 158, 96), "lip": 0.5, "foot": 0.45,
                "shadow": (16, 0.42)},
-    # The street: a pale dirt road down its middle, trodden earth out to the
-    # grip's edge, both in their tiles' plain variations, the relief's light
-    # on them evened (`flatten` of 256: the valley's sides are steep under
-    # it). A bridge: a deck of planks (a dirt tile browned, a joint every 8
-    # units), wooden rails, and the brook it spans drawn from bank to bank
-    # the corridor wide (`river`: how far inside the shut band its banks lie,
-    # their shallows, how far they wander and how its ends thin out;
-    # battleground_sprint shuts the band to karts).
+    # The street: a dirt road down its middle in its tile's plain
+    # variations, the relief's light on it evened (`flatten` of 256: the
+    # valley's sides are steep under it), and the forest's own floor out to
+    # the grip's edge. A bridge: a deck of planks (a dirt tile browned, a
+    # joint every 8 units), wooden rails, and the brook it spans from bank to
+    # bank the corridor wide (`river`: how far inside the shut band its banks
+    # lie, how deep it is, over how much its ends run out; the band is shut
+    # to karts, battleground_sprint.sprint_maps).
     # `thicket`: beyond the corridor the ground goes under dark undergrowth
     # (a tile, how dark, over how many units), ragged.
     "course": {
-        "road": {"tile": FEL + "felwood_dirt.dds", "shade": (2.45, 2.1, 1.55, 0.3), "variations": _PLAIN},
-        "packed": {"tile": FEL + "felwood_dirtrough.dds", "shade": (1.75, 1.5, 0.95, 0.45), "variations": _PLAIN},
+        "road": {"tile": FEL + "felwood_dirt.dds", "shade": (2.3, 1.96, 1.42, 0.35), "variations": _PLAIN},
+        "packed": None,                           # the verge: the forest's own floor
         "deck": {"tile": FEL + "felwood_dirt.dds", "shade": (2.2, 1.55, 0.95, 0.45), "variations": _PLAIN,
                  "planks": (8, 172)},
         "bridge": {"half": 50, "parapet": 6, "post": 32, "height": 8, "post_height": 13, "shadow": (18, 0.6),
-                   "wing": FW_CORRIDOR + 28, "wing_height": 6, "depth": (12, 60),
-                   "river": {"inset": 14, "bank": 12, "wobble": 5, "fade": 44}},
-        "thicket": {"tile": FEL + "felwood_vines.dds", "shade": (0.62, 0.7, 0.46, 0.7), "from": FW_CORRIDOR - 8,
-                    "over": 36, "strength": 0.86},
+                   "wing": FW_CORRIDOR + 60, "wing_height": 6, "depth": (12, 60),
+                   "river": {"inset": 14, "depth": 4.0, "fade": 70}},
+        "thicket": {"tile": FEL + "felwood_vines.dds", "shade": (0.72, 0.8, 0.5, 0.7), "from": FW_GRIP + 18,
+                    "over": 60, "strength": 0.8},
         "road_half": FW_ROAD_HALF, "grip": FW_GRIP, "rut": (24, 3), "flatten": 216,
     },
     "wall_styles": {"bridge": ((96, 70, 44), (150, 112, 70), (52, 36, 24))},
     "street_reach": 24, "street_far": FW_CORRIDOR + 80,
     "decks": [(a, b) for _name, a, b in FW_BRIDGES],
     "wall": {"thickness": 4},
-    "tiles": [(0, 2048), (2048, 2048)],
-    # The track screen's picture: the whole zone, bottom to top (256 x 512).
-    "preview": "whole",
+    # The track screen's picture: a square of the world, half its size.
+    "preview": (2560, 1024, 1024),
     "water": {"shallow": (62, 104, 66), "deep": (30, 66, 52), "bank": (104, 128, 78), "shore": 0.3,
-              "full": 6.0, "rim": 0.7, "smooth": 3, "grow": (4, 1.0)},
-    "survey_roads": {"plane": "felwoodroad_s", "smooth": 2, "threshold": 0.36, "ragged": 0.05, "least": 40},
+              "full": 6.0, "rim": 0.7, "smooth": 1},
+    # The woods' gloom (zone_paint.paint_gloom): the light on the ground by
+    # how far from the road's middle it lies ((units, light of 1), ...),
+    # and the flecks of sun that come through the crowns onto the road.
+    "gloom": {"light": ((0, 1.0), (46, 0.96), (84, 0.66), (130, 0.44), (220, 0.34), (420, 0.26)),
+              "flecks": (0.74, 1.1), "tone": (0.92, 1.0, 0.86), "water": 0.62},
+    "post_glow": (110, (34, 84, 26)),
 })
 
 # ---------------------------------------------------------------------------
-# Felwood's scenery: its places by hand, as the Warcraft III buildings that
-# stand for them, at the client's spots or, where that is on the street,
-# beside it; and the survey's trees, mushrooms, bushes, rocks and ruins,
-# thinned (the zone is drawn at a third of a battleground's scale and its
-# scenery at the full one). A landmark's and a rock's plan and a tree's
-# trunk stand in the karts' way; mushrooms and bushes do not.
+# Felwood's woods and its places.
+#
+# The trees are Warcraft III's: its Ashenvale canopy trees, the tallest it
+# has, and its forest trees, with Felwood's bark and leaves, drawn as great
+# trees (a crown some 230 units across; the road is 104 wide). Their leaves
+# go from the texture's teal toward dark green, olive, a sick yellow-green
+# and, here and there, rust.
+_CROWN = D3 + "ashenvale/plants/ashencanopytree/ashencanopytree%d.mdx"
+_FOREST = D3 + "terrain/ashentree/ashentree%d.mdx"
+_LEAVES = {"deep": ((75, 260, 100, 0.12, 0.5, 0.95),), "olive": ((75, 260, 76, 0.12, 0.55, 1.05),),
+           "sick": ((75, 260, 60, 0.12, 0.62, 1.15),), "rust": ((75, 260, 34, 0.12, 0.6, 1.1),)}
 
-NE, DEMON, OTHERB = B3 + "nightelf/", B3 + "demon/", B3 + "other/"
+
+def _tree(model, yaw, scale, leaves):
+    return prop(model, 0, 0, yaw=yaw, scale=scale, recolor=_LEAVES[leaves], alpha_shadow=True)
+
+
+FW_TREES = [
+    _tree(_CROWN % 0, 270, 0.7, "deep"), _tree(_CROWN % 0, 0, 0.7, "olive"), _tree(_CROWN % 0, 90, 0.7, "olive"),
+    _tree(_CROWN % 0, 180, 0.68, "deep"), _tree(_CROWN % 1, 0, 0.74, "olive"), _tree(_CROWN % 1, 90, 0.74, "sick"),
+    _tree(_CROWN % 1, 180, 0.74, "deep"), _tree(_CROWN % 1, 270, 0.72, "olive"), _tree(_CROWN % 2, 90, 0.7, "sick"),
+    _tree(_CROWN % 2, 270, 0.7, "deep"), _tree(_CROWN % 2, 0, 0.7, "olive"), _tree(_CROWN % 2, 180, 0.7, "rust"),
+    _tree(_FOREST % 0, 270, 0.98, "olive"), _tree(_FOREST % 0, 90, 0.96, "rust"), _tree(_FOREST % 7, 0, 1.06, "deep"),
+    _tree(_FOREST % 7, 180, 1.06, "olive"),
+]
 FELD = D3 + "felwood/"
 
 
-def _fw(model, x, y, scale, yaw=270, sequence="Stand", name=None, **kw):
-    item = prop(model, x, y, yaw=yaw, scale=scale, sequence=sequence, name=name, **kw)
-    item["blocks_karts"] = "plan"
-    item["building"] = True
-    return item
+def _kind(paths, **kw):
+    return [prop(path, 0, 0, **kw) for path in paths]
 
 
-FW_PROPS = [
-    # The tunnel in the hillside west of the road in.
-    _fw(D3 + "dungeon/terrain/cavegate/cavegate.mdx", 1028, 192, 0.4, yaw=0, name="nightsong_tunnel"),
+_SHROOMS = _kind([FELD + "plants/felwoodshrooms/felwoodshrooms%d.mdx" % n for n in range(4)])
+_BUSHES = _kind([FELD + "plants/felwoodbush/felwoodbush%d.mdx" % n for n in (0, 1)], recolor=_LEAVES["deep"]) + \
+    _kind([FELD + "plants/felwoodbush/felwoodbush%d.mdx" % n for n in (0, 1)], recolor=_LEAVES["olive"])
+_THORNS = _kind([FELD + "plants/felwood_thorns/felwood_thorns%d.mdx" % n for n in range(7)], recolor=_LEAVES["olive"])
+_ROCKS = _kind([FELD + "rocks/felwoodrock/felwoodrock%d.mdx" % n for n in range(10)])
+_RUINS = _kind([FELD + "structures/felwoodbrokencolumn/felwoodbrokencolumn0.mdx",
+                FELD + "structures/felwoodbrokencolumn/felwoodbrokencolumn1.mdx",
+                FELD + "structures/felwoodrubble/felwoodrubble0.mdx",
+                FELD + "structures/felwoodrubble/felwoodrubble1.mdx",
+                FELD + "structures/felwoodrubble/felwoodrubble2.mdx",
+                FELD + "structures/felwoodruinsblocks/felwoodruinsblocks.mdx"])
+_STUMPS = _kind([FELD + "props/felwoodhollowstump/felwoodhollowstump.mdx",
+                 FELD + "props/felwoodlogangled/felwoodlogangled.mdx",
+                 FELD + "props/felwoodlogstraight/felwoodlogstraight.mdx"])
+_CYAN = (58, (24, 92, 84))                    # a mushroom's glow: how far, its colour
+FELWOOD["woods"] = {
+    "trees": FW_TREES,
+    # Down both sides of the road, one every so many units: its crown to
+    # within `lane` units of the road's middle (a number between the two,
+    # drawn for each), its foot `foot` units beyond the street's grip and
+    # `apart` from the next; closer by `south` where it stands south of the
+    # road, its crown's top toward it. `trunk`: how much stouter than the
+    # model's the trunk is that is painted on the ground, under the crown the
+    # game draws.
+    "front": {"first": 60, "every": (112, 156), "lane": (58, 94), "foot": 24, "apart": 60, "trunk": 1.35,
+              "south": 0.42},
+    # Behind them: one to a square of `every` units.
+    "fill": {"every": 118, "apart": 74, "steep": 1.7},
+    "floor": [
+        {"models": [dict(m, glow=_CYAN, shine=1.7) for m in _SHROOMS], "sizes": (0.7, 0.95, 1.25), "every": 64,
+         "share": 150, "lanes": (124, 330)},
+        {"models": _BUSHES, "sizes": (0.5, 0.65, 0.8), "every": 48, "share": 420, "lanes": (120, 420)},
+        {"models": _THORNS, "sizes": (0.45, 0.6, 0.75), "every": 72, "share": 330, "lanes": (126, 420)},
+        {"models": _STUMPS, "sizes": (0.5, 0.6), "every": 160, "share": 260, "lanes": (130, 400)},
+    ],
+    # The client's own rocks and ruins, at their places.
+    "dressing": [
+        {"names": ("elwynncliffrock", "darkshorerock", "burningsteppesboulders", "th_wmo_rock"), "models": _ROCKS,
+         "sizes": (0.6, 0.75, 0.9), "blocks": "plan"},
+        {"names": ("azrclassicalelfruin", "nightelfruins", "darkshoreruinpillar", "wallpostruined", "wallpieceruin"),
+         "models": _RUINS, "sizes": (0.6, 0.72), "blocks": "plan"},
+        {"names": ("felwoodmushroom", "elwynnmushroom"), "models": [dict(m, glow=_CYAN, shine=1.7) for m in _SHROOMS],
+         "sizes": (0.8, 1.0)},
+    ],
+}
+
+
+def _fw(model, x, y, scale, lane, **kw):
+    """A place by its spot in the zone (yards from the first survey's
+    corner), brought to `lane` units from the road's middle, or as much
+    farther as it needs to stand clear of the street."""
+    x, y, out = _beside(FELWOOD_LINE, (x - 150) * 3, (y - 95) * 3, lane)
+    return dict(_landmark(model, x, y, scale, **kw), out=out)
+
+
+_FEL_FIRE = (120, (40, 120, 30))
+_FIRE = (120, (120, 74, 26))
+_MOON = (110, (40, 80, 130))
+FELWOOD["landmarks"] = [
     # The Emerald Sanctuary: the Cenarion Circle's camp north of the road.
-    _fw(NE + "bearden/bearden.mdx", 1000, 1052, 0.4, yaw=270, name="emerald_sanctuary"),
-    _fw(OTHERB + "taurentent/taurentent.mdx", 930, 1070, 0.34, yaw=270, name="emerald_sanctuary_tepee"),
-    _fw(NE + "moonwell/moonwell.mdx", 1066, 1010, 0.36, name="emerald_sanctuary_well"),
+    _fw(NE + "bearden/bearden.mdx", 1000, 1052, 0.55, 218, yaw=270, name="emerald_sanctuary"),
+    _fw(NE + "moonwell/moonwell.mdx", 900, 1060, 0.5, 178, name="emerald_sanctuary_well", glow=_MOON),
+    _fw(OTHERB + "taurentent/taurentent.mdx", 840, 1050, 0.48, 190, yaw=270, name="emerald_sanctuary_tepee",
+        glow=_FIRE),
     # Deadwood Village: the furbolgs' huts south of the road.
-    _fw(OTHERB + "furbolghut/furbolghut.mdx", 890, 668, 0.4, yaw=270, name="deadwood_hut"),
-    _fw(OTHERB + "furbolghut2/furbolghut2.mdx", 800, 690, 0.38, yaw=315, name="deadwood_hut_2"),
+    _fw(OTHERB + "furbolghut/furbolghut.mdx", 700, 960, 0.5, 200, yaw=45, name="deadwood_hut", glow=_FIRE),
+    _fw(OTHERB + "furbolghut2/furbolghut2.mdx", 640, 1060, 0.5, 196, yaw=45, name="deadwood_hut_2"),
     # Jaedenar: the Shadow Council's hold west of the road.
-    _fw(DEMON + "demongate/demongate.mdx", 200, 1826, 0.26, yaw=315, name="shadow_hold"),
-    _fw(DEMON + "corruptedancientofwar/corruptedancientofwar.mdx", 110, 1890, 0.42, yaw=315, name="jaedenar_ancient"),
-    _fw(DEMON + "corruptedmoonwell/corruptedmoonwell.mdx", 64, 1806, 0.36, name="jaedenar_well"),
-    _fw(DEMON + "corruptedancientprotector/corruptedancientprotector.mdx", 196, 1990, 0.4, yaw=315,
-        name="jaedenar_protector"),
-    # Bloodvenom Post, on the far bank.
-    _fw(OTHERB + "taurentent/taurentent.mdx", 44, 2066, 0.34, yaw=315, name="bloodvenom_post"),
-    _fw(B3 + "orc/taurentotem/taurentotem.mdx", 92, 2110, 0.34, name="bloodvenom_post_totem"),
-    # Irontree Woods: the cavern's mouth and the corrupted tree.
-    _fw(D3 + "dungeon/terrain/cavegate2/cavegate2.mdx", 1237, 3372, 0.4, yaw=90, name="irontree_cavern"),
-    _fw(DEMON + "corruptedtreeoflife/corruptedtreeoflife.mdx", 900, 3330, 0.44, yaw=315, name="irontree"),
+    _fw(DEMON + "demongate/demongate.mdx", 200, 1826, 0.36, 226, yaw=315, name="shadow_hold", glow=_FEL_FIRE),
+    _fw(DEMON + "corruptedancientofwar/corruptedancientofwar.mdx", 110, 1910, 0.56, 214, yaw=315,
+        name="jaedenar_ancient", glow=_FEL_FIRE),
+    _fw(DEMON + "corruptedmoonwell/corruptedmoonwell.mdx", 64, 1980, 0.5, 178, name="jaedenar_well", glow=_FEL_FIRE),
+    # Bloodvenom Post, on the near bank.
+    _fw(OTHERB + "taurentent/taurentent.mdx", 44, 2110, 0.48, 192, yaw=0, name="bloodvenom_post", glow=_FIRE),
+    _fw(B3 + "orc/taurentotem/taurentotem.mdx", 60, 2150, 0.5, 160, name="bloodvenom_post_totem"),
+    # Irontree Woods: the corrupted tree and the cavern's mouth.
+    _fw(DEMON + "corruptedtreeoflife/corruptedtreeoflife.mdx", 1000, 3700, 0.6, 236, yaw=270, name="irontree",
+        glow=_FEL_FIRE),
     # Talonbranch Glade, south of the road's last stretch.
-    _fw(NE + "ancientofwind/ancientofwind.mdx", 1566, 3270, 0.4, yaw=315, name="talonbranch_glade"),
-    _fw(NE + "moonwell/moonwell.mdx", 1640, 3300, 0.36, name="talonbranch_well"),
+    _fw(NE + "ancientofwind/ancientofwind.mdx", 1500, 3270, 0.52, 330, yaw=315, name="talonbranch_glade"),
+    _fw(NE + "moonwell/moonwell.mdx", 1420, 3380, 0.5, 236, name="talonbranch_well", glow=_MOON),
     # Felpaw Village, north of it.
-    _fw(OTHERB + "furbolghut2/furbolghut2.mdx", 1560, 3700, 0.38, yaw=270, name="felpaw_hut"),
-    _fw(OTHERB + "furbolghut/furbolghut.mdx", 1478, 3684, 0.36, yaw=225, name="felpaw_hut_2"),
+    _fw(OTHERB + "furbolghut2/furbolghut2.mdx", 1560, 3700, 0.5, 178, yaw=270, name="felpaw_hut", glow=_FIRE),
+    _fw(OTHERB + "furbolghut/furbolghut.mdx", 1630, 3684, 0.48, 180, yaw=270, name="felpaw_hut_2"),
     # Timbermaw Hold: the tunnel's mouth beyond the finish.
-    _fw(D3 + "dungeon/terrain/cavegate/cavegate.mdx", 1793, 3896, 0.5, yaw=270, name="timbermaw_hold"),
-    _fw(OTHERB + "furbolghut/furbolghut.mdx", 1960, 3760, 0.36, yaw=225, name="timbermaw_hut"),
+    _landmark(D3 + "dungeon/terrain/cavegate/cavegate.mdx", 4836, 11190, 0.62, yaw=270, name="timbermaw_hold"),
+    _fw(OTHERB + "furbolghut/furbolghut.mdx", 1900, 3640, 0.5, 196, yaw=225, name="timbermaw_hut", glow=_FIRE),
+    _fw(OTHERB + "furbolghut2/furbolghut2.mdx", 1600, 3650, 0.5, 200, yaw=315, name="timbermaw_hut_2", glow=_FIRE),
 ]
-
-FEL_TREES = [D3 + "terrain/ashentree/ashentree%d.mdx" % n for n in range(10)]
-SNOW_TREES = [D3 + "terrain/northrendtree/northrendtree%d.mdx" % n for n in range(10)]
-FEL_SHROOMS = [FELD + "plants/felwoodshrooms/felwoodshrooms%d.mdx" % n for n in range(4)]
-FEL_BUSHES = [FELD + "plants/felwoodbush/felwoodbush%d.mdx" % n for n in (0, 1)]
-FEL_THORNS = [FELD + "plants/felwood_thorns/felwood_thorns%d.mdx" % n for n in range(7)]
-FEL_ROCKS = [FELD + "rocks/felwoodrock/felwoodrock%d.mdx" % n for n in range(10)]
-FEL_RUINS = [FELD + "structures/felwoodbrokencolumn/felwoodbrokencolumn0.mdx",
-             FELD + "structures/felwoodbrokencolumn/felwoodbrokencolumn1.mdx",
-             FELD + "structures/felwoodrubble/felwoodrubble0.mdx",
-             FELD + "structures/felwoodrubble/felwoodrubble1.mdx",
-             FELD + "structures/felwoodrubble/felwoodrubble2.mdx",
-             FELD + "structures/felwoodruinsblocks/felwoodruinsblocks.mdx"]
-FEL_STUMPS = [FELD + "props/felwoodhollowstump/felwoodhollowstump.mdx",
-              FELD + "props/felwoodlogangled/felwoodlogangled.mdx",
-              FELD + "props/felwoodlogstraight/felwoodlogstraight.mdx"]
-_GREEN = {"tint": (0.72, 1.12, 0.72)}          # Ashenvale's, Darkshore's and Hyjal's trees: Felwood's bark, greener
-_SICK = {"tint": (1.22, 1.06, 0.58)}           # Felwood's own: its teal leaves gone a sick yellow-green
-# (the client's model names starting so, the Warcraft III models that stand
-# for them, sizes (small, medium, large), round (turned at random), options,
-# what stands in the karts' way, how many in a thousand are kept).
-FW_KINDS = [
-    (("felwoodtree", "burntstonetree"), FEL_TREES, (0.22, 0.27, 0.32), True, dict(_SICK, alpha_shadow=True),
-     "trunk", 520),
-    (("darkshoretree", "kalidartree", "hyjaltree", "ashenvaletree", "ashenvalecuttree"), FEL_TREES,
-     (0.22, 0.27, 0.32), True, dict(_GREEN, alpha_shadow=True), "trunk", 460),
-    (("ironforgesnowtree", "winterspringtree", "wintertree"), SNOW_TREES, (0.22, 0.28, 0.34), True,
-     {"alpha_shadow": True}, "trunk", 600),
-    (("felwoodmushroom", "elwynnmushroom"), FEL_SHROOMS, (0.34, 0.44, 0.56), True, {}, None, 230),
-    (("felwoodbush", "darkshorebush", "kalidarbush", "dustwallowshrub", "arathiplant"), FEL_BUSHES,
-     (0.24, 0.3, 0.36), True, {}, None, 240),
-    (("felwoodroots", "kalidarroots"), FEL_THORNS, (0.24, 0.3, 0.36), True, {}, None, 200),
-    (("elwynncliffrock", "darkshorerock", "burningsteppesboulders", "th_wmo_rock"), FEL_ROCKS, (0.26, 0.32, 0.38),
-     True, {}, "plan", 700),
-    (("azrclassicalelfruin", "nightelfruins", "darkshoreruinpillar", "wallpostruined", "wallpieceruin",
-      "snowclassicalelfruin"), FEL_RUINS, (0.3, 0.36, 0.42), True, {}, "plan", 1000),
-    (("felwoodtreesub", "felwoodstump", "darkshorestump", "darkshorefallentree"), FEL_STUMPS, (0.22, 0.26, 0.3),
-     True, {}, None, 500),
-]
-# Scenery that stands in the karts' way keeps this far from the course's
-# middle (beyond the karts' full grip); the rest, clear of the road itself.
-FW_CLEAR = FW_GRIP + 34
-
-
-def _fw_dressing():
-    """The survey's placements as scenery: each as its kind's model
-    (FW_KINDS), thinned by its place, away from the street. The build
-    leaves out any drawn over the street or standing in the client's water
-    (battleground_sprint.sprint_props)."""
-    from paintkit import hash2
-    survey = json.loads(Path(__file__).with_name(FELWOOD["survey"]).read_text(encoding="utf-8"))
-    out = []
-    for kind, model, x, y, height, yaw, scale in survey["placements"]:
-        xi, yi = int(round(x)), int(round(y))
-        if not (24 <= xi < FW_SIZE[0] - 24 and 24 <= yi < FW_SIZE[1] - 24):
-            continue
-        found = next((k for k in FW_KINDS if model.startswith(k[0])), None)
-        if found is None:
-            continue
-        _, models, sizes, round_, options, blocks, keep = found
-        if hash2(xi, yi, 41) % 1000 >= keep:
-            continue
-        if _FW_REACH.distance(xi, yi) < (FW_CLEAR if blocks else FW_GRIP + 12):
-            continue
-        path = models[hash2(xi, yi, 31) % len(models)]
-        size = sizes[0] if scale < 0.85 else (sizes[1] if scale <= 1.25 else sizes[2])
-        turn = hash2(xi, yi, 37) % 4 * 90 if round_ else int(round(yaw / 45)) % 8 * 45
-        item = prop(path, xi, yi, yaw=turn, scale=size, name=model, **options)
-        if blocks:
-            item["blocks_karts"] = blocks
-        out.append(item)
-    return out
-
-
-def _fw_thicket():
-    """The corridor's edge made plain: a ragged row of trees just beyond it
-    on both sides of the road, every third centerline point, where that is
-    not nearer another stretch of the road."""
-    from paintkit import hash2
-    out = []
-    for i in range(2, len(FELWOOD_LINE) - 1, 3):
-        (ax, ay), (bx, by) = FELWOOD_LINE[i - 1], FELWOOD_LINE[i + 1]
-        length = sqrt((bx - ax) ** 2 + (by - ay) ** 2) or 1.0
-        nx, ny = -(by - ay) / length, (bx - ax) / length
-        cx, cy = FELWOOD_LINE[i]
-        for side in (1, -1):
-            jitter = hash2(i, side + 5, 53) % 40
-            along = hash2(i, side + 5, 59) % 24 - 12
-            x = int(round(cx + side * nx * (FW_CORRIDOR + 22 + jitter) + along * (bx - ax) / length))
-            y = int(round(cy + side * ny * (FW_CORRIDOR + 22 + jitter) + along * (by - ay) / length))
-            if not (40 <= x < FW_SIZE[0] - 40 and 40 <= y < FW_SIZE[1] - 40):
-                continue
-            if _FW_REACH.distance(x, y) < FW_CORRIDOR + 12:
-                continue
-            path = FEL_TREES[hash2(x, y, 31) % len(FEL_TREES)]
-            out.append(prop(path, x, y, yaw=hash2(x, y, 37) % 4 * 90, scale=(0.27, 0.32, 0.36)[hash2(x, y, 43) % 3],
-                            name="thicket_tree", alpha_shadow=True, **_SICK))
-    return out
-
-
-FELWOOD["props"] = FW_PROPS + _fw_dressing() + _fw_thicket()

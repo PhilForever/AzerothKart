@@ -7,9 +7,9 @@ folder it was made from, with a manifest of every file's SHA-256.
     python scripts/build_release.py --budget 150         # stop encoding after 150 s; run again to go on
 
 The source tree keeps every picture as an uncompressed TGA. The package
-turns the big track pictures (17 of the 61 files, seven tenths of the size)
-into the client's own BLP format with DXT1 colour, eight times smaller,
-and points Courses.lua at them; everything else is copied byte for byte.
+turns the big track pictures (seven tenths of the size) into the client's own
+BLP format with DXT1 colour, eight times smaller, and points Courses.lua at
+them; everything else is copied byte for byte.
 DXT1 is lossy, so the policy is narrow and checked:
 
 - only `Assets/Tracks/<track>/Background*.tga`, and only when fully opaque
@@ -87,15 +87,27 @@ def lua_name(relative: str) -> str:
     return f"{folder}\\\\{file}"
 
 
+def follows_first(relative: str, converted: list[str], text: str) -> bool:
+    """A zone run's picture past its first: Courses.lua names Background1 alone
+    and takes the others' names, ending and all, from it (zoneScenery), so they
+    are converted with it or not at all."""
+    found = re.match(r"^(.*/([^/]+)/Background)([2-9]|[1-9]\d+)\.tga$", relative)
+    if not found or found.group(1) + "1.tga" not in converted:
+        return False
+    first = re.escape(lua_name(found.group(1) + "1.tga"))
+    return re.search(r'source="Zones"[^{}]*background=TRACKS \.\. "' + first, text) is not None
+
+
 def rewrite_courses(text: str, converted: list[str]) -> tuple[str, dict[str, int]]:
     """Courses.lua with each converted picture's name ending in .blp. Returns the
-    text and how often each name was replaced; a picture named nowhere is an error."""
-    counts = {}
+    text and how often each name was replaced; a picture named nowhere, and not
+    named after its course's first (follows_first), is an error."""
+    counts, source = {}, text
     for relative in converted:
         old = lua_name(relative)
         new = old[:-4] + ".blp"
         counts[relative] = text.count(old)
-        if counts[relative] == 0:
+        if counts[relative] == 0 and not follows_first(relative, converted, source):
             raise SystemExit(f"Courses.lua does not name {old}; the package would ship a picture nothing loads")
         text = text.replace(old, new)
     return text, counts
@@ -214,6 +226,9 @@ def build(pictures: str, out: Path, cache: Path, budget: float | None) -> int:
 
     # Every picture the Lua names is in the package, and every packaged picture is named.
     names = referenced(lua_packaged)
+    grounds = [name for name in files if PICTURE.match(name)]
+    names |= {Path(name).with_suffix(".blp" if name in encoded else ".tga").name for name in grounds
+              if follows_first(name, grounds, lua_source["Courses.lua"])}
     shipped = {Path(name).name for name in manifest if name.endswith((".tga", ".blp"))}
     if names - shipped:
         raise SystemExit(f"Lua names pictures the package lacks: {sorted(names - shipped)}")

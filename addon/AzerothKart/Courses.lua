@@ -109,27 +109,46 @@ Courses.LIST = {
         dust={0.90,0.93,0.97}, ground={0.70,0.72,0.76},
         status="Alterac Valley | Sprint to Dun Baldar | Deep snow off the road; ice on the Field of Strife"},
     -- The Road to Hyjal's first leg: Felwood's one road from the Ashenvale
-    -- border north to Timbermaw Hold, the zone at one unit to the yard
-    -- (2048 x 4096, two pictures). An open circuit run once, as Alterac
-    -- Valley; full grip on the street, slow ground between the trees beyond
-    -- it, shut by steep ground, deep water and the thick of the wood (its
-    -- grassMap); two bridges. No ice. Its times stay on the player's own
-    -- board for now: ScoreSync's HELLO has no slot for a fifteenth course.
+    -- border north to Timbermaw Hold, as long as it is in the game (5248 x
+    -- 11392, three units to the yard; zoneScenery: only what a camera can
+    -- show has a picture, and the great trees beside the road are its
+    -- canopy). An open circuit run once, as Alterac Valley; full grip on the
+    -- street, slow ground between the trunks beyond it, shut by the thick of
+    -- the woods (its grassMap); two bridges. No ice. Its times stay on the
+    -- player's own board for now: ScoreSync's HELLO has no slot for a
+    -- fifteenth course.
     {id="felwood", name="Felwood", cup="hyjal", geometry="circuit", source="Zones", laps=1,
         background=TRACKS .. "Felwood\\Background1.tga",
-        tiles={
-            {path=TRACKS .. "Felwood\\Background1.tga", x0=0, y0=0, x1=2048, y1=2048},
-            {path=TRACKS .. "Felwood\\Background2.tga", x0=0, y0=2048, x1=2048, y1=4096},
-        },
         rough={label="Undergrowth",feedback="Slowing in the undergrowth"},
-        dust={0.66,0.68,0.46}, ground={0.16,0.18,0.10},
-        status="Felwood | Sprint to Timbermaw Hold | Full grip on the street; the wood beyond is slow"},
+        dust={0.60,0.58,0.42}, ground={0.05,0.06,0.04},
+        status="Felwood | Sprint to Timbermaw Hold | Full grip on the road and its verge; the woods are slow"},
 }
+
+-- A zone run's scenery, from its data (Zones.lua): `tiles`, its pictures
+-- (Background1 on, in its folder), each its box of the world, and
+-- `canopy`, the trees drawn above the karts (Presentation.canopyCrop): the
+-- atlas' size, each kind's cell of it and every tree's kind and place. The
+-- pictures past the first are named after the course's `background`, ending
+-- and all: the release package's are BLPs, and its builder
+-- (scripts/build_release.py) says so there alone.
+local function zoneScenery(course)
+    local zone = namespace.Zones and namespace.Zones[course.id]
+    if not zone or type(zone.tiles) ~= "table" or type(zone.canopy) ~= "table" then return end
+    local folder,ending = course.background:match("^(.*)Background1(%.%a+)$")
+    local tiles = {}
+    for index,box in ipairs(zone.tiles) do
+        tiles[index] = {path=folder .. "Background" .. index .. ending, x0=box.x0, y0=box.y0, x1=box.x1, y1=box.y1}
+    end
+    course.tiles = tiles
+    course.canopy = {path=folder .. "Canopy.tga", width=zone.canopy.width, height=zone.canopy.height,
+        cells=zone.canopy.cells, trees=zone.canopy.trees}
+end
 
 local byId = {}
 for index,course in ipairs(Courses.LIST) do
     course.index = index
     byId[course.id] = course
+    if course.source == "Zones" and type(namespace) == "table" then zoneScenery(course) end
 end
 
 function Courses.get(id)
@@ -207,8 +226,9 @@ function Courses.build(id, crossesGate)
         -- A circuit's data: Battlegrounds.lua's, or the file its `source` names.
         local data = namespace[course.source or "Battlegrounds"]
         local definition = data and data[id]
-        -- A zone run without its passability grid would be a road with no edge.
-        if course.source == "Zones" and (not definition or not definition.grassMap) then return nil end
+        -- A zone run without its passability grid would be a road with no edge,
+        -- and without its pictures a road through nothing.
+        if course.source == "Zones" and (not definition or not definition.grassMap or not course.tiles) then return nil end
         -- A missing generated collision map must never silently load the old
         -- walls with the new Arathi version and scoreboard context.
         if id == "arathi_basin" and (not definition or not definition.grassMap) then return nil end

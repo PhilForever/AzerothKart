@@ -1200,6 +1200,46 @@ do
     assert(P.tileCrop(view, tiles[3]) == nil, "with the band below it off the camera")
 end
 
+-- A canopy (a zone run's): each tree over its ground point from its kind's
+-- cell of the atlas, cut to the canvas, and its opacity for the kart.
+do
+    local view = P.cameraViewport(5248, 11392, 800, 480, 1.5)
+    local canopy = {width=1024, height=512, cells={{x=10, y=20, w=200, h=240, ox=90, oy=230},
+        {x=300, y=8, w=180, h=220, ox=100, oy=200}}}
+    P.follow(view, 1000, 2000, 0, 0)               -- x 733.3..1266.7, y 1840..2160
+    local px, py, pw, ph, l, r, t, b = P.canopyCrop(view, canopy, {1, 1000, 1860})
+    -- The picture stands from 90 left of the ground point and 10 below it.
+    assert(math.abs(px - (910 - (1000 - 800 / 3)) * 1.5) < 1e-9 and math.abs(py - 10 * 1.5) < 1e-9
+        and math.abs(pw - 300) < 1e-9 and math.abs(ph - 360) < 1e-9, "a tree is drawn whole over its ground point")
+    assert(math.abs(l - 10 / 1024) < 1e-12 and math.abs(r - 210 / 1024) < 1e-12 and math.abs(t - 20 / 512) < 1e-12
+        and math.abs(b - 260 / 512) < 1e-12, "from its kind's cell, by the atlas' width and height")
+    px, py, pw, ph, l, r, t, b = P.canopyCrop(view, canopy, {2, 1250, 2100})
+    -- x 1150..1330, y 2080..2300: past the canvas' right and top edges.
+    assert(math.abs(px + pw - 800) < 1e-9 and math.abs(py + ph - 480) < 1e-9
+        and math.abs(l - 300 / 1024) < 1e-12 and math.abs(r - (300 + (1000 + 800 / 3 - 1150)) / 1024) < 1e-12
+        and math.abs(b - 228 / 512) < 1e-12 and math.abs(t - (8 + 2300 - 2160) / 512) < 1e-12,
+        "cut at the canvas' edges, picture and all")
+    assert(P.canopyCrop(view, canopy, {1, 1000, 2180}) == nil and P.canopyCrop(view, canopy, {2, 3000, 2000}) == nil,
+        "a tree off the canvas is not drawn")
+    -- Its opacity: the crown's middle is 10 right of the ground point and 110 above it.
+    local tree = {1, 1000, 1860}
+    local function alpha(dx, dy) return P.canopyAlpha(canopy, tree, 1010 + dx, 1970 + dy) end
+    assert(alpha(0, 0) == P.CANOPY_FADED and alpha(69, 0) == P.CANOPY_FADED and alpha(0, -83) == P.CANOPY_FADED,
+        "a crown right over the kart is at its faintest")
+    assert(alpha(109, 0) == 1 and alpha(0, 130) == 1 and alpha(-2000, 900) == 1, "clear of it, it is whole")
+    local last = P.CANOPY_FADED
+    for dx=72,108,2 do
+        local value = alpha(dx, 0)
+        assert(value > last and value <= 1, "it comes back evenly as the kart drives out: " .. dx)
+        last = value
+    end
+    assert(alpha(0 / 0, 0) == 1, "no position, no fade")
+    -- The square atlases (the gates' kit) are cut by one size, as before.
+    local _, _, _, _, a1, a2, a3, a4 = P.atlasCrop(view, 900, 1900, 32, 32, 64, 96, 32, 32, 256)
+    assert(math.abs(a1 - 0.25) < 1e-12 and math.abs(a2 - 0.375) < 1e-12 and math.abs(a3 - 0.375) < 1e-12
+        and math.abs(a4 - 0.5) < 1e-12)
+end
+
 -- Two-floor courses (Warsong Gulch): which karts draw over the roofs, each
 -- roof's fade, its crop of the world-aligned roof picture, and the guiding arrow.
 do

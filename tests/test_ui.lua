@@ -354,10 +354,12 @@ local GATE_STRIPS=8
 -- A two-floor course's four pooled roofs and the guiding arrow are created
 -- with the window, hidden on every other course; each sets its sublevel once.
 local ROOF_PIECES=4+1
--- A tiled course (Alterac Valley) draws its first picture in the background
--- texture and the rest in three pooled background textures, created with the
--- window and hidden on every other course.
-local TILE_PIECES=3
+-- A tiled course (Alterac Valley, a zone run) draws its first picture in the
+-- background texture and the rest in pooled background textures, thirty-nine,
+-- created with the window and hidden on every other course; a zone run's
+-- canopy draws in a pool of twenty-four textures over the karts, each
+-- setting its sublevel once.
+local TILE_PIECES,CANOPY_PIECES=39,24
 -- The gates' kit: the last gate's checkered band, the next gate's two light
 -- pools and two posts a gate strip, created with the window and hidden
 -- until a course with a kit lays them out.
@@ -376,8 +378,8 @@ local GATE_KIT_LOADS=GATE_KIT_PIECES+GATE_STRIPS
 local PARTY_RACERS=7
 local PARTY_TILE_TEXTURES,PARTY_TILE_FONTS,PARTY_ROOM_FONTS=7,6,6
 local PARTY_FRAMES,PARTY_FONTS=13,32+12+PARTY_RACERS+PARTY_TILE_FONTS+PARTY_ROOM_FONTS
-local UI_TEXTURES=112+GATE_STRIPS+EFFECT_TEXTURES+MENU_TEXTURES+ROOF_PIECES+TILE_PIECES+GATE_KIT_PIECES+PARTY_RACERS
-    +PARTY_TILE_TEXTURES
+local UI_TEXTURES=112+GATE_STRIPS+EFFECT_TEXTURES+MENU_TEXTURES+ROOF_PIECES+TILE_PIECES+CANOPY_PIECES+GATE_KIT_PIECES
+    +PARTY_RACERS+PARTY_TILE_TEXTURES
 -- The Close results and Kart buttons add two Frames to the earlier nine; the
 -- Settings check "Outline my kart" adds a button and its two lines of text.
 local OUTLINE_CHECK_FRAMES,OUTLINE_CHECK_FONTS=1,2
@@ -485,10 +487,11 @@ withMock(nil, false, function(env,UI)
         "full-canvas grass must be explicitly below the outer bands")
     assert(rawget(grass,"snappingBias")==nil and rawget(grass,"snapToGrid")==nil,
         "grass snapping stays unchanged; explicit draw priority separates it from the road")
-    assert(sceneLayerCalls(env,UI)==2+ROOF_PIECES and env.drawLayerCalls==2+EFFECT_TEXTURES+ROOF_PIECES and
+    assert(sceneLayerCalls(env,UI)==2+ROOF_PIECES+CANOPY_PIECES
+            and env.drawLayerCalls==2+EFFECT_TEXTURES+ROOF_PIECES+CANOPY_PIECES and
            UI.kartOutline.layer=="OVERLAY" and UI.kartOutline.sublevel==1,
-        "only the grass, the kart outline (over the kart), the effect pools and the pooled roofs and arrow"
-            .." set explicit draw sublevels")
+        "only the grass, the kart outline (over the kart), the effect pools, the canopy's pool and the pooled roofs"
+            .." and arrow set explicit draw sublevels")
     assert(env.snappingCalls==192,"only the 96 road bands configure snapping once")
     assert(#walls==4,"four preallocated wall strips mark the play boundary")
     local thickness=4
@@ -1877,7 +1880,7 @@ for _,mode in ipairs({"missing", "throws"}) do
         assert(UI.active and UI.state.tick==1,"optional snapping APIs cannot block driving: "..mode)
         assert(UI.objects.frames==UI_FRAMES and UI.objects.textures==UI_TEXTURES and UI.objects.fontStrings==UI_FONTS,
             "snapping fallback preserves UI object budget: "..mode)
-        assert(sceneLayerCalls(env,UI)==2+ROOF_PIECES,
+        assert(sceneLayerCalls(env,UI)==2+ROOF_PIECES+CANOPY_PIECES,
             "grass, kart outline, roof and arrow priorities remain explicit when snapping is unavailable: "..mode)
     end,nil,mode)
 end
@@ -3953,9 +3956,9 @@ withMock({schemaVersion=1,preferences={version=1,track="test_oval",futureField="
         "default Start uses the displayed Mirage spawn and no developer geometry")
     UI.Stop("production catalogue regression")
     -- (The menus' pooled track lists and portrait grid, the four pooled roofs,
-    -- the guiding arrow and the three pooled tiles are part of the production
-    -- pool; see test_menu's budget.)
-    assert(UI.objects.frames==137 and UI.objects.textures==247 and UI.objects.fontStrings==297,
+    -- the guiding arrow, the pooled tiles and the canopy's pieces are part of
+    -- the production pool; see test_menu's budget.)
+    assert(UI.objects.frames==137 and UI.objects.textures==307 and UI.objects.fontStrings==297,
         "production pool excludes the 96 Oval bands and two fixture crates")
 end,nil,nil,true)
 
@@ -3984,7 +3987,7 @@ for _,failure in ipairs({"false","nil","throws","camera"}) do
     end,nil,nil,true)
 end
 
-originalPrint("test_ui production catalogue: fifteen multiplayer courses, real Mirage default/scenery, retired-save preservation, layered/sprint Ready and asset-failure Start guard PASS (137/247/297 pool)")
+originalPrint("test_ui production catalogue: fifteen multiplayer courses, real Mirage default/scenery, retired-save preservation, layered/sprint Ready and asset-failure Start guard PASS (137/307/297 pool)")
 
 -- Registered Warsong rendering (version 3). Its two covers, the ground over
 -- each tunnel, crop from Roofs.tga as the camera moves and fade as the
@@ -4421,45 +4424,103 @@ withMock(nil,false,function(env,UI)
         and UI.mirageBackground.point[4]==0 and UI.mirageBackground.point[5]==0,
         "back on Mirage its picture fills the canvas again")
     for _,piece in ipairs(UI.tileTextures) do assert(not piece:IsShown(),"no tile shows on Mirage") end
-    -- A course of two tiles (Felwood) uses the first pooled texture alone.
-    -- Chosen straight after Alterac Valley's four, the pool's other two
-    -- stay hidden; its one seam is at y 2048, as Alterac's first.
+    -- A zone run (Felwood): its pictures are boxes of the zone side by side
+    -- as well as one above another, and only those the camera is over show.
     local felwood=AK.Courses.get("felwood")
+    local tiles,canopy=felwood.tiles,felwood.canopy
+    assert(#tiles>8 and #tiles<=#UI.tileTextures+1 and #UI.tileTextures==39 and #UI.canopyTextures==24,
+        "the pools hold Felwood's "..#tiles.." pictures and its canopy")
     assert(UI.SelectTrack("alterac_valley") and UI.tilesLoaded==course.tiles, "Alterac Valley's four again")
-    assert(UI.SelectTrack("felwood") and UI.backgroundPath==felwood.background and #felwood.tiles==2
-        and UI.tiles==felwood.tiles and UI.tilesLoaded==felwood.tiles, "Felwood is chosen with its two pictures")
+    for _,piece in ipairs(UI.canopyTextures) do
+        assert(not piece:IsShown() and piece.layer=="OVERLAY" and piece.sublevel==-1,"no canopy on Alterac Valley")
+    end
+    assert(UI.kartLayers.kart==0 and not UI.canopy,"a course without a canopy keeps the flat draw layers")
+    assert(UI.SelectTrack("felwood") and UI.backgroundPath==felwood.background and UI.tiles==tiles
+        and UI.tilesLoaded==tiles and UI.canopy==canopy, "Felwood is chosen with its pictures and its canopy")
     first=UI.mirageBackground     -- the background texture now shown (a course's picture is staged, then swapped in)
-    assert(first.texturePath==felwood.tiles[1].path and second.texturePath==felwood.tiles[2].path,
-        "Felwood's two pictures: its background, and the first pooled texture")
-    assert(first.shown and not second.shown and not UI.tileTextures[2].shown and not UI.tileTextures[3].shown,
-        "at Felwood's grid only its south picture shows")
+    assert(first.texturePath==tiles[1].path,"its first picture is its background")
+    for index=2,#tiles do
+        assert(UI.tileTextures[index-1].texturePath==tiles[index].path,"picture "..index.." in the pool")
+    end
+    for _,piece in ipairs(UI.canopyTextures) do assert(piece.texturePath==canopy.path,"the canopy's picture") end
     UI.Start()
     finishCountdown(UI)
-    drawAt(400,1940)
-    assert(first.shown and second.shown and not UI.tileTextures[2].shown and not UI.tileTextures[3].shown,
-        "across Felwood's seam both its pictures show, and nothing of Alterac's")
-    assert(first.point[4]==0 and first.point[5]==0 and first.width==800 and math.abs(first.height-312)<1e-9
-        and second.point[4]==0 and math.abs(second.point[5]-312)<1e-9 and second.width==800
-        and math.abs(second.height-168)<1e-9, "the south picture up to the seam, the north from it")
-    local _,_,_,fb=(table.unpack or unpack)(first.texCoords)
-    local _,_,ft=(table.unpack or unpack)(second.texCoords)
-    assert(math.abs(fb-(1-1840/2048))<1e-12 and math.abs(ft-(1-112/2048))<1e-12, "each cropped to the seam")
-    drawAt(1700,3700)
-    assert(second.shown and not first.shown and not UI.tileTextures[2].shown and not UI.tileTextures[3].shown
-        and second.point[5]==0 and second.height==480, "at Timbermaw Hold the north picture fills the canvas alone")
-    UI.Stop("Felwood's tiles checked")
-    -- Its second picture refused when it has to be loaded again (the pool
-    -- holding Alterac Valley's in between): Felwood is refused, as Alterac was.
-    assert(UI.SelectTrack("mirage_raceway") and UI.tilesLoaded==felwood.tiles and UI.SelectTrack("felwood"),
-        "the pool still holds Felwood's picture: nothing is loaded twice")
-    assert(UI.SelectTrack("alterac_valley") and UI.SelectTrack("mirage_raceway") and UI.tilesLoaded==course.tiles)
-    env.textureModes={[felwood.tiles[2].path]="false"}
-    assert(not UI.SelectTrack("felwood") and UI.trackId=="mirage_raceway" and not UI.tiles and not UI.tilesLoaded
-        and UI.status.text:find("background unavailable",1,true), "a refused second picture refuses Felwood")
-    for _,piece in ipairs(UI.tileTextures) do assert(not piece:IsShown(),"no tile shows after the refusal") end
-    env.textureModes={}
+    assert(UI.kartLayers.kart==-5 and UI.kart.sublevel==-5,"under a canopy the karts draw below its sublevel")
+    -- At places along the road, facing either way: every texel of the window
+    -- is a picture's, each texel once, and exactly the pictures under the
+    -- camera show; the trees shown are those whose picture the camera
+    -- touches, each over its own ground point, one texel to the unit.
+    local function near(a,b) return math.abs(a-b)<1e-6 end
+    local places,trees,whole,faded=0,0,0,0
+    local line=AK.Zones.felwood.centerline
+    for index=16,#line-1,37 do
+        drawAt(line[index].x,line[index].y)
+        local view=UI.view
+        local left,bottom=-view.offsetX/view.scale,-view.offsetY/view.scale
+        local right,top=left+800/1.5,bottom+480/1.5
+        local area=0
+        for number,tile in ipairs(tiles) do
+            local piece=number==1 and UI.mirageBackground or UI.tileTextures[number-1]
+            local over=tile.x0<right-1e-6 and tile.x1>left+1e-6 and tile.y0<top-1e-6 and tile.y1>bottom+1e-6
+            assert(piece:IsShown()==over,"picture "..number.." shows only under the camera")
+            if over then
+                area=area+piece.width*piece.height
+                local l,r,t,b=(table.unpack or unpack)(piece.texCoords)
+                assert(near(piece.width/1.5,(r-l)*(tile.x1-tile.x0)) and near(piece.height/1.5,(b-t)*(tile.y1-tile.y0))
+                    and near(tile.x0+l*(tile.x1-tile.x0),left+piece.point[4]/1.5)
+                    and near(tile.y0+(1-b)*(tile.y1-tile.y0),bottom+piece.point[5]/1.5),
+                    "picture "..number.." is cropped to what of it shows, in its place")
+            end
+        end
+        assert(math.abs(area-800*480)<1e-3,"the pictures fill the window, none over another: "..area)
+        local wanted,shownNow=0,0
+        for number,tree in ipairs(canopy.trees) do
+            local cell=canopy.cells[tree[1]]
+            local x0,y1=tree[2]-cell.ox,tree[3]+cell.oy
+            if x0<right-1e-6 and x0+cell.w>left+1e-6 and y1>bottom+1e-6 and y1-cell.h<top-1e-6 then
+                wanted=wanted+1
+                local piece=UI.canopyTextures[24-(number-1)%24]
+                assert(piece:IsShown(),"tree "..number.." shows")
+                local l,r,t,b=(table.unpack or unpack)(piece.texCoords)
+                assert(near(left+piece.point[4]/1.5-x0,l*1024-cell.x) and near(y1-bottom-(piece.point[5]+piece.height)/1.5,t*1024-cell.y)
+                    and near(piece.width/1.5,(r-l)*1024) and near(piece.height/1.5,(b-t)*1024),
+                    "tree "..number.." is drawn over its own ground point from its kind's cell")
+                assert(piece.alpha==AK.Presentation.canopyAlpha(canopy,tree,line[index].x,line[index].y),"at its opacity")
+                if piece.alpha==1 then whole=whole+1 else faded=faded+1 end
+            end
+        end
+        for _,piece in ipairs(UI.canopyTextures) do if piece:IsShown() then shownNow=shownNow+1 end end
+        assert(shownNow==wanted,"and no other tree does: "..shownNow.." of "..wanted)
+        places,trees=places+1,trees+wanted
+    end
+    assert(places>20 and trees>=3*places and whole>10*faded,
+        ("down the road %d trees at %d places, %d of them faded"):format(trees,places,faded))
+    -- Under a tree's crown it fades to let the kart be seen; clear of it, it is whole again.
+    local under=canopy.trees[40]
+    local cell=canopy.cells[under[1]]
+    local piece=UI.canopyTextures[24-39%24]
+    drawAt(under[2]-cell.ox+cell.w/2,under[3]+cell.oy-cell.h/2)
+    assert(piece:IsShown() and math.abs(piece.alpha-AK.Presentation.CANOPY_FADED)<1e-9,"a crown over the kart fades")
+    UI.Stop("Felwood's scenery checked")
+    -- One of its pictures, or its canopy's, refused when it has to be loaded
+    -- again (the pool holding Alterac Valley's in between): Felwood is
+    -- refused, as Alterac was.
+    assert(UI.SelectTrack("mirage_raceway") and UI.tilesLoaded==tiles and not UI.canopy
+        and UI.kart.sublevel==0,"on Mirage the kart is back at its own sublevel")
+    for _,other in ipairs(UI.canopyTextures) do assert(not other:IsShown(),"no tree shows on Mirage") end
+    for _,refused in ipairs({tiles[2].path,tiles[#tiles].path,canopy.path}) do
+        assert(UI.SelectTrack("felwood") and UI.SelectTrack("alterac_valley") and UI.SelectTrack("mirage_raceway")
+            and UI.tilesLoaded==course.tiles)
+        env.textureModes={[refused]="false"}
+        assert(not UI.SelectTrack("felwood") and UI.trackId=="mirage_raceway" and not UI.tiles and not UI.tilesLoaded
+            and not UI.canopy and UI.status.text:find("background unavailable",1,true),"refused: "..refused)
+        for _,other in ipairs(UI.tileTextures) do assert(not other:IsShown(),"no tile shows after the refusal") end
+        for _,other in ipairs(UI.canopyTextures) do assert(not other:IsShown(),"no tree shows after the refusal") end
+        env.textureModes={}
+    end
     assert(UI.SelectTrack("felwood") and UI.SelectTrack("alterac_valley") and UI.tilesLoaded==course.tiles
-        and second.texturePath==course.tiles[2].path, "and back to Alterac Valley its own four are loaded again")
+        and UI.tileTextures[1].texturePath==course.tiles[2].path and not UI.canopy,
+        "and back to Alterac Valley its own four are loaded again")
     assert(UI.SelectTrack("mirage_raceway"))
 end,nil,nil,true)
-originalPrint("test_ui tiled scenery: four bands and two placed and cropped across seams, tile refusal guards PASS (offline mock)")
+originalPrint("test_ui tiled scenery: Alterac Valley's bands and Felwood's boxes placed and cropped, the canopy over the karts and its fade, refusal guards PASS (offline mock)")

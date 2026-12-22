@@ -42,6 +42,11 @@ ROOT = Path(__file__).resolve().parents[1]
 CELL = 32                  # world units per terrain cell (64 source texels, halved)
 BUCKET = 64                # street distance-field buckets
 FAR = 1.0e9
+# Where the picture's south-west corner stands in the world, (x, y): (0, 0)
+# but while zone_paint.py paints a zone in parts. The noise and the terrain
+# tiles' picks go by the world's own coordinates, so two parts painted apart
+# meet without a seam. Read when a _Noise or a Tileset is made.
+WINDOW = [0, 0]
 
 
 def hash32(a, b, seed):
@@ -126,6 +131,7 @@ class Tileset:
 
     def __init__(self, wc3):
         self.wc3, self.cache = wc3, {}
+        self.wx, self.wy = WINDOW
         self.strata = {}         # Strata regions of plain textures, by (path, region, shade)
 
     def cells(self, path, shade=1.0):
@@ -169,6 +175,7 @@ class Tileset:
         whole cells (variations where the atlas has them), tiled on its grid;
         `variations`, cell numbers 16-31, keeps to those (a plain snow's,
         without its tufts and stones)."""
+        x, y = x + self.wx, y + self.wy
         cells = self.cells(path, shade)
         if variations and len(cells) > 16:
             pool = [cells[k] for k in variations]
@@ -1342,6 +1349,7 @@ class _Noise:
 
     def __init__(self, grid, seed):
         self.grid, self.seed, self.corners = grid, seed, {}
+        self.wx, self.wy = WINDOW
 
     def _corner(self, gx, gy):
         key = (gx, gy)
@@ -1352,6 +1360,7 @@ class _Noise:
 
     def at(self, x, y):
         grid = self.grid
+        x, y = x + self.wx, y + self.wy
         gx, gy = x // grid, y // grid
         fx, fy = (x % grid) / grid, (y % grid) / grid
         fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
@@ -2373,6 +2382,8 @@ def sprite_for(wc3, city, item, cache):
         key += (("cut", item["cut"]),)
     if item.get("alpha_shadow"):
         key += (("alpha_shadow", True),)
+    if item.get("bare"):
+        key += (("bare", True),)
     if key not in cache:
         mesh = item.get("mesh")
         sprite = None if mesh else _disk_cache(key)     # meshes are quick to draw: never cached on disk
@@ -2387,6 +2398,8 @@ def sprite_for(wc3, city, item, cache):
                     # Drop the ground patch some doodads carry (a Barrens rock's
                     # square of dirt): triangles lying wholly this low.
                     triangles = [t for t in triangles if max(p[2] for p in t[0]) > item["cut"]]
+                if item.get("bare"):
+                    triangles = R.solid_only(loaded, triangles)      # a tree's trunk without its leaves
             files = loaded[0].get("texture_files", [])
             if not triangles:
                 raise SystemExit(f"LAYOUT: {item['model']} has nothing this renderer can draw")

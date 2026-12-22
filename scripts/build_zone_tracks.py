@@ -5,28 +5,32 @@ python scripts/build_zone_tracks.py --wc3 ROOT --check     # verify exact bytes,
 python scripts/build_zone_tracks.py --wc3 ROOT --preview   # also write review PNGs under docs/art/tracks/
 python scripts/build_zone_tracks.py --wc3 ROOT --geometry-only   # only the Lua data
 python scripts/build_zone_tracks.py --wc3 ROOT --course felwood  # paint one course only
+python scripts/build_zone_tracks.py --wc3 ROOT --jobs 2    # paint two pictures side by side (not on Windows)
 
 ROOT holds Warcraft III Reforged files extracted from the owner's own install
 by scripts/wc3casc.py, as for build_battlegrounds.py.
 
 A zone run is a sprint (battleground_sprint.py, as Alterac Valley's) along a
-zone's own road, surveyed from the owner's client at one unit to the yard
+zone's own road, surveyed from the owner's client at three units to the yard
 (zone_layouts.py). Outputs, per course:
 
 - addon/AzerothKart/Zones.lua: the open centerline, its narrows (bridges),
   gates, spawn, inert heights, reviewed route and passability grid
-  (`grassMap`) for Circuit.new, as Battlegrounds.lua's sprint;
-- addon/AzerothKart/Assets/Tracks/<Folder>/Background1.tga ... (the zone
-  from above in bands, south to north) and Preview.tga, painted by
-  battleground_paint.build_sprint from the same geometry.
+  (`grassMap`) for Circuit.new, as Battlegrounds.lua's sprint; its pictures'
+  boxes (`tiles`) and the trees drawn above the karts (`canopy`);
+- addon/AzerothKart/Assets/Tracks/<Folder>/Background1.tga ... (the ground a
+  camera can show, in pictures of at most 1024 a side), Canopy.tga and
+  Preview.tga, painted by zone_paint.py from the same geometry.
 
-Standard library only for the outputs.
+Standard library only for the outputs. PyPy (3.9 or later) runs it some six
+times faster than CPython, to the same bytes.
 """
 import argparse
 from pathlib import Path
 
 import zone_layouts as Z
-from build_battlegrounds import geometry, lua_circuit, validate
+import zone_paint
+from build_battlegrounds import lua_circuit, validate
 
 ROOT = Path(__file__).resolve().parents[1]
 LUA_OUTPUT = ROOT / "addon" / "AzerothKart" / "Zones.lua"
@@ -38,13 +42,25 @@ def lua_data(courses):
         "-- scripts/zone_layouts.py; edit the layouts there, not this file.",
         "-- Pure data: Circuit.new builds each entry, an open course run once",
         "-- along a zone's own road (as Battlegrounds.lua's Alterac Valley).",
-        "-- `route` and `routeGates` are review data; `elevation` is inert.",
+        "-- `route` and `routeGates` are review data; `elevation` is inert;",
+        "-- `tiles` and `canopy` are the picture's (Courses.lua).",
         "local _, namespace = ...",
         "local Zones = {}",
         "",
+        "-- A packed passability grid from its rows: for each, how many empty bytes",
+        "-- come first, then the bytes from there to its last that is not empty.",
+        "local function grid(wide, spans)",
+        "    local rows = {}",
+        "    for index=1,#spans,2 do",
+        "        local first,bytes = spans[index],spans[index+1]",
+        "        rows[#rows+1] = string.rep(\"\\0\",first)..bytes..string.rep(\"\\0\",wide-first-#bytes)",
+        "    end",
+        "    return table.concat(rows)",
+        "end",
+        "",
     ]
     for g in courses:
-        lines += lua_circuit(g, table="Zones")
+        lines += lua_circuit(g, table="Zones", spans=True)
     lines.append("if type(namespace) == \"table\" then namespace.Zones = Zones end")
     lines.append("return Zones")
     return "\n".join(lines) + "\n"
@@ -57,28 +73,28 @@ def main():
     parser.add_argument("--preview", action="store_true", help="also write review PNGs")
     parser.add_argument("--geometry-only", action="store_true", help="only the Lua data")
     parser.add_argument("--course", help="paint only this course id (the geometry is always complete)")
+    parser.add_argument("--jobs", type=int, default=1, help="pictures painted side by side")
     args = parser.parse_args()
     caches = {d["id"]: {} for d in Z.ZONES}                  # each course's sprites, for its painter
-    courses = [geometry(d, args.wc3, caches[d["id"]]) for d in Z.ZONES]
+    courses = [zone_paint.geometry(d, args.wc3, caches[d["id"]]) for d in Z.ZONES]
     for g in courses:
         report = validate(g)
-        print("VALID: %s gates %s" % (g["id"], len(report["passed"])))
+        print("VALID: %s gates %s" % (g["id"], len(report["passed"])), flush=True)
     text = lua_data(courses)
     relative = LUA_OUTPUT.relative_to(ROOT).as_posix()
     if args.check:
-        if not LUA_OUTPUT.is_file() or LUA_OUTPUT.read_text(encoding="utf-8") != text:
+        if not LUA_OUTPUT.is_file() or LUA_OUTPUT.read_bytes() != text.encode("utf-8"):
             raise SystemExit(f"STALE: {relative}; run without --check")
         print(f"CHECK PASS: {relative}")
     else:
-        LUA_OUTPUT.write_text(text, encoding="utf-8", newline="\n")
-        print(f"WROTE: {relative}")
+        LUA_OUTPUT.write_bytes(text.encode("utf-8"))
+        print(f"WROTE: {relative}; {len(text)} bytes", flush=True)
     if args.geometry_only:
         return
-    import battleground_paint
     for d, g in zip(Z.ZONES, courses):
         if args.course and d["id"] != args.course:
             continue
-        battleground_paint.build(args.wc3, d, g, check=args.check, preview=args.preview, cache=caches[d["id"]])
+        zone_paint.build(args.wc3, d, g, caches[d["id"]], check=args.check, preview=args.preview, jobs=args.jobs)
 
 
 if __name__ == "__main__":

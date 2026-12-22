@@ -131,13 +131,6 @@ def sprint_props(d, g, wc3, cache, log=print):
     street = sprint_street(d, g)
     height = g["height"]
     kept, near, wet = [], 0, 0
-    # A zone's bridges span a brook the painter draws from bank to bank
-    # (paint_sprint_bridges, `river`): nothing stands in it.
-    bridge = d["course"].get("bridge") or {}
-    brooks = []
-    if bridge.get("river"):
-        from battleground_paint import _bridges
-        brooks = [(b, bridge["wing"], bridge["river"]["wobble"] + 6) for b in _bridges(d, g)]
     for item in d["props"]:
         if item.get("building"):
             kept.append(item)
@@ -146,11 +139,6 @@ def sprint_props(d, g, wc3, cache, log=print):
         row = min(sv.rows - 1, max(0, (height - 1 - Y) // sv.grid))
         col = min(sv.cols - 1, max(0, X // sv.grid))
         if sv.water is not None and sv.water[row * sv.cols + col] > 0:
-            wet += 1
-            continue
-        if any(-slack <= (X - ax) * ux + (Y - ay) * uy <= length + slack
-               and abs(-(X - ax) * uy + (Y - ay) * ux) <= reach
-               for (ax, ay, ux, uy, length), reach, slack in brooks):
             wet += 1
             continue
         sprite = sprite_for(wc3, d, item, cache)
@@ -163,7 +151,7 @@ def sprint_props(d, g, wc3, cache, log=print):
     return kept
 
 
-def sprint_maps(d, g, wc3, cache, log=print):
+def sprint_maps(d, g, wc3, cache, log=print, plan_of=None):
     """The passability and ice grids (d["maps"]: `cell` units a cell, row 0
     the world's south edge): {"grass": bytearray, "ice": bytearray, "cell",
     "columns", "rows"} (one byte a cell, 1 open / ice). Closed: the world's
@@ -176,7 +164,8 @@ def sprint_maps(d, g, wc3, cache, log=print):
     survey's `plane` within `box` above `least`, evened, filled and grown by
     `grow` units: the Field of Strife's frozen middle, the one patch of ice
     the owner asked for. The valley's other frozen ponds and icy ground are
-    snow underfoot (open, slow as the rest off the street)."""
+    snow underfoot (open, slow as the rest off the street). `plan_of`: a
+    prop's plan points (zone_paint.py's own sprites; the renderer's here)."""
     from pathlib import Path
     from battleground_paint import Survey, _bilinear, survey_heights
     from city_paint import sprite_for
@@ -231,6 +220,8 @@ def sprint_maps(d, g, wc3, cache, log=print):
             radius = spec["trunk"]
             points = [(dx, dy) for dy in range(-radius, radius + 1) for dx in range(-radius, radius + 1)
                       if dx * dx + dy * dy <= radius * radius]
+        elif plan_of is not None:
+            points = plan_of(item)
         else:
             sprite = sprite_for(wc3, d, item, cache)
             forget_textures()
@@ -535,6 +526,34 @@ def packed(cells, cols, rows):
         if cells[i]:
             out[i // 8] |= 1 << (i % 8)
     return bytes(out)
+
+
+def _escaped(data):
+    """Bytes inside a Lua string: printable ASCII as itself, every other as
+    a three-digit escape."""
+    return "".join(chr(b) if 32 <= b < 127 and b not in (34, 92) else "\\%03d" % b for b in data)
+
+
+def lua_spans(data, columns):
+    """A Lua expression for a packed grid whose rows fill whole bytes: each
+    row's empty bytes before its first that is not, then the bytes from
+    there to its last (Zones.lua's `grid` puts the row back)."""
+    assert columns % 8 == 0, "a row fills whole bytes"
+    wide = columns // 8
+    items = []
+    for start in range(0, len(data), wide):
+        row = data[start:start + wide]
+        used = row.strip(b"\0")
+        first = len(row) - len(row.lstrip(b"\0")) if used else 0
+        items.append('%d,"%s"' % (first, _escaped(used)))
+    lines, line = [], ""
+    for item in items:
+        if line and len(line) + len(item) > 110:
+            lines.append("        " + line)
+            line = ""
+        line += item + ","
+    lines.append("        " + line)
+    return "grid(%d, {\n%s\n    })" % (wide, "\n".join(lines))
 
 
 def lua_bytes(data, width=96):

@@ -1,7 +1,7 @@
 """Survey a World of Warcraft battleground for a Battlegrounds Cup course.
 
 python scripts/wow_map_survey.py MAPDIR LISTFILE OUT.json [--map pvpzone03] [--origin 15430 16182]
-    [--size 1024 2048] [--relief 290 0.6] [--wide-relief] [--scale 3] [--ground-inside]
+    [--size 1024 2048] [--relief 290 0.6] [--wide-relief] [--scale 3] [--grid 4] [--ground-inside]
 
 MAPDIR holds the map's files as the owner's client stores them, extracted
 read-only by scripts/wowcasc.py (MAPDIR/world/maps/<map>/: the WDT and each
@@ -14,7 +14,8 @@ The course's world is the map's ground at --scale units to the yard (three,
 the battlegrounds', by default; a whole zone takes fewer): a point at
 (px, pz) in the ADTs' placement space (yards; px east, pz south) stands at
 X = (px - ox) * scale, Y = (oz - pz) * scale (--origin ox oz), over a world
---size wide and high (units; Warsong Gulch's 1024 x 2048 by default). OUT.json holds, over the world in GRID-unit texels (row 0 north):
+--size wide and high (units; Warsong Gulch's 1024 x 2048 by default). OUT.json holds, over the world in --grid-unit texels (4 by default; row
+0 north):
 
 - "ground": per texel, the blend weight (0-15) of each ground texture of the
   map (each tile's _tex0 layers, their alpha maps composed in order as the
@@ -358,7 +359,7 @@ def pack(values):
 
 
 def survey(mapdir, listfile, name, ox, oz, width=WIDTH, height=HEIGHT, relief_base=RELIEF_BASE,
-           relief_step=RELIEF_STEP, units=SCALE, wide=False, inside=False):
+           relief_step=RELIEF_STEP, units=SCALE, wide=False, inside=False, grid=GRID):
     names = {}
     for line in open(listfile, encoding="utf-8", errors="replace"):
         fid, _, path = line.rstrip("\r\n").partition(";")
@@ -369,16 +370,16 @@ def survey(mapdir, listfile, name, ox, oz, width=WIDTH, height=HEIGHT, relief_ba
     bounds = (int(ox // CHUNK), int((oz - height / units) // CHUNK),
               int((ox + width / units) // CHUNK), int(oz // CHUNK))
     blend, textures = ground(mapdir, name, land, names, bounds, inside)
-    cols, rows = width // GRID, height // GRID
+    cols, rows = width // grid, height // grid
     relief = [0] * (cols * rows)
     top = 65534 if wide else 254
     depth = bytearray(cols * rows)
     planes = {t: bytearray(cols * rows) for t in textures}
     for row in range(rows):
-        y = height - (row + 0.5) * GRID
+        y = height - (row + 0.5) * grid
         pz = oz - y / units
         for col in range(cols):
-            x = (col + 0.5) * GRID
+            x = (col + 0.5) * grid
             px = ox + x / units
             i = row * cols + col
             h = height_at(land, px, pz)
@@ -395,7 +396,7 @@ def survey(mapdir, listfile, name, ox, oz, width=WIDTH, height=HEIGHT, relief_ba
             for texture, plane in weights.items():
                 planes[texture][i] = max(0, min(15, int(round(plane[r * 64 + c] * 15))))
     out = {
-        "map": name, "origin": [ox, oz], "scale": units, "grid": GRID, "columns": cols, "rows": rows,
+        "map": name, "origin": [ox, oz], "scale": units, "grid": grid, "columns": cols, "rows": rows,
         "relief": {"base": relief_base, "step": relief_step,
                    "texels": pack(struct.pack("<%dH" % len(relief), *relief) if wide else relief)},
         "ground": {t: pack(planes[t]) for t in textures},
@@ -420,14 +421,15 @@ def main():
                         help="the relief's base height and step, yards")
     parser.add_argument("--wide-relief", action="store_true", help="two bytes a height")
     parser.add_argument("--scale", type=float, default=SCALE, help="world units per yard")
+    parser.add_argument("--grid", type=int, default=GRID, help="world units per texel of the output")
     parser.add_argument("--ground-inside", action="store_true",
                         help="leave out ground textures that no chunk inside the world uses")
     args = parser.parse_args()
     units = int(args.scale) if args.scale == int(args.scale) else args.scale
     data = survey(args.mapdir, args.listfile, args.map, *args.origin, *args.size, *args.relief, units=units,
-                  wide=args.wide_relief, inside=args.ground_inside)
+                  wide=args.wide_relief, inside=args.ground_inside, grid=args.grid)
     text = json.dumps(data, indent=0, separators=(",", ":")) + "\n"
-    args.out.write_text(text, encoding="utf-8", newline="\n")
+    args.out.write_bytes(text.encode("utf-8"))
     print("WROTE: %s; %d placements; ground %s; %d bytes" % (args.out, len(data["placements"]),
                                                             ",".join(sorted(data["ground"])), len(text)))
 

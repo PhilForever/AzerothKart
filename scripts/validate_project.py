@@ -99,8 +99,9 @@ REQUIRED=[
  'addon/AzerothKart/MinimapButton.lua','addon/AzerothKart/Assets/UI/MinimapIcon.tga','scripts/build_minimap_icon.py',
  'docs/art/ui/minimap-button.md','docs/art/ui/minimap-button.png',
  'addon/AzerothKart/Zones.lua','scripts/zone_layouts.py','scripts/build_zone_tracks.py','scripts/felwood_survey.json',
+ 'scripts/zone_paint.py','tests/test_zone_pictures.py',
  'scripts/wdt_tiles.py','tests/test_wdt_tiles.py','tests/test_felwood.lua','tests/test_rebuild_commands.py',
- 'addon/AzerothKart/Assets/Tracks/Felwood/Background1.tga','addon/AzerothKart/Assets/Tracks/Felwood/Background2.tga',
+ 'addon/AzerothKart/Assets/Tracks/Felwood/Background1.tga','addon/AzerothKart/Assets/Tracks/Felwood/Canopy.tga',
  'addon/AzerothKart/Assets/Tracks/Felwood/Preview.tga',
  'docs/art/tracks/felwood.md','docs/art/tracks/felwood-overview.png','docs/art/tracks/felwood-review.png',
  'docs/art/tracks/felwood-sources.txt',
@@ -228,6 +229,26 @@ for sheet,listing in (('warsong-gulch.md','warsong_gulch-sources.txt'),('arathi-
  for name in used:
   if patterns and not any(p.search(name) for p in patterns):
    errors.append(f'{sheet}: its extraction commands do not fetch {name}, which {listing} says the pictures use')
+# A zone run's pictures (Zones.lua `tiles`, `canopy`) are in its folder, each the size of its box, and nothing else is.
+zones=(ROOT/'addon'/'AzerothKart'/'Zones.lua').read_text('utf-8')
+catalogue=(ROOT/'addon'/'AzerothKart'/'Courses.lua').read_text('utf-8')
+def tga_size(path):
+ head=path.read_bytes()[:18] if path.is_file() else b''
+ return (int.from_bytes(head[12:14],'little'),int.from_bytes(head[14:16],'little')) if len(head)==18 else None
+for zone,body in re.findall(r'^Zones\["(\w+)"\] = \{$(.*?)^\}$',zones,re.M|re.S):
+ named=re.search(r'id="'+zone+r'"[^{}]*background=TRACKS \.\. "(\w+)\\\\Background1\.tga"',catalogue)
+ if not named: errors.append(f'Zones.lua: Courses.lua gives {zone} no background'); continue
+ folder=ROOT/'addon'/'AzerothKart'/'Assets'/'Tracks'/named.group(1)
+ boxes=[tuple(int(v) for v in box) for box in re.findall(r'\{x0=(\d+),y0=(\d+),x1=(\d+),y1=(\d+)\}',body)]
+ if not boxes: errors.append(f'Zones.lua: {zone} has no pictures')
+ for number,(x0,y0,x1,y1) in enumerate(boxes,1):
+  if tga_size(folder/f'Background{number}.tga')!=(x1-x0,y1-y0):
+   errors.append(f'{named.group(1)}/Background{number}.tga: missing, or not the {x1-x0} x {y1-y0} of its box in Zones.lua')
+ canopy=re.search(r'canopy=\{width=(\d+), height=(\d+),',body)
+ if not canopy or tga_size(folder/'Canopy.tga')!=(int(canopy.group(1)),int(canopy.group(2))):
+  errors.append(f'{named.group(1)}/Canopy.tga: missing, or not the size Zones.lua says')
+ for stray in sorted(folder.glob('Background*.tga')):
+  if stray.stem not in {f'Background{n}' for n in range(1,len(boxes)+1)}: errors.append(f'{named.group(1)}/{stray.name}: no box in Zones.lua')
 ledger=ROOT/'docs'/'experiments'/'network-ledger.csv'
 if ledger.is_file():
  rows=list(csv.reader(ledger.read_text('utf-8-sig').splitlines()))

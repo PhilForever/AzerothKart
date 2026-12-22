@@ -360,6 +360,23 @@ def posed(loaded, sequence="Stand", scale=0.25, yaw=270, lift=0.0):
     return out
 
 
+def solid_only(loaded, triangles):
+    """The triangles whose texture is whole all over them (sampled at their
+    corners, their edges' middles and their own): a tree's trunk and limbs
+    without its leaf cards, which are cut out of theirs."""
+    model, samplers, team = loaded
+    out = []
+    for t in triangles:
+        uvs, layers = t[2], model["materials"][t[3]]
+        (u0, v0), (u1, v1), (u2, v2) = uvs
+        spots = [((u0 * a + u1 * b + u2 * c), (v0 * a + v1 * b + v2 * c)) for a, b, c in (
+            (0.9, 0.05, 0.05), (0.05, 0.9, 0.05), (0.05, 0.05, 0.9), (0.5, 0.5, 0.0), (0.0, 0.5, 0.5), (0.5, 0.0, 0.5),
+            (0.34, 0.33, 0.33))]
+        if all(layer_color(model, samplers, team, layers, u, v) is not None for u, v in spots):
+            out.append(t)
+    return out
+
+
 def bounds(triangles):
     xs = [p[0] for t in triangles for p in t[0]]
     ys = [p[1] for t in triangles for p in t[0]]

@@ -6,7 +6,7 @@ is the development log behind it.
 
 ## Unreleased
 
-- A new track in a new cup, Road to Hyjal: **Felwood**, one long run up the zone's own road from the Ashenvale border to Timbermaw Hold, over two bridges. Its times stay on your own board for now, and everyone in a race on it needs this version.
+- A new track in a new cup, Road to Hyjal: **Felwood**, the longest road yet: one run through the deep, dark woods from the Ashenvale border to Timbermaw Hold, under great trees and over two bridges. Its times stay on your own board for now, and everyone in a race on it needs this version.
 - A minimap button: click to open Azeroth Kart, right-click for Settings, drag it round the minimap. Turn it off in Settings.
 - An icon in the AddOn list: the same brass kart.
 

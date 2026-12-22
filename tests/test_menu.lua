@@ -309,16 +309,16 @@ withMock({schemaVersion=1, custom={keep=true}}, function(env, UI, Menu)
     -- (one label), and to the results a Highscores button, a sunburst, a medal
     -- and twelve confetti pieces (14 textures), a banner, its line, the wreath's
     -- rank and the two racers' rows (two labels each).
-    -- A two-floor course's four pooled roofs and its guiding arrow, and a
-    -- tiled course's three pooled tiles, are created with the window (hidden on
-    -- every other course).
+    -- A two-floor course's four pooled roofs and its guiding arrow, a tiled
+    -- course's thirty-nine pooled tiles and a zone run's twenty-four canopy
+    -- pieces are created with the window (hidden on every other course).
     -- Party races: seven pooled racers (a kart and a name tag each), the lobby
     -- screen (a card, nine buttons, 32 labels) and six more result rows; its
     -- track and kart tiles (two buttons with a ground, a highlight and a
     -- picture each, a plate under the kart's, and three labels each) and the
     -- two lines of each of three listed rooms.
-    assert(UI.objects.frames == 137 and UI.objects.textures == 247 and UI.objects.fontStrings == 297,
-        ("explicit budget 137/247/297, got %d/%d/%d"):format(UI.objects.frames, UI.objects.textures,
+    assert(UI.objects.frames == 137 and UI.objects.textures == 307 and UI.objects.fontStrings == 297,
+        ("explicit budget 137/307/297, got %d/%d/%d"):format(UI.objects.frames, UI.objects.textures,
             UI.objects.fontStrings))
     assert(AzerothKartDB.preferences == nil, "creation saves nothing")
     local before = counts(env)
@@ -1896,8 +1896,8 @@ withMock(nil, function(env, UI, Menu, AK)
         and felwood.blurb:find("Emerald Sanctuary", 1, true) and felwood.blurb:find("Jaedenar", 1, true)
         and felwood.blurb:find("Timbermaw Hold", 1, true)
         and Menu.PREVIEW_CELLS[felwood.cell].path:find("Felwood\\Preview.tga", 1, true)
-        and Menu.PREVIEW_CELLS[felwood.cell].width == 160 and Menu.PREVIEW_CELLS[felwood.cell].height == 320,
-        "Felwood's copy and its tall preview of the whole run")
+        and Menu.PREVIEW_CELLS[felwood.cell].width == 320 and Menu.PREVIEW_CELLS[felwood.cell].height == 320,
+        "Felwood's copy and its preview of the road through the woods")
     assert(warsong and #warsong.facts == 3 and warsong.blurb:find("Silverwing Hold", 1, true)
         and Menu.PREVIEW_CELLS[warsong.cell].path:find("WarsongGulch\\Preview.tga", 1, true)
         and Menu.PREVIEW_CELLS[warsong.cell].width == 160 and Menu.PREVIEW_CELLS[warsong.cell].height == 320,
@@ -1933,9 +1933,9 @@ withMock(nil, function(env, UI, Menu, AK)
     local felwoodCourse = AK.Courses.get("felwood")
     click(Menu.TrackRow("felwood"))
     assert(UI.trackId == "felwood" and Menu.previewReady and UI.track.open and UI.track.laps==1
-        and UI.tilesLoaded==felwoodCourse.tiles and #felwoodCourse.tiles==2 and UI.track.iceAt==nil
-        and Menu.view.trackPreview.width == Menu.PREVIEW_SIZE / 2 and Menu.view.trackPreview.height == Menu.PREVIEW_SIZE,
-        "selecting Felwood loads the zone run, its two tiles, no ice, and shows the tall preview of the whole run")
+        and UI.tilesLoaded==felwoodCourse.tiles and UI.canopy==felwoodCourse.canopy and UI.track.iceAt==nil
+        and Menu.view.trackPreview.width == Menu.PREVIEW_SIZE and Menu.view.trackPreview.height == Menu.PREVIEW_SIZE,
+        "selecting Felwood loads the zone run, its pictures and its canopy, no ice, and shows its preview")
     click(Menu.TrackRow("warsong_gulch"))
     assert(UI.trackId == "warsong_gulch" and Menu.previewReady and UI.track.layered
         and Menu.view.trackPreview.width == Menu.PREVIEW_SIZE / 2 and Menu.view.trackPreview.height == Menu.PREVIEW_SIZE,

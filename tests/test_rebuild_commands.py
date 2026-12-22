@@ -31,6 +31,19 @@ def courses():
     return {d["id"]: d for d in list(battleground_layouts.BATTLEGROUNDS) + list(zone_layouts.ZONES)}
 
 
+def placed(d):
+    """Every model a layout can ask for: a battleground's scenery as it lists
+    it; a zone's places and whatever its woods are grown from (zone_paint.py)."""
+    if "woods" not in d:
+        items = d["props"]
+    else:
+        woods = d["woods"]
+        items = list(d["landmarks"]) + list(woods["trees"])
+        for group in list(woods["floor"]) + list(woods["dressing"]):
+            items += group["models"]
+    return sorted({item["model"] for item in items if item.get("model")})
+
+
 class RebuildCommands(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -44,7 +57,7 @@ class RebuildCommands(unittest.TestCase):
     def test_the_commands_fetch_every_model_the_layout_places(self):
         for course, sheet in SHEETS.items():
             found = patterns(sheet)
-            models = sorted({item["model"] for item in self.courses[course]["props"] if item.get("model")})
+            models = placed(self.courses[course])
             self.assertGreater(len(models), 20, course)
             missing = [m for m in models if not any(p.search(m) for p in found)]
             self.assertEqual(missing, [], f"{sheet}: its extraction commands leave out models its layout places")

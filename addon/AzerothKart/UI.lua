@@ -800,9 +800,13 @@ local KART_LAYERS = {
 }
 local ROOF_SUBLEVEL, MAX_ROOFS = -1, 4
 -- A course too big for one picture draws its scenery in tiles (Courses.lua
--- `tiles`, Alterac Valley's four): the first in the background texture, the
--- rest in a pool of MAX_TILES - 1 background textures.
-local MAX_TILES = 4
+-- `tiles`: Alterac Valley's four, a zone run's few dozen): the first in the
+-- background texture, the rest in a pool of MAX_TILES - 1 background
+-- textures. A zone run's canopy (Courses.lua `canopy`: the great trees
+-- beside its road) draws above every kart, at the roofs' sublevel, in a pool
+-- of MAX_CANOPY textures, no more of them than ever show at once.
+local MAX_TILES, MAX_CANOPY = 40, 24
+local CANOPY_BLOCK = 512 -- the canopy's trees are looked up by squares of this many units
 
 -- The player's kart and its effects to one set; the flames take theirs
 -- each frame (renderEffects). Guarded: a refused call keeps the old layer.
@@ -1023,10 +1027,11 @@ local function layoutRoofs(course)
             UI.guideReady = ok and loaded == true
         end
     end
-    setKartLayers(Track.layered and KART_LAYERS.low or KART_LAYERS.flat)
-    -- The friend's kart: a two-floor course sets its sublevel as it draws
-    -- (renderOpponent); any other course has it back at 0, as created.
-    if not Track.layered and UI.opponentSublevel ~= nil and UI.opponentSublevel ~= 0 and UI.opponent
+    setKartLayers((Track.layered or UI.canopy) and KART_LAYERS.low or KART_LAYERS.flat)
+    -- The friend's kart: a two-floor course, and one with a canopy, sets its
+    -- sublevel as it draws (renderOpponent); any other course has it back at
+    -- 0, as created.
+    if not Track.layered and not UI.canopy and UI.opponentSublevel ~= nil and UI.opponentSublevel ~= 0 and UI.opponent
         and type(UI.opponent.SetDrawLayer) == "function"
         and pcall(UI.opponent.SetDrawLayer,UI.opponent,"OVERLAY",0) then
         UI.opponentSublevel = 0
@@ -1047,9 +1052,10 @@ end
 
 -- A tiled course's pictures past its first (the first is its `background`,
 -- loaded as every course's), loaded into the pooled tile textures once per
--- course: true when the course has no tiles or they are loaded. A refusal
--- leaves the pool unready (UI.tilesLoaded nil), and SelectTrack and Start
--- refuse the course, as they refuse a missing background.
+-- course, with its canopy's picture where it has one: true when the course
+-- has no tiles or they are loaded. A refusal leaves the pool unready
+-- (UI.tilesLoaded nil), and SelectTrack and Start refuse the course, as they
+-- refuse a missing background.
 local function loadTiles(course)
     local tiles = course and course.tiles
     if not tiles then return true end
@@ -1063,6 +1069,14 @@ local function loadTiles(course)
         local ok,loaded = pcall(piece.SetTexture,piece,tiles[index].path)
         if not ok or loaded ~= true then return false end
     end
+    if course.canopy then
+        for _,piece in ipairs(UI.canopyTextures or {}) do
+            if type(piece.SetTexture) ~= "function" or type(piece.SetTexCoord) ~= "function"
+                or type(piece.SetAlpha) ~= "function" then return false end
+            local ok,loaded = pcall(piece.SetTexture,piece,course.canopy.path)
+            if not ok or loaded ~= true then return false end
+        end
+    end
     UI.tilesLoaded = tiles
     return true
 end
@@ -1072,9 +1086,14 @@ end
 -- Neighbouring tiles share their edge (Presentation.tileCrop).
 local function placeTiles()
     local view = UI.view
+    local x0,y0 = -view.offsetX/view.scale,-view.offsetY/view.scale
+    local x1,y1 = x0+view.viewWidth,y0+view.viewHeight
     for index,tile in ipairs(UI.tiles) do
         local piece = index == 1 and UI.mirageBackground or UI.tileTextures[index-1]
-        local px,py,pw,ph,left,right,top,bottom = Presentation.tileCrop(view,tile)
+        local px,py,pw,ph,left,right,top,bottom
+        if tile.x0 < x1 and tile.x1 > x0 and tile.y0 < y1 and tile.y1 > y0 then
+            px,py,pw,ph,left,right,top,bottom = Presentation.tileCrop(view,tile)
+        end
         if px then
             piece:ClearAllPoints()
             piece:SetPoint("BOTTOMLEFT",UI.canvas,"BOTTOMLEFT",px,py)
@@ -1094,6 +1113,79 @@ local function layoutTiles(course)
     for _,piece in ipairs(UI.tileTextures or {}) do piece:Hide() end
     if course and course.tiles then
         if loadTiles(course) then UI.tiles = course.tiles else UI.mirageBackground:Hide() end
+    end
+end
+
+-- A course's canopy, laid out: its trees by the squares their pictures
+-- touch, so the frame looks only at those near the camera. Every other
+-- course hides the pool.
+local function layoutCanopy(course)
+    UI.canopy,UI.canopyBlocks = nil,nil
+    UI.canopyShown,UI.canopyAlphas = {},{}
+    for _,piece in ipairs(UI.canopyTextures or {}) do piece:Hide() end
+    local canopy = UI.tiles and course and course.canopy
+    if not canopy then return end
+    local blocks = {}
+    for index,tree in ipairs(canopy.trees) do
+        local cell = canopy.cells[tree[1]]
+        local left,top = tree[2]-cell.ox,tree[3]+cell.oy
+        for row=math.floor((top-cell.h)/CANOPY_BLOCK),math.floor(top/CANOPY_BLOCK) do
+            for column=math.floor(left/CANOPY_BLOCK),math.floor((left+cell.w)/CANOPY_BLOCK) do
+                local key = row*1024+column
+                local list = blocks[key]
+                if not list then list = {}; blocks[key] = list end
+                list[#list+1] = index
+            end
+        end
+    end
+    UI.canopy,UI.canopyBlocks = canopy,blocks
+end
+
+-- The canopy's trees near the camera, each at its opacity for the player's
+-- kart at (wx, wy). A tree keeps one texture of the pool while it shows (its
+-- number along the road, counted round the pool from its last texture down:
+-- farther up the road is behind, so a crown stands before the trunk beyond
+-- it), so trees that overlap never swap places as the camera moves.
+local function placeCanopy(wx, wy)
+    local view,canopy,pool,shown = UI.view,UI.canopy,UI.canopyTextures,UI.canopyShown
+    local left,bottom = -view.offsetX/view.scale,-view.offsetY/view.scale
+    local right,top = left+view.viewWidth,bottom+view.viewHeight
+    local stamp = (UI.canopyStamp or 0)+1
+    UI.canopyStamp = stamp
+    local seen = UI.canopySeen
+    for row=math.floor(bottom/CANOPY_BLOCK),math.floor(top/CANOPY_BLOCK) do
+        for column=math.floor(left/CANOPY_BLOCK),math.floor(right/CANOPY_BLOCK) do
+            for _,index in ipairs(UI.canopyBlocks[row*1024+column] or {}) do
+                local slot = #pool-(index-1)%#pool
+                if seen[slot] ~= stamp then
+                    local tree = canopy.trees[index]
+                    local px,py,pw,ph,l,r,t,b = Presentation.canopyCrop(view,canopy,tree)
+                    if px then
+                        local piece = pool[slot]
+                        seen[slot] = stamp
+                        piece:ClearAllPoints()
+                        piece:SetPoint("BOTTOMLEFT",UI.canvas,"BOTTOMLEFT",px,py)
+                        piece:SetSize(pw,ph)
+                        piece:SetTexCoord(l,r,t,b)
+                        local alpha = Presentation.canopyAlpha(canopy,tree,wx,wy)
+                        if UI.canopyAlphas[slot] ~= alpha then
+                            UI.canopyAlphas[slot] = alpha
+                            piece:SetAlpha(alpha)
+                        end
+                        if shown[slot] ~= index then
+                            shown[slot] = index
+                            piece:Show()
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for slot=1,#pool do
+        if shown[slot] and seen[slot] ~= stamp then
+            shown[slot] = nil
+            pool[slot]:Hide()
+        end
     end
 end
 
@@ -1245,6 +1337,7 @@ local function layoutTrack()
     UI.mirageBackground:SetPoint("BOTTOMLEFT",UI.canvas,"BOTTOMLEFT",0,0)
     UI.mirageBackground:SetSize(800,480)
     layoutTiles(follow and course or nil)
+    layoutCanopy(follow and course or nil)
     layoutGates(course)
     placeTrackMarkers()
     layoutRoofs(course)
@@ -1647,10 +1740,12 @@ local function renderOpponent()
         elseif UI.opponentRotationReady then
             UI.opponentRotationReady = pcall(UI.opponent.SetRotation,UI.opponent,heading-math.pi/2)
         end
-        if Track.layered then
+        if Track.layered or UI.canopy then
             -- Under the roofs on the ground, over them on floor 1 or a ramp:
             -- a friend under a roof the player is not under is hidden by it.
-            local sublevel = (Presentation.drawnHigh(Track,wx,wy,level) and KART_LAYERS.high or KART_LAYERS.low).kart
+            -- Under a canopy everywhere.
+            local sublevel = (Track.layered and Presentation.drawnHigh(Track,wx,wy,level) and KART_LAYERS.high
+                or KART_LAYERS.low).kart
             if UI.opponentSublevel ~= sublevel and type(UI.opponent.SetDrawLayer) == "function"
                 and pcall(UI.opponent.SetDrawLayer,UI.opponent,"OVERLAY",sublevel) then
                 UI.opponentSublevel = sublevel
@@ -1750,10 +1845,12 @@ local function drawRacer(entry,index,pose,kartId,name,racer)
         elseif entry.rotation then
             entry.rotation=pcall(piece.SetRotation,piece,heading-math.pi/2)
         end
-        -- Under the roofs on the ground, over them on floor 1 or a ramp.
+        -- Under the roofs on the ground, over them on floor 1 or a ramp;
+        -- under a canopy everywhere.
         local sublevel=0
-        if Track.layered then
-            sublevel=(Presentation.drawnHigh(Track,wx,wy,level) and KART_LAYERS.high or KART_LAYERS.low).kart
+        if Track.layered or UI.canopy then
+            sublevel=(Track.layered and Presentation.drawnHigh(Track,wx,wy,level) and KART_LAYERS.high
+                or KART_LAYERS.low).kart
         end
         if (entry.sublevel or 0)~=sublevel and type(piece.SetDrawLayer)=="function"
             and pcall(piece.SetDrawLayer,piece,"OVERLAY",sublevel) then entry.sublevel=sublevel end
@@ -1842,6 +1939,7 @@ render = function()
         setKartLayers((level == 1 or ramp) and KART_LAYERS.high or KART_LAYERS.low)
         if UI.roofs then placeRoofs(x,y,level == 1 and not ramp) end
     end
+    if UI.canopy then placeCanopy(x,y) end
     if UI.guideReady then placeGuide(x,y,level) end
     animateGates()
     x,y = Presentation.project(UI.view,x,y)
@@ -1954,6 +2052,17 @@ function UI.Create()
         local piece = texture(UI.canvas,"BACKGROUND")
         piece:Hide()
         UI.tileTextures[index] = piece
+    end
+    -- A zone run's canopy: pooled textures over every kart, one a tree near
+    -- the camera (placeCanopy); hidden on every other course.
+    UI.canopyTextures,UI.canopySeen = {},{}
+    for index=1,MAX_CANOPY do
+        local piece = texture(UI.canvas,"OVERLAY")
+        if type(piece.SetDrawLayer) == "function" then
+            pcall(piece.SetDrawLayer,piece,"OVERLAY",ROOF_SUBLEVEL)
+        end
+        piece:Hide()
+        UI.canopyTextures[index] = piece
     end
     -- A two-floor course's roofs: pooled textures, one per roof box, cropped
     -- from its roof picture as the camera moves; hidden on other courses.

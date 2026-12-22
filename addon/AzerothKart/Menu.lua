@@ -105,8 +105,8 @@ Menu.TRACKS = {
     {id="felwood", name="Felwood", cell="felwood", laps=1, gates=8,
         blurb="Up the corrupted wood's one road from Ashenvale's edge: by the Emerald Sanctuary and "
             .. "Jaedenar, over the Bloodvenom River and east to Timbermaw Hold.",
-        facts={"South to north, one long run", "Two narrow bridges: line up early",
-            "Laid out from the game's own map"}},
+        facts={"The longest road yet, south to north", "Two narrow bridges: line up early",
+            "Off the verge the woods are slow"}},
 }
 
 local WC3C = "Model: ITE project (wc3c), author unknown"
@@ -205,10 +205,9 @@ Menu.PREVIEW_CELLS = {
     -- the 2048 x 7168 valley.
     alteracvalley={path="Interface\\AddOns\\AzerothKart\\Assets\\Tracks\\AlteracValley\\Preview.tga",
         left=0, right=1, top=0, bottom=1, width=320, height=320},
-    -- Felwood's: the whole run from above, bottom to top (the 2048 x 4096
-    -- zone, 256 x 512).
+    -- Felwood's: a 1024-square part of the road, its canopy over it.
     felwood={path="Interface\\AddOns\\AzerothKart\\Assets\\Tracks\\Felwood\\Preview.tga",
-        left=0, right=1, top=0, bottom=1, width=160, height=320},
+        left=0, right=1, top=0, bottom=1, width=320, height=320},
 }
 
 -- The kart screen's handling bars: Physics' handling profiles, read through

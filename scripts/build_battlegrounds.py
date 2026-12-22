@@ -9,6 +9,8 @@ python scripts/build_battlegrounds.py --wc3 ROOT --course arathi_basin   # paint
 
 ROOT holds Warcraft III Reforged files extracted from the owner's own install
 by scripts/wc3casc.py, as for build_city_tracks.py.
+Run it with CPython: under PyPy some of Warsong Gulch's wall points come out
+differently.
 
 Outputs, per course in battleground_layouts.BATTLEGROUNDS:
 
@@ -633,11 +635,13 @@ def validate(g):
 # The Lua data file.
 
 
-def lua_circuit(g, table="Battlegrounds"):
+def lua_circuit(g, table="Battlegrounds", spans=False):
     """A circuit's entry, as CapitalCities.lua writes a city's, plus its
     reviewed route. A sprint's (an open circuit) adds `open`, `laps` and its
     grids (`grassMap`, Circuit.lua's passability; `iceMap` where it has ice).
-    `table`: the Lua table the entry joins (build_zone_tracks.py's Zones)."""
+    `table`: the Lua table the entry joins (build_zone_tracks.py's Zones);
+    `spans`: a grid's rows without their empty ends, for that file's own
+    `grid` to put back (a zone's map is mostly shut)."""
     lines = ["%s[%s] = {" % (table, q(g["id"])),
              "    id=%s, version=%d, name=%s," % (q(g["id"]), g["version"], q(g["name"])),
              "    width=%d, height=%d, wallInset=%d, roadRadius=%d, wallRadius=%d, checkpointMaxStep=5," %
@@ -704,14 +708,16 @@ def lua_circuit(g, table="Battlegrounds"):
     points("route", g["route"])
     lines.append("    routeGates={%s}," % ", ".join(str(k + 1) for k in g["routeGates"]))
     if g.get("kind") == "sprint":
-        from battleground_sprint import lua_bytes, packed
+        from battleground_sprint import lua_bytes, lua_spans, packed
         maps = g["maps"]
         for key, name in (("grass", "grassMap"), ("ice", "iceMap")):
             if maps[key] is None:              # a course without ice
                 continue
             data = packed(maps[key], maps["columns"], maps["rows"])
             lines.append("    %s={cellSize=%d, columns=%d, rows=%d, data=%s}," % (
-                name, maps["cell"], maps["columns"], maps["rows"], lua_bytes(data)))
+                name, maps["cell"], maps["columns"], maps["rows"],
+                lua_spans(data, maps["columns"]) if spans else lua_bytes(data)))
+    lines += g.get("more", [])                 # a zone run's pictures and canopy
     lines.append("}")
     lines.append("")
     return lines
@@ -911,7 +917,7 @@ def main():
             raise SystemExit(f"STALE: {relative}; run without --check")
         print(f"CHECK PASS: {relative}")
     else:
-        LUA_OUTPUT.write_text(text, encoding="utf-8", newline="\n")
+        LUA_OUTPUT.write_bytes(text.encode("utf-8"))
         print(f"WROTE: {relative}")
     if args.geometry_only:
         return

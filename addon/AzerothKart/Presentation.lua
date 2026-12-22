@@ -901,6 +901,33 @@ function Presentation.tileCrop(view, tile)
         unit(1 - (y1 - tile.y0) / H), unit(1 - (y0 - tile.y0) / H)
 end
 
+-- A course's canopy (Courses.lua `canopy`, a zone run's): the great trees
+-- beside its road, drawn above the karts, so the road runs under their
+-- crowns. Each of `trees` ({kind, x, y}) stands at its ground point; its
+-- picture is its kind's cell of the canopy's atlas, one texel to the world
+-- unit, the ground point `ox`, `oy` from the cell's top left. Where it shows
+-- on the canvas and its crop, as atlasCrop's; nil when none of it does.
+function Presentation.canopyCrop(view, canopy, tree)
+    local cell = canopy.cells[tree[1]]
+    return Presentation.atlasCrop(view, tree[2] - cell.ox, tree[3] + cell.oy - cell.h, cell.w, cell.h,
+        cell.x, cell.y, cell.w, cell.h, canopy.width, canopy.height)
+end
+
+-- A tree's opacity for the player's kart at (x, y): whole while the kart is
+-- clear of its crown (the ellipse its picture fills), CANOPY_FADED under the
+-- middle of it, evenly between CANOPY_CLEAR and CANOPY_UNDER of the way out.
+Presentation.CANOPY_FADED, Presentation.CANOPY_UNDER, Presentation.CANOPY_CLEAR = 0.3, 0.7, 1.08
+function Presentation.canopyAlpha(canopy, tree, x, y)
+    local cell = canopy.cells[tree[1]]
+    local a, b = cell.w / 2, cell.h / 2
+    local dx, dy = (x - tree[2] + cell.ox - a) / a, (y - tree[3] - cell.oy + b) / b
+    local out = math.sqrt(dx * dx + dy * dy)
+    local under, clear = Presentation.CANOPY_UNDER, Presentation.CANOPY_CLEAR
+    if not (out < clear) then return 1 end
+    local faded = Presentation.CANOPY_FADED
+    return faded + (1 - faded) * math.max(0, (out - under) / (clear - under))
+end
+
 -- The guiding arrow (a course's `guideArrow`): from (x, y) the way to the
 -- lap's next gate, as a heading and a distance; nil when the lap's progress
 -- names no next gate. Reads the race's copied checkpoint progress and the
@@ -1151,15 +1178,17 @@ end
 -- A world rectangle (x, y its bottom-left, w by h) drawn with a rectangle of
 -- an atlas (texels cx..cx + cw, cy..cy + ch of a size-texel square picture,
 -- top-left to top-left): where it shows on the canvas and its crop, cut at
--- the canvas' edges, as roofCrop's; nil when none of it shows.
-function Presentation.atlasCrop(view, x, y, w, h, cx, cy, cw, ch, size)
+-- the canvas' edges, as roofCrop's; nil when none of it shows. `size` is the
+-- atlas' width, `tall` its height where that differs.
+function Presentation.atlasCrop(view, x, y, w, h, cx, cy, cw, ch, size, tall)
     local px,py,pw,ph = Presentation.clipRect(view, x, y, w, h)
     if not px then return nil end
     local x0,y0 = Presentation.unproject(view, px, py)
     local x1,y1 = Presentation.unproject(view, px + pw, py + ph)
     local top = y + h
+    tall = tall or size
     return px, py, pw, ph, (cx + (x0 - x) / w * cw) / size, (cx + (x1 - x) / w * cw) / size,
-        (cy + (top - y1) / h * ch) / size, (cy + (top - y0) / h * ch) / size
+        (cy + (top - y1) / h * ch) / tall, (cy + (top - y0) / h * ch) / tall
 end
 
 -- A post's picture with its foot on (x, y): atlasCrop of its rectangle.

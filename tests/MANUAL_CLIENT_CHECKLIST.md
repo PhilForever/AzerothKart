@@ -2,17 +2,19 @@
 
 ## Deferred Felwood check (proposed)
 
-**NOT RUN.** Fully restart the client after installing: `Zones.lua` and `Assets/Tracks/Felwood/` are new (four files). [What the course is](../docs/art/tracks/felwood.md).
+**NOT RUN.** Fully restart the client after installing: `Zones.lua` and `Assets/Tracks/Felwood/` are new (thirty-five files). [What the course is](../docs/art/tracks/felwood.md).
 
-1. **Track screen:** a fifth cup tab, **Road to Hyjal**, with Felwood in it; its tall preview (the whole run, bottom to top) and copy. Do the five tabs' names fit at your UI scale? Note any hitch selecting it: two pictures (32 MiB raw) load at once.
-2. **The look, first of all:** the zone is drawn at one unit to the yard, a third of the battlegrounds' scale, so the trees and hills are small against the kart. Does that read as a map to race over, or as too small? A screenshot at the grid and one at a bridge.
-3. **The seam:** drive across the one seam between the two pictures (north of the Bloodvenom bridge at y 2048): no line, gap or jump in the ground. A screenshot of any.
-4. **No fences:** drift wide off the road; full speed within about three kart lengths of the road's edge, then the HUD says "Undergrowth" and the kart slows until a slope, building, rock or tree stops it. Anywhere a kart stops at nothing it can see: a screenshot, and where on the map.
-5. **The two bridges:** the road leads straight onto each deck; off the road the kart stops at the brook's bank with its nose at the water, not on it and not well short of it. Can the bridge be crossed at full speed by keeping to the road?
-6. **The run:** eight gates in order, the HUD saying *Sprint*, the finish at Timbermaw Hold's gate. How long does a clean run take, and is that too short?
-7. **Its board:** after a finish, "FIRST ON THE BOARD!" with "#1 of 1 on your own board"; Highscores → Road to Hyjal → Felwood shows the time under "Saved on this computer | Not shared with other players yet". Another track's board still says "Shared community scores".
-8. **With a friend on this version:** a two-player race and a party room on Felwood start and finish as on any other track. (A friend still on 1.0.0 will not see the invitation or the room while Felwood is chosen.)
-9. **Memory and frame time** with Felwood selected, against Arathi Basin.
+1. **Track screen:** a fifth cup tab, **Road to Hyjal**, with Felwood in it, its preview (the road under the trees) and its copy. Do the five tabs' names fit at your UI scale? Note any hitch selecting it: thirty-two pictures and the trees load at once.
+2. **The look, first of all:** deep, dark woods, great trees up to both sides of the road? Is the road easy to follow, or is it too dark on your screen? A screenshot at the grid, one at a bridge and one in the thick of it.
+3. **The trees over the karts:** drive onto the verge under a crown: your kart goes under it, the crown fades so you can see the kart, and comes back as you leave. Does a crown ever flicker, jump, swap with the one beside it or hide the road? Is the fade enough?
+4. **The pictures' seams:** no line, gap or black patch in the ground anywhere along the road, on the verge and between the trunks. A screenshot of any, and the last gate passed.
+5. **No fences:** full speed on the road and within about two kart lengths of its edge; beyond that the HUD says "Undergrowth" and the kart slows until a trunk, rock, building or the thick of the woods stops it. Is there room to drift? Anywhere a kart stops at nothing it can see: a screenshot.
+6. **The two bridges:** the road leads straight onto each deck; off the road the kart stops at the brook's bank. Can they be crossed at full speed by keeping to the road?
+7. **The run:** eight gates in order, their braziers clear of the trees, the HUD saying *Sprint*, the finish at Timbermaw Hold's gate. How long does a clean run take (a test driver on the road's middle takes about 78 seconds), and is that long enough, or too long?
+8. **Its board:** after a finish, "FIRST ON THE BOARD!" with "#1 of 1 on your own board"; Highscores → Road to Hyjal → Felwood shows the time under "Saved on this computer | Not shared with other players yet". Another track's board still says "Shared community scores".
+9. **With a friend on this version:** a two-player race and a party room on Felwood start and finish as on any other track; the friend's kart goes under the trees too. (A friend still on 1.0.0 will not see the invitation or the room while Felwood is chosen.)
+10. **Another track afterwards:** choose Stormwind, then Alterac Valley: no tree or piece of Felwood is left on the screen, and your kart draws as before.
+11. **Memory and frame time** with Felwood selected and while racing, against Arathi Basin.
 
 ## Deferred minimap button check (proposed)
 
