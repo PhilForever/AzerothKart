@@ -1,5 +1,19 @@
 # Manual client acceptance — F0/F1/F2/F5
 
+## Deferred Felwood check (proposed)
+
+**NOT RUN.** Fully restart the client after installing: `Zones.lua` and `Assets/Tracks/Felwood/` are new (four files). [What the course is](../docs/art/tracks/felwood.md).
+
+1. **Track screen:** a fifth cup tab, **Road to Hyjal**, with Felwood in it; its tall preview (the whole run, bottom to top) and copy. Do the five tabs' names fit at your UI scale? Note any hitch selecting it: two pictures (32 MiB raw) load at once.
+2. **The look, first of all:** the zone is drawn at one unit to the yard, a third of the battlegrounds' scale, so the trees and hills are small against the kart. Does that read as a map to race over, or as too small? A screenshot at the grid and one at a bridge.
+3. **The seam:** drive across the one seam between the two pictures (north of the Bloodvenom bridge at y 2048): no line, gap or jump in the ground. A screenshot of any.
+4. **No fences:** drift wide off the road; full speed within about three kart lengths of the road's edge, then the HUD says "Undergrowth" and the kart slows until a slope, building, rock or tree stops it. Anywhere a kart stops at nothing it can see: a screenshot, and where on the map.
+5. **The two bridges:** the road leads straight onto each deck; off the road the kart stops at the brook's bank with its nose at the water, not on it and not well short of it. Can the bridge be crossed at full speed by keeping to the road?
+6. **The run:** eight gates in order, the HUD saying *Sprint*, the finish at Timbermaw Hold's gate. How long does a clean run take, and is that too short?
+7. **Its board:** after a finish, "FIRST ON THE BOARD!" with "#1 of 1 on your own board"; Highscores → Road to Hyjal → Felwood shows the time under "Saved on this computer | Not shared with other players yet". Another track's board still says "Shared community scores".
+8. **With a friend on this version:** a two-player race and a party room on Felwood start and finish as on any other track. (A friend still on 1.0.0 will not see the invitation or the room while Felwood is chosen.)
+9. **Memory and frame time** with Felwood selected, against Arathi Basin.
+
 ## Deferred minimap button check (proposed)
 
 **NOT RUN.** Fully restart the client after installing: `MinimapButton.lua` and `Assets/UI/MinimapIcon.tga` are new files. [What the button does](../docs/art/ui/minimap-button.md).

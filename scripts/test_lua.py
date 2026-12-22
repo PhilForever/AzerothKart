@@ -41,6 +41,7 @@ def main():
         if args.tests:
             for test in args.tests:
                 lua.execute(f'dofile("tests/test_{test}.lua")')
+                lua.execute('collectgarbage("collect")')   # as tests/run.lua: each file starts from a collected heap
                 print(f"{name}: {test} PASS", flush=True)
             print(f"{name}: focused checks PASS (offline; client checks still pending)", flush=True)
         else:

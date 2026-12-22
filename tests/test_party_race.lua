@@ -4,7 +4,7 @@
 local atan2 = math.atan2 or math.atan -- Lua 5.1 (the client) and 5.4
 local AK = {}
 for _, name in ipairs({"Track", "MirageRaceway", "Circuit", "CapitalCities", "Dungeon", "LayeredTrack", "ScarletCrusade",
-        "Battlegrounds", "ArathiGrass", "Courses", "Physics", "Checkpoints", "Laps", "Race", "Telemetry",
+        "Battlegrounds", "ArathiGrass", "Zones", "Courses", "Physics", "Checkpoints", "Laps", "Race", "Telemetry",
         "Throttle", "Ghost", "RoomProtocol", "PartyRace"}) do
     assert(loadfile("addon/AzerothKart/" .. name .. ".lua"))("AzerothKart", AK)
 end
@@ -18,9 +18,10 @@ local function shortest(a) return (a + pi) % (2 * pi) - pi end
 
 -- The start line: one row across the road for any number of racers, on every
 -- course; every place on the road, the same distance along the course.
-local narrowest = math.huge
+local narrowest, lined = math.huge, 0
 for _, course in ipairs(Courses.LIST) do
     if not course.soon then
+        lined = lined + 1
         local track = assert(Courses.build(course.id, Track.crossesGate), course.id)
         local spawn = track.spawn()
         for count = 1, 8 do
@@ -46,6 +47,7 @@ for _, course in ipairs(Courses.LIST) do
     end
 end
 assert(narrowest >= 3, "eight on the narrowest start line are still apart: " .. narrowest)
+assert(lined == 15, "every finished course has its start line: " .. lined)
 assert(Party.grid(nil, 2) == nil and Party.grid({spawn=function() return {} end}, 2) == nil and Party.grid(Courses.build("mirage_raceway", Track.crossesGate), 9) == nil)
 
 -- A plain driver (as tests/test_ghost.lua): follows the centerline.
@@ -360,6 +362,6 @@ do
     assert(Party.result(quit[1].run).status == "interrupted" and Party.view(quit[1].run).race.status == "interrupted")
 end
 
-print(("PartyRace: start lines on 14 courses (eight racers at least %.1f apart), five racers at mixed frame rates "
+print(("PartyRace: start lines on %d courses (eight racers at least %.1f apart), five racers at mixed frame rates "
     .. "(drawn %.1f units off on average, %.1f at 95%%), results, isolation, catch-up, checks, stop, lost, watching")
-    :format(narrowest, mean, errors[math.ceil(#errors * 0.95)]))
+    :format(lined, narrowest, mean, errors[math.ceil(#errors * 0.95)]))

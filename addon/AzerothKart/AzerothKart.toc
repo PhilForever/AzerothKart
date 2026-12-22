@@ -16,6 +16,7 @@ LayeredTrack.lua
 ScarletCrusade.lua
 Battlegrounds.lua
 ArathiGrass.lua
+Zones.lua
 Courses.lua
 Physics.lua
 Input.lua

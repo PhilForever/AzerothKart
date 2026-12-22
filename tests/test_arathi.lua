@@ -6,7 +6,7 @@
 -- separate, pending checks (docs/art/tracks/arathi-basin.md).
 local AK = {}
 for _,name in ipairs({"Track", "MirageRaceway", "Circuit", "CapitalCities", "Dungeon", "ScarletCrusade",
-        "LayeredTrack", "Battlegrounds", "ArathiGrass", "Courses", "Physics", "Checkpoints", "Presentation"}) do
+        "LayeredTrack", "Battlegrounds", "ArathiGrass", "Zones", "Courses", "Physics", "Checkpoints", "Presentation"}) do
     assert(loadfile("addon/AzerothKart/" .. name .. ".lua"))("AzerothKart", AK)
 end
 local Track, Circuit, Checkpoints = AK.Track, AK.Circuit, AK.Checkpoints
@@ -150,7 +150,8 @@ assert(course and not course.soon and course.cup == "battlegrounds"
     and AK.Courses.available("arathi_basin") and AK.Courses.multiplayer("arathi_basin"),
     "Arathi Basin is available in the Battlegrounds Cup")
 assert(AK.Courses.next("warsong_gulch") == "arathi_basin"
-    and AK.Courses.next("arathi_basin") == "alterac_valley" and AK.Courses.next("alterac_valley") == "mirage_raceway", "the Track button includes Arathi")
+    and AK.Courses.next("arathi_basin") == "alterac_valley" and AK.Courses.next("alterac_valley") == "felwood" and AK.Courses.next("felwood") == "mirage_raceway",
+    "the Track button includes Arathi")
 local built = assert(AK.Courses.build("arathi_basin", Track.crossesGate))
 assert(built.id == "arathi_basin" and built.version == 3 and built.length == track.length
     and #built.gates == 5 and (built.laps or 3) == 3 and not built.layered

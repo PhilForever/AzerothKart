@@ -60,7 +60,7 @@ end
 do
     local AK={}
     for _,module in ipairs({"Track","MirageRaceway","Circuit","CapitalCities","Dungeon","ScarletCrusade",
-        "LayeredTrack","Battlegrounds","ArathiGrass","Courses","Physics"}) do
+        "LayeredTrack","Battlegrounds","ArathiGrass","Zones","Courses","Physics"}) do
         assert(loadfile("addon/AzerothKart/"..module..".lua"))("AzerothKart",AK)
     end
     local versions,targets,mechanics,count={},{},{},0
@@ -74,7 +74,9 @@ do
         count=count+1
       end
     end
-    assert(count==14 and not versions.test_oval and versions.arathi_basin==3 -- open-grass boundary requires a new geometry version
+    assert(versions.felwood==1 and targets.felwood==1 and mechanics.felwood==12,
+        "Felwood's zone run: version 1, one run, the flat courses' physics")
+    assert(count==15 and not versions.test_oval and versions.arathi_basin==3 -- open-grass boundary requires a new geometry version
         and targets.arathi_basin==3 and mechanics.arathi_basin==14 and targets.warsong_gulch==3
         and versions.alterac_valley==2 and targets.alterac_valley==1 and mechanics.alterac_valley==16,
         "the exact current catalogue includes the flat three-lap Arathi course")

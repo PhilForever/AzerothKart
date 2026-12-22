@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Felwood, the first zone run (2026-12-22, `claude/front-page`)
+The owner: "Alright, lets make some maps. Start with Felwood. Bottom to top." ([the course](docs/art/tracks/felwood.md))
+- **A fifth cup, Road to Hyjal, and its first course:** Felwood, one run of 5,451 units up the zone's own road from the Ashenvale border to Timbermaw Hold: eight gates, two bridges over brooks, no fences, no ice. `Zones.lua` (new, generated), `Assets/Tracks/Felwood/` (two 2048 × 2048 pictures and a preview of the whole run) and a fifteenth cell in `TrackThumbs.tga`.
+- **Measured from his client:** `scripts/felwood_survey.json` (map `kalimdor`): 45 ground textures' weights, heights and water every four units over 2048 × 4096 units at one unit to the yard, and 12,603 placements; numbers only.
+- **Generators:** `scripts/zone_layouts.py` and `scripts/build_zone_tracks.py` (new) on the battlegrounds' own generators, which gained a survey scale, two-byte heights, a corridor, deep water, courses without ice, eastward gates, an evened street, brooks under bridges, plank decks and a whole-world preview, all off unless a course asks. `scripts/wdt_tiles.py` (new) names a continent's tiles from its own WDT.
+- **`Courses`:** a circuit's data comes from `Battlegrounds.lua` or from the file its `source` names; a zone run without its grid is refused.
+- **Scores:** Felwood's times are saved and shown on the player's own board and are not exchanged. The exchange's greeting has no slot for a fifteenth course, and changing it would cut 1.0.0 players off from every board (`ScoreSync.Carries`; the greeting is still 1.0.0's, pinned in `test_score_sharing` and measured against 1.0.0's own files). The board says "Saved on this computer | Not shared with other players yet"; a best is placed and celebrated on it ("#1 of 1 on your own board").
+- **Multiplayer:** Felwood's codes are appended (the invitation's `F`, the room's fifteenth track). A client on 1.0.0 reads neither while Felwood is chosen.
+- **The players' readme and the in-game credits** name Felwood, the fifth cup and the minimap button.
+- **Budget:** the window's pool is 137/247/297 (the fifth cup's tab on the two track lists).
+- **Rebuild commands corrected:** Warsong Gulch's and Arathi Basin's sheets each left out a file their builds read (the palisade's texture; the hay models, loaded though none is drawn). `tests/test_rebuild_commands.py` (new) and the validator now hold every surveyed track's commands to what its layout and its sources list name.
+- **The Lua suite collects after each test file** (`tests/run.lua`, `scripts/test_lua.py`): with Felwood's data in every mock client, about one full run in three ran out of memory in `test_session_transport`, the shared Lua state's collector having fallen behind (1,867 MB held in a failed run, 2 MB after a full collection). Test harness only.
+- **Tests:** `test_felwood` and `test_wdt_tiles` (new), `test_score_sharing`, `test_menu`, `test_telemetry` and the catalogue's counts elsewhere; the release test counts 64 pictures. Not installed; nothing of it run in the client.
+
 ## Unreleased — an icon in the AddOn list (2026-12-21, `claude/front-page`)
 The owner, with a screenshot of the game's AddOn list showing a question mark beside Azeroth Kart: "no icon here?"
 - **Both TOCs:** `## IconTexture: Interface\AddOns\AzerothKart\Assets\UI\MinimapIcon.tga`, the minimap button's kart. The list showed the client's question mark because the TOCs named no icon.

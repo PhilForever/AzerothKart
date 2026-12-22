@@ -66,22 +66,18 @@ def sprint_heights(d, g):
     under each centerline point: the survey's terrain, the mean over 48
     units of the line either side, straight across each narrows (a
     bridge's deck)."""
-    import base64
-    import json
-    import zlib
     from pathlib import Path
-    survey = json.loads((Path(__file__).resolve().parent / d["survey"]).read_text(encoding="utf-8"))
-    relief = zlib.decompress(base64.b64decode(survey["relief"]["texels"]))
-    grid, cols, rows = survey["grid"], survey["columns"], survey["rows"]
-    base, step = survey["relief"]["base"], survey["relief"]["step"]
+    from battleground_paint import Survey
+    sv = Survey(Path(__file__).resolve().parent / d["survey"])
+    grid, cols, rows = sv.grid, sv.cols, sv.rows
     height = g["height"]
 
     def ground(x, y):
         c = max(0, min(cols - 1, int(x // grid)))
         r = max(0, min(rows - 1, int((height - y) // grid)))
-        v = relief[r * cols + c]
-        assert v != 255, "the course runs over a hole in the terrain at (%.0f, %.0f)" % (x, y)
-        return base + v * step
+        v = sv.heights[r * cols + c]
+        assert v is not None, "the course runs over a hole in the terrain at (%.0f, %.0f)" % (x, y)
+        return v
     line = g["centerline"]
     n = len(line)
     raw = [ground(x, y) for x, y in line]
@@ -104,7 +100,7 @@ def sprint_heights(d, g):
                 count += 1
         smooth.append(acc / count)
     low = min(smooth)
-    return {"centerline": [round((h - low) * 3, 1) for h in smooth], "branches": []}
+    return {"centerline": [round((h - low) * sv.scale, 1) for h in smooth], "branches": []}
 
 
 _STREETS = {}
@@ -135,6 +131,13 @@ def sprint_props(d, g, wc3, cache, log=print):
     street = sprint_street(d, g)
     height = g["height"]
     kept, near, wet = [], 0, 0
+    # A zone's bridges span a brook the painter draws from bank to bank
+    # (paint_sprint_bridges, `river`): nothing stands in it.
+    bridge = d["course"].get("bridge") or {}
+    brooks = []
+    if bridge.get("river"):
+        from battleground_paint import _bridges
+        brooks = [(b, bridge["wing"], bridge["river"]["wobble"] + 6) for b in _bridges(d, g)]
     for item in d["props"]:
         if item.get("building"):
             kept.append(item)
@@ -143,6 +146,11 @@ def sprint_props(d, g, wc3, cache, log=print):
         row = min(sv.rows - 1, max(0, (height - 1 - Y) // sv.grid))
         col = min(sv.cols - 1, max(0, X // sv.grid))
         if sv.water is not None and sv.water[row * sv.cols + col] > 0:
+            wet += 1
+            continue
+        if any(-slack <= (X - ax) * ux + (Y - ay) * uy <= length + slack
+               and abs(-(X - ax) * uy + (Y - ay) * ux) <= reach
+               for (ax, ay, ux, uy, length), reach, slack in brooks):
             wet += 1
             continue
         sprite = sprite_for(wc3, d, item, cache)
@@ -188,7 +196,7 @@ def sprint_maps(d, g, wc3, cache, log=print):
         c, r = max(1, min(scols - 2, int(u + 0.5))), max(1, min(srows - 2, int(v + 0.5)))
         gx = (hts[r * scols + c + 1] - hts[r * scols + c - 1]) / (2.0 * gs)
         gy = (hts[(r - 1) * scols + c] - hts[(r + 1) * scols + c]) / (2.0 * gs)
-        return 3.0 * sqrt(gx * gx + gy * gy)
+        return float(sv.scale) * sqrt(gx * gx + gy * gy)
 
     # Hazards, a cell at a time (its four quarter points).
     hazard = bytearray(cols * rows)
@@ -201,6 +209,14 @@ def sprint_maps(d, g, wc3, cache, log=print):
                     hazard[r * cols + c] = 1
                     break
     steep_cells = sum(hazard)
+    # A zone's lakes and rivers (`water`: yards): water this deep is no ground.
+    deep = spec.get("water")
+    if deep is not None and sv.water is not None:
+        for r in range(rows):
+            row = min(srows - 1, (height - 1 - int((r + 0.5) * cell)) // gs)
+            for c in range(cols):
+                if sv.water[row * scols + min(scols - 1, int((c + 0.5) * cell) // gs)] >= deep:
+                    hazard[r * cols + c] = 1
     # The scenery's plans and trunks (and the buildings' own, kept apart:
     # they stay closed on the street too).
     building = bytearray(cols * rows)
@@ -252,7 +268,10 @@ def sprint_maps(d, g, wc3, cache, log=print):
     for n in g["narrows"]:
         for k in range(n["first"], n["last"] + 1):
             narrow[k] = n["wallRadius"]
-    lanes = Lanes(line, grip + 80)
+    # A zone's course keeps to a `corridor` either side of its middle: beyond
+    # it the forest is too thick to drive (shut, as a wall).
+    corridor = spec.get("corridor")
+    lanes = Lanes(line, max(grip + 80, (corridor or 0) + 2 * cell))
     street = bytearray(cols * rows)
     for r in range(rows):
         y = (r + 0.5) * cell
@@ -260,6 +279,8 @@ def sprint_maps(d, g, wc3, cache, log=print):
             x = (c + 0.5) * cell
             i = r * cols + c
             lane, k = lanes.nearest(x, y)
+            if corridor is not None and (lane is None or lane > corridor):
+                closed[i] = 1
             if lane is None:
                 continue
             radius = narrow.get(k, grip)
@@ -269,8 +290,9 @@ def sprint_maps(d, g, wc3, cache, log=print):
                     "a building stands on the road at (%.0f, %.0f)" % (x, y)
                 if not walls[i]:
                     closed[i] = 0
-            elif k in narrow and lane <= grip + 40:
+            elif k in narrow and lane <= (grip + 40 if corridor is None else corridor):
                 closed[i] = 1                     # the bridge's parapets: no way off its sides
+                                                  # (a zone's brook: shut from bank to bank, the corridor wide)
     for r in range(rows):
         for c in range(cols):
             x, y = (c + 0.5) * cell, (r + 0.5) * cell
@@ -279,10 +301,14 @@ def sprint_maps(d, g, wc3, cache, log=print):
             if walls[r * cols + c]:
                 closed[r * cols + c] = 1
     grass = bytearray(1 - v for v in closed)
+    field = spec.get("field")
+    if field is None:                          # a course without ice
+        log("  maps: %d x %d cells of %d; steep %d, open %d, no ice; %d blockers" % (
+            cols, rows, cell, steep_cells, sum(grass), placed))
+        return {"grass": grass, "ice": None, "street": street, "cell": cell, "columns": cols, "rows": rows}
     # The ice: the Field of Strife's patch alone.
     every = list(sv.planes.values())
     ice = bytearray(cols * rows)
-    field = spec["field"]
     fplane = sv.planes[field["plane"]]
     fx0, fy0, fx1, fy1 = field["box"]
     patch = bytearray(cols * rows)
@@ -371,7 +397,9 @@ def sprint_gates(d, g, maps, log=print):
     first after the gate before it, as the karts meet it); tried nearest the
     value first, within 160 units, until it parts the grid: with its cells
     shut, the finish cannot be reached from the grid. A "y" gate is crossed
-    northwards, an "x" gate westwards."""
+    northwards, an "x" gate westwards, an "x+" gate eastwards. On a course
+    with a corridor the line runs on across what stands in it (a trunk, a
+    rock), from the corridor's one side to the other."""
     cell, cols, rows, grass = maps["cell"], maps["columns"], maps["rows"], maps["grass"]
     line = g["centerline"]
     sx, sy = g["spawn"][:2]
@@ -380,7 +408,26 @@ def sprint_gates(d, g, maps, log=print):
     assert grass[start[1] * cols + start[0]] and grass[end[1] * cols + end[0]], "the grid and the finish are open"
     gates = []
     after = (1, -1.0)                         # the gate before's crossing: segment, fraction
+    corridor = d["maps"].get("corridor")
+    reach = int((corridor + g["roadRadius"]) // cell) if corridor else 0
+
+    def cut_span(open_at, at, limit):
+        """The cells along a gate's line holding the crossing: the run of
+        open cells, carried on (a corridor course) across closed cells to
+        every open cell within the corridor's reach of the crossing."""
+        lo = hi = at
+        while lo > 0 and open_at(lo - 1):
+            lo -= 1
+        while hi < limit - 1 and open_at(hi + 1):
+            hi += 1
+        if reach:
+            for k in range(max(0, at - reach), min(limit, at + reach + 1)):
+                if open_at(k):
+                    lo, hi = min(lo, k), max(hi, k)
+        return lo, hi
     for name, axis, value in d["gate_cuts"]:
+        east = axis == "x+"
+        axis = axis[0]
         found = None
         for offset in sorted(range(-160, 161, cell), key=abs):
             v = value + offset
@@ -404,11 +451,7 @@ def sprint_gates(d, g, maps, log=print):
                 c = int(cross[0] // cell)
                 if not grass[r * cols + c]:
                     continue
-                lo = hi = c
-                while lo > 0 and grass[r * cols + lo - 1]:
-                    lo -= 1
-                while hi < cols - 1 and grass[r * cols + hi + 1]:
-                    hi += 1
+                lo, hi = cut_span(lambda k: grass[r * cols + k], c, cols)
                 blocked = {r * cols + cc for cc in range(lo, hi + 1)}
                 gate = {"name": name, "ax": lo * cell, "ay": v, "bx": (hi + 1) * cell, "by": v, "nx": 0, "ny": 1}
             else:
@@ -416,13 +459,10 @@ def sprint_gates(d, g, maps, log=print):
                 r = int(cross[1] // cell)
                 if not grass[r * cols + c]:
                     continue
-                lo = hi = r
-                while lo > 0 and grass[(lo - 1) * cols + c]:
-                    lo -= 1
-                while hi < rows - 1 and grass[(hi + 1) * cols + c]:
-                    hi += 1
+                lo, hi = cut_span(lambda k: grass[k * cols + c], r, rows)
                 blocked = {rr * cols + c for rr in range(lo, hi + 1)}
-                gate = {"name": name, "ax": v, "ay": lo * cell, "bx": v, "by": (hi + 1) * cell, "nx": -1, "ny": 0}
+                gate = {"name": name, "ax": v, "ay": lo * cell, "bx": v, "by": (hi + 1) * cell,
+                        "nx": 1 if east else -1, "ny": 0}
             seen = _reachable(maps, start, blocked)
             if seen[end[1] * cols + end[0]]:
                 continue                      # a way round: try the next line

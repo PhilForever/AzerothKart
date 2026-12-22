@@ -141,7 +141,7 @@ python scripts/wow_map_survey.py WOW community-listfile.csv scripts/arathi_basin
 The picture needs these Warcraft III files, then build:
 
 ```
-python scripts/wc3casc.py %W3% extract "^war3\.w3mod:(buildings/(human/(blacksmith|farm|humanlumbermill|townhall)|other/(barrelsunit|goldmine))/|doodads/(ashenvale/(plants/ashenbush0|props/(ashenhollowstump|ashenlogstraight))|lordaeronsummer/(props/(bannerhuman|grave|haycart|haycartbroken|lanternpost|wheelbarrel)|rocks/lords_rock|structures/(barn|granary|windmill)|terrain/crates)|terrain/lordaerontree)/|units/(human/(footman|rifleman|priest)|orc/(grunt|headhunter|tauren))/)" WC3
+python scripts/wc3casc.py %W3% extract "^war3\.w3mod:(buildings/(human/(blacksmith|farm|humanlumbermill|townhall)|other/(barrelsunit|goldmine))/|doodads/(ashenvale/(plants/ashenbush0|props/(ashenhollowstump|ashenlogstraight))|lordaeronsummer/(props/(bannerhuman|grave|hay|haycart|haycartbroken|lanternpost|wheelbarrel)|rocks/lords_rock|structures/(barn|granary|windmill)|terrain/crates)|terrain/lordaerontree)/|units/(human/(footman|rifleman|priest)|orc/(grunt|headhunter|tauren))/)" WC3
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:(terrainart/(lordaeronsummer|village)/|replaceabletextures/(lordaerontree|splats)/|textures/)" WC3
 python scripts/build_battlegrounds.py --wc3 WC3 --course arathi_basin --preview
 python scripts/build_battlegrounds.py --wc3 WC3 --check

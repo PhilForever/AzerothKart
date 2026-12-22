@@ -1,7 +1,7 @@
 """Survey a World of Warcraft battleground for a Battlegrounds Cup course.
 
 python scripts/wow_map_survey.py MAPDIR LISTFILE OUT.json [--map pvpzone03] [--origin 15430 16182]
-    [--size 1024 2048] [--relief 290 0.6]
+    [--size 1024 2048] [--relief 290 0.6] [--wide-relief] [--scale 3] [--ground-inside]
 
 MAPDIR holds the map's files as the owner's client stores them, extracted
 read-only by scripts/wowcasc.py (MAPDIR/world/maps/<map>/: the WDT and each
@@ -10,19 +10,25 @@ tile's root, _obj0 and _tex0 ADT). LISTFILE is the community listfile
 placed. Nothing is read from anywhere else and no client file is copied:
 the output is numbers about the map.
 
-The course's world is the battleground's ground at three units to the yard:
-a point at (px, pz) in the ADTs' placement space (yards; px east, pz south)
-stands at X = (px - ox) * 3, Y = (oz - pz) * 3 (--origin ox oz), over a
-world --size wide and high (units; Warsong Gulch's 1024 x 2048 by
-default). OUT.json holds, over the world in GRID-unit texels (row 0 north):
+The course's world is the map's ground at --scale units to the yard (three,
+the battlegrounds', by default; a whole zone takes fewer): a point at
+(px, pz) in the ADTs' placement space (yards; px east, pz south) stands at
+X = (px - ox) * scale, Y = (oz - pz) * scale (--origin ox oz), over a world
+--size wide and high (units; Warsong Gulch's 1024 x 2048 by default). OUT.json holds, over the world in GRID-unit texels (row 0 north):
 
 - "ground": per texel, the blend weight (0-15) of each ground texture of the
   map (each tile's _tex0 layers, their alpha maps composed in order as the
-  client composes them), one plane per texture, zlib then base64;
+  client composes them), one plane per texture, zlib then base64. Every
+  texture the tiles read name has its plane, all zero if it lies only
+  outside the world (a battleground's layout names them all); with
+  --ground-inside only those some chunk inside the world uses (a zone cut
+  from a continent's tiles, which reach far past it);
 - "relief": per texel, the terrain's height (the root ADTs' MCVT vertices,
   interpolated over each cell's four triangles) in `step`-yard steps above
   `base` (--relief base step; 290 and 0.6 by default), 255 where the terrain
-  has a hole or none; zlib, base64;
+  has a hole or none; zlib, base64. With --wide-relief ("wide": true) each
+  texel is two bytes, low byte first, 65535 a hole: a zone's heights span
+  far more than 254 steps fine enough to tell a slope by;
 - "water" (only where the map has any): per texel, the depth of the liquid
   over the terrain (the root ADTs' MH2O instances: each cell's surface from
   its vertices, or the instance's level) in WATER_STEP-yard steps, 0 where
@@ -40,6 +46,7 @@ import json
 import os
 import struct
 import zlib
+from array import array
 from pathlib import Path
 
 TILE = 1600.0 / 3.0                 # yards per ADT tile
@@ -252,8 +259,11 @@ def alpha_map(mcal, offset, flags, big, fix):
     return rows
 
 
-def ground(mapdir, name, land, names):
-    """({(chunk column, chunk row): {texture: 64 x 64 weights 0-1}}, texture names)."""
+def ground(mapdir, name, land, names, bounds=None, inside=False):
+    """({(chunk column, chunk row): {texture: 64 x 64 weights 0-1, row-major}}, texture names).
+    `bounds` (first column, first row, last column, last row): only those
+    chunks are weighed (the world's; the tiles reach past it). A chunk
+    outside them still names its textures, unless `inside`."""
     big = bool(mphd_flags(mapdir, name) & 0x84)
     out, textures = {}, set()
     for tx, ty, path in tiles(mapdir, name):
@@ -278,24 +288,28 @@ def ground(mapdir, name, land, names):
             if not layers:
                 continue
             key = (tx * 16 + ix, ty * 16 + iy)
+            if bounds and not (bounds[0] <= key[0] <= bounds[2] and bounds[1] <= key[1] <= bounds[3]):
+                if not inside:
+                    for tid, _, _, _ in layers:
+                        textures.add(names.get(ids[tid], str(ids[tid])).rsplit("/", 1)[-1].rsplit(".", 1)[0])
+                continue
             fix = not (land.get(key, (0,))[0] & 0x8000)
             weights = {}
             for index, (tid, flags, offset, _) in enumerate(layers):
                 texture = names.get(ids[tid], str(ids[tid])).rsplit("/", 1)[-1].rsplit(".", 1)[0]
                 textures.add(texture)
                 if index == 0:
-                    weights = {texture: [[1.0] * 64 for _ in range(64)]}
+                    weights = {texture: array("d", [1.0]) * 4096}
                     continue
-                a = alpha_map(mcal, offset, flags, big, fix)
+                a = [v for row in alpha_map(mcal, offset, flags, big, fix) for v in row]
                 for plane in weights.values():
-                    for r in range(64):
-                        row, ar = plane[r], a[r]
-                        for c in range(64):
-                            row[c] *= 1 - ar[c] / 255
-                plane = weights.setdefault(texture, [[0.0] * 64 for _ in range(64)])
-                for r in range(64):
-                    for c in range(64):
-                        plane[r][c] += a[r][c] / 255
+                    for i in range(4096):
+                        plane[i] *= 1 - a[i] / 255
+                plane = weights.get(texture)
+                if plane is None:
+                    plane = weights[texture] = array("d", [0.0]) * 4096
+                for i in range(4096):
+                    plane[i] += a[i] / 255
             out[key] = weights
     return out, sorted(textures)
 
@@ -304,7 +318,7 @@ def ground(mapdir, name, land, names):
 # Placements (_obj0 ADT).
 
 
-def placements(mapdir, name, names, ox, oz, width=WIDTH, height=HEIGHT):
+def placements(mapdir, name, names, ox, oz, width=WIDTH, height=HEIGHT, units=SCALE):
     out, seen = [], set()
     for tx, ty, path in tiles(mapdir, name):
         obj = path.with_name(path.stem + "_obj0.adt")
@@ -326,7 +340,7 @@ def placements(mapdir, name, names, ox, oz, width=WIDTH, height=HEIGHT):
                         out.append(("building", fid, px, py, pz, ry, 1.0))
     rows = []
     for kind, fid, px, py, pz, ry, scale in out:
-        x, y = (px - ox) * SCALE, (oz - pz) * SCALE
+        x, y = (px - ox) * units, (oz - pz) * units
         if -MARGIN <= x <= width + MARGIN and -MARGIN <= y <= height + MARGIN:
             model = names.get(fid, str(fid)).rsplit("/", 1)[-1].rsplit(".", 1)[0]
             rows.append([kind, model, round(x, 1), round(y, 1), round(py, 1), round((ry - 90) % 360, 1),
@@ -344,7 +358,7 @@ def pack(values):
 
 
 def survey(mapdir, listfile, name, ox, oz, width=WIDTH, height=HEIGHT, relief_base=RELIEF_BASE,
-           relief_step=RELIEF_STEP):
+           relief_step=RELIEF_STEP, units=SCALE, wide=False, inside=False):
     names = {}
     for line in open(listfile, encoding="utf-8", errors="replace"):
         fid, _, path = line.rstrip("\r\n").partition(";")
@@ -352,20 +366,23 @@ def survey(mapdir, listfile, name, ox, oz, width=WIDTH, height=HEIGHT, relief_ba
             names[int(fid)] = path
     land = terrain(mapdir, name)
     liquid = water(mapdir, name)
-    blend, textures = ground(mapdir, name, land, names)
+    bounds = (int(ox // CHUNK), int((oz - height / units) // CHUNK),
+              int((ox + width / units) // CHUNK), int(oz // CHUNK))
+    blend, textures = ground(mapdir, name, land, names, bounds, inside)
     cols, rows = width // GRID, height // GRID
-    relief = bytearray(cols * rows)
+    relief = [0] * (cols * rows)
+    top = 65534 if wide else 254
     depth = bytearray(cols * rows)
     planes = {t: bytearray(cols * rows) for t in textures}
     for row in range(rows):
         y = height - (row + 0.5) * GRID
-        pz = oz - y / SCALE
+        pz = oz - y / units
         for col in range(cols):
             x = (col + 0.5) * GRID
-            px = ox + x / SCALE
+            px = ox + x / units
             i = row * cols + col
             h = height_at(land, px, pz)
-            relief[i] = 255 if h is None else max(0, min(254, int(round((h - relief_base) / relief_step))))
+            relief[i] = top + 1 if h is None else max(0, min(top, int(round((h - relief_base) / relief_step))))
             surface = water_at(liquid, px, pz)
             if surface is not None and h is not None and surface > h:
                 depth[i] = max(1, min(254, int(round((surface - h) / WATER_STEP))))
@@ -376,13 +393,16 @@ def survey(mapdir, listfile, name, ox, oz, width=WIDTH, height=HEIGHT, relief_ba
             c = min(63, int((px - ci * CHUNK) / CHUNK * 64))
             r = min(63, int((pz - cj * CHUNK) / CHUNK * 64))
             for texture, plane in weights.items():
-                planes[texture][i] = max(0, min(15, int(round(plane[r][c] * 15))))
+                planes[texture][i] = max(0, min(15, int(round(plane[r * 64 + c] * 15))))
     out = {
-        "map": name, "origin": [ox, oz], "scale": SCALE, "grid": GRID, "columns": cols, "rows": rows,
-        "relief": {"base": relief_base, "step": relief_step, "texels": pack(relief)},
+        "map": name, "origin": [ox, oz], "scale": units, "grid": GRID, "columns": cols, "rows": rows,
+        "relief": {"base": relief_base, "step": relief_step,
+                   "texels": pack(struct.pack("<%dH" % len(relief), *relief) if wide else relief)},
         "ground": {t: pack(planes[t]) for t in textures},
-        "placements": placements(mapdir, name, names, ox, oz, width, height),
+        "placements": placements(mapdir, name, names, ox, oz, width, height, units),
     }
+    if wide:
+        out["relief"]["wide"] = True
     if any(depth):
         out["water"] = {"step": WATER_STEP, "texels": pack(depth)}
     return out
@@ -398,8 +418,14 @@ def main():
     parser.add_argument("--size", type=int, nargs=2, default=(WIDTH, HEIGHT), help="the world, units")
     parser.add_argument("--relief", type=float, nargs=2, default=(RELIEF_BASE, RELIEF_STEP),
                         help="the relief's base height and step, yards")
+    parser.add_argument("--wide-relief", action="store_true", help="two bytes a height")
+    parser.add_argument("--scale", type=float, default=SCALE, help="world units per yard")
+    parser.add_argument("--ground-inside", action="store_true",
+                        help="leave out ground textures that no chunk inside the world uses")
     args = parser.parse_args()
-    data = survey(args.mapdir, args.listfile, args.map, *args.origin, *args.size, *args.relief)
+    units = int(args.scale) if args.scale == int(args.scale) else args.scale
+    data = survey(args.mapdir, args.listfile, args.map, *args.origin, *args.size, *args.relief, units=units,
+                  wide=args.wide_relief, inside=args.ground_inside)
     text = json.dumps(data, indent=0, separators=(",", ":")) + "\n"
     args.out.write_text(text, encoding="utf-8", newline="\n")
     print("WROTE: %s; %d placements; ground %s; %d bytes" % (args.out, len(data["placements"]),

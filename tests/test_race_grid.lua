@@ -185,7 +185,7 @@ end
 do
     local AK={}
     for _,module in ipairs({"Track","MirageRaceway","Circuit","CapitalCities","Dungeon","ScarletCrusade",
-        "LayeredTrack","Battlegrounds","ArathiGrass","Courses"}) do
+        "LayeredTrack","Battlegrounds","ArathiGrass","Zones","Courses"}) do
         assert(loadfile("addon/AzerothKart/"..module..".lua"))("AzerothKart",AK)
     end
     local ready=0
@@ -212,7 +212,7 @@ do
         assert(track.spawn().x==original.x and track.spawn().y==original.y)
       end
     end
-    assert(ready==14,"all fourteen courses, including Alterac, Arathi, four Scarlet sprints and Warsong, but no development fixture, were checked")
+    assert(ready==15,"all fifteen courses, including Felwood, Alterac, Arathi, four Scarlet sprints and Warsong, but no development fixture, were checked")
     local bad={width=10,height=10,spawn=function() return {x=5,y=5,heading=0} end,
         isDrivable=function() return true end}
     assert(G.pose(bad,"host")==nil)
@@ -224,4 +224,4 @@ do
 end
 assert(G.view({})==nil and not G.update({},0,accept) and not G.receive({},0,"")
     and not G.stop({},0,"left"))
-print("RaceGrid: strict 12-byte profiles, bounded agreement/retries/reentry and fourteen-course two-peer grids PASS")
+print("RaceGrid: strict 12-byte profiles, bounded agreement/retries/reentry and fifteen-course two-peer grids PASS")

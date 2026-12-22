@@ -6,6 +6,8 @@
 -- a course on two floors (LayeredTrack.lua), Warsong Gulch, or a circuit on
 -- one (Circuit.lua, from Battlegrounds.lua): Arathi Basin, and Alterac
 -- Valley, an open circuit run once (a sprint) whose scenery is in tiles.
+-- A Road to Hyjal course is a zone run: a sprint as Alterac Valley's along
+-- a whole zone's own road (Circuit.lua, from Zones.lua: `source`).
 local _, namespace = ...
 local Courses = {DEFAULT_ID="mirage_raceway"}
 
@@ -16,6 +18,7 @@ Courses.CUPS = {
     {id="capital", name="Capital Cities Cup"},
     {id="scarlet", name="Scarlet Crusade Cup"},
     {id="battlegrounds", name="Battlegrounds Cup"},
+    {id="hyjal", name="Road to Hyjal"},
 }
 
 -- Display order. A course marked `soon` is listed but cannot be selected.
@@ -105,6 +108,22 @@ Courses.LIST = {
         rough={label="Deep snow",feedback="Slowing in deep snow"},
         dust={0.90,0.93,0.97}, ground={0.70,0.72,0.76},
         status="Alterac Valley | Sprint to Dun Baldar | Deep snow off the road; ice on the Field of Strife"},
+    -- The Road to Hyjal's first leg: Felwood's one road from the Ashenvale
+    -- border north to Timbermaw Hold, the zone at one unit to the yard
+    -- (2048 x 4096, two pictures). An open circuit run once, as Alterac
+    -- Valley; full grip on the street, slow ground between the trees beyond
+    -- it, shut by steep ground, deep water and the thick of the wood (its
+    -- grassMap); two bridges. No ice. Its times stay on the player's own
+    -- board for now: ScoreSync's HELLO has no slot for a fifteenth course.
+    {id="felwood", name="Felwood", cup="hyjal", geometry="circuit", source="Zones", laps=1,
+        background=TRACKS .. "Felwood\\Background1.tga",
+        tiles={
+            {path=TRACKS .. "Felwood\\Background1.tga", x0=0, y0=0, x1=2048, y1=2048},
+            {path=TRACKS .. "Felwood\\Background2.tga", x0=0, y0=2048, x1=2048, y1=4096},
+        },
+        rough={label="Undergrowth",feedback="Slowing in the undergrowth"},
+        dust={0.66,0.68,0.46}, ground={0.16,0.18,0.10},
+        status="Felwood | Sprint to Timbermaw Hold | Full grip on the street; the wood beyond is slow"},
 }
 
 local byId = {}
@@ -185,7 +204,11 @@ function Courses.build(id, crossesGate)
         local definition = namespace.Battlegrounds and namespace.Battlegrounds[id]
         track = definition and namespace.LayeredTrack and namespace.LayeredTrack.new(definition, crossesGate)
     elseif course.geometry == "circuit" then
-        local definition = namespace.Battlegrounds and namespace.Battlegrounds[id]
+        -- A circuit's data: Battlegrounds.lua's, or the file its `source` names.
+        local data = namespace[course.source or "Battlegrounds"]
+        local definition = data and data[id]
+        -- A zone run without its passability grid would be a road with no edge.
+        if course.source == "Zones" and (not definition or not definition.grassMap) then return nil end
         -- A missing generated collision map must never silently load the old
         -- walls with the new Arathi version and scoreboard context.
         if id == "arathi_basin" and (not definition or not definition.grassMap) then return nil end

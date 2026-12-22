@@ -255,8 +255,8 @@ end
 -- Crusade Cup's four dungeons too, tests/test_dungeon.lua); the Battlegrounds
 -- Cup's layered Warsong Gulch and circuit Arathi Basin are registered
 -- (tests/test_warsong.lua and tests/test_arathi.lua).
-assert(#Courses.CUPS == 4 and Courses.CUPS[2].name == "Capital Cities Cup"
-    and Courses.CUPS[4].name == "Battlegrounds Cup", "four cups")
+assert(#Courses.CUPS == 5 and Courses.CUPS[2].name == "Capital Cities Cup"
+    and Courses.CUPS[4].name == "Battlegrounds Cup" and Courses.CUPS[5].name == "Road to Hyjal", "five cups")
 local soon = 0
 for _,course in ipairs(Courses.LIST) do
     if course.soon then
@@ -282,7 +282,8 @@ assert(Courses.next("test_oval") == "mirage_raceway" and Courses.next("mirage_ra
     and Courses.next("scarlet_armory") == "scarlet_cathedral"
     and Courses.next("scarlet_cathedral") == "warsong_gulch"
     and Courses.next("warsong_gulch") == "arathi_basin"
-    and Courses.next("arathi_basin") == "alterac_valley" and Courses.next("alterac_valley") == "mirage_raceway", "the Track button cycles all ready tracks")
+    and Courses.next("arathi_basin") == "alterac_valley" and Courses.next("alterac_valley") == "felwood"
+    and Courses.next("felwood") == "mirage_raceway", "the Track button cycles all ready tracks")
 -- A course marked coming soon (Thunder Bluff was until it was built) is
 -- listed but neither available, built nor stepped to.
 local thunderCourse = Courses.get("thunder_bluff_skyway")

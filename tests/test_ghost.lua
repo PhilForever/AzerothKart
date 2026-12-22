@@ -5,7 +5,7 @@
 local atan2 = math.atan2 or math.atan -- Lua 5.1 (the client) and 5.4
 local AK = {}
 for _, name in ipairs({"Track", "MirageRaceway", "Circuit", "CapitalCities", "Dungeon", "LayeredTrack", "ScarletCrusade",
-        "Battlegrounds", "ArathiGrass", "Courses", "Physics", "Checkpoints", "Laps", "Race", "Telemetry",
+        "Battlegrounds", "ArathiGrass", "Zones", "Courses", "Physics", "Checkpoints", "Laps", "Race", "Telemetry",
         "Throttle", "Ghost"}) do
     assert(loadfile("addon/AzerothKart/" .. name .. ".lua"))("AzerothKart", AK)
 end

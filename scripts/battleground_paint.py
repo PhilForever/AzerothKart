@@ -103,8 +103,11 @@ class Survey:
         self.grid, self.cols, self.rows = data["grid"], data["columns"], data["rows"]
         self.planes = {name: zlib.decompress(base64.b64decode(text)) for name, text in data["ground"].items()}
         relief = data["relief"]
-        raw = zlib.decompress(base64.b64decode(relief["texels"]))
-        self.heights = [None if v == 255 else relief["base"] + v * relief["step"] for v in raw]
+        raw, hole = zlib.decompress(base64.b64decode(relief["texels"])), 255
+        if relief.get("wide"):                 # two bytes a texel, low byte first (a zone's survey)
+            raw, hole = struct.unpack("<%dH" % (len(raw) // 2), raw), 65535
+        self.heights = [None if v == hole else relief["base"] + v * relief["step"] for v in raw]
+        self.scale = data.get("scale", 3)      # world units per yard: 3 on the battlegrounds
         self.placements = data["placements"]
         self.water = None
         if "water" in data:
@@ -174,7 +177,7 @@ def occlusion(sv, h, spec):
                     c, r = c0 + dc * step * k, r0 - dr * step * k
                     if not (0 <= c < cols and 0 <= r < rows):
                         break
-                    t = (h[r * cols + c] - here) / (k * step * gs * unit / 3.0)
+                    t = (h[r * cols + c] - here) / (k * step * gs * unit / float(sv.scale))
                     if t > best:
                         best = t
                 shut += best / sqrt(1.0 + best * best)
@@ -215,7 +218,7 @@ def relief_light(sv, spec):
     lx, ly, lz = spec["light"]
     n = sqrt(lx * lx + ly * ly + lz * lz)
     lx, ly, lz = lx / n, ly / n, lz / n
-    run = 2 * sv.grid / 3.0                               # yards between a texel's two neighbours
+    run = 2 * sv.grid / float(sv.scale)                   # yards between a texel's two neighbours
     k = spec["exaggerate"] / run
     ambient = spec["ambient"]
     tint = spec.get("height_tint", 0.0)
@@ -1013,16 +1016,48 @@ def even(values, cols, rows, passes):
     return values
 
 
+def grown_water(sv, spec):
+    """The survey's water depths, widened by spec["grow"] = (texels, yards):
+    a dry texel within that many texels of water takes `yards`. At one unit
+    to the yard a zone's brooks, a few yards wide, are thinner than a
+    kart: drawn as they are they would not be seen."""
+    grow = spec.get("grow")
+    if not grow:
+        return sv.water
+    texels, depth = grow
+    cols, rows = sv.cols, sv.rows
+    out = list(sv.water)
+    reached = bytearray(1 if v > 0 else 0 for v in out)
+    frontier = [i for i, v in enumerate(out) if v > 0]
+    for step in range(texels):
+        further = []
+        for i in frontier:
+            r, c = divmod(i, cols)
+            near = [i - 1 if c else -1, i + 1 if c + 1 < cols else -1,
+                    i - cols if r else -1, i + cols if r + 1 < rows else -1]
+            if step % 2:                                   # every other step by the corners too: rounder
+                near += [i - cols - 1 if r and c else -1, i - cols + 1 if r and c + 1 < cols else -1,
+                         i + cols - 1 if r + 1 < rows and c else -1,
+                         i + cols + 1 if r + 1 < rows and c + 1 < cols else -1]
+            for j in near:
+                if j >= 0 and not reached[j]:
+                    reached[j] = 1
+                    out[j] = depth
+                    further.append(j)
+        frontier = further
+    return out
+
+
 def paint_circuit_water(pic, d, sv, street, light):
     """The rivers and pools, outside the street: shallow to deep by the
     measured depth (evened, spec["smooth"] passes: the client's water ends
     on its terrain cells' edges), a slow swell of light over them, pale where
-    they meet the bank."""
+    they meet the bank. A zone's water is first widened (grown_water)."""
     if sv.water is None:
         return bytearray(pic.w * pic.h)
     spec = d["water"]
     w, h, gs, cols = pic.w, pic.h, sv.grid, sv.cols
-    depths = even(sv.water, cols, sv.rows, spec.get("smooth", 0))
+    depths = even(grown_water(sv, spec), cols, sv.rows, spec.get("smooth", 0))
     shallow, deep, bank = spec["shallow"], spec["deep"], spec["bank"]
     swell, glint = _Noise(26, 811), _Noise(5, 813)
     wet = bytearray(w * h)
@@ -1158,6 +1193,7 @@ def paint_cliffs(pic, d, sv, street, tiles, wet):
     hts = survey_heights(sv, spec.get("smooth", 1))
     shut = occlusion(sv, hts, d["relief"]["occlusion"]) if d["relief"].get("occlusion") else [1.0] * (cols * rows)
     # Per texel: the gradient (yards per world unit, x east and y north).
+    units = float(sv.scale)                                # world units per yard
     gxs, gys = [0.0] * (cols * rows), [0.0] * (cols * rows)
     steep = bytearray(cols * rows)
     lo, hi = spec["from"], spec["full"]
@@ -1167,7 +1203,7 @@ def paint_cliffs(pic, d, sv, street, tiles, wet):
             gx = (hts[i + 1 if c + 1 < cols else i] - hts[i - 1 if c else i]) / (2.0 * gs)
             gy = (hts[i - cols if r else i] - hts[i + cols if r + 1 < rows else i]) / (2.0 * gs)
             gxs[i], gys[i] = gx, gy
-            if 3.0 * sqrt(gx * gx + gy * gy) > lo * 0.8:
+            if units * sqrt(gx * gx + gy * gy) > lo * 0.8:
                 steep[i] = 1
     strata = Strata(tiles, spec["face"])
     srows, swidth, sheight = strata.rows, strata.width, strata.height
@@ -1191,7 +1227,7 @@ def paint_cliffs(pic, d, sv, street, tiles, wet):
     def weight(x, row):
         gx = _bilinear(gxs, cols, rows, gs, x, row)
         gy = _bilinear(gys, cols, rows, gs, x, row)
-        t = (3.0 * sqrt(gx * gx + gy * gy) - lo) / (hi - lo)
+        t = (units * sqrt(gx * gx + gy * gy) - lo) / (hi - lo)
         return (0.0 if t < 0.0 else (1.0 if t > 1.0 else t)), gx, gy
 
     for sr in range(rows):
@@ -1224,7 +1260,7 @@ def paint_cliffs(pic, d, sv, street, tiles, wet):
                     cr = a[0] * across + b[0] * (1.0 - across)
                     cg = a[1] * across + b[1] * (1.0 - across)
                     cb = a[2] * across + b[2] * (1.0 - across)
-                    nx, ny = -3.0 * gx, -3.0 * gy
+                    nx, ny = -units * gx, -units * gy
                     lit = (nx * lx + ny * ly + lz) / sqrt(nx * nx + ny * ny + 1.0)
                     k = (spec.get("dark", 0.36) + spec.get("bright", 0.82) * (lit if lit > 0.0 else 0.0)) * \
                         _bilinear(shut, cols, rows, gs, x, row)
@@ -1916,7 +1952,8 @@ def sources(d, tiles, models):
     else:
         pictures = "Background.tga" if d.get("kind") == "circuit" else "Background.tga and Roofs.tga"
     lines = [f"# {d['name']}: Warcraft III Reforged files used by {d['folder']}/{pictures}",
-             "# Generated by scripts/build_battlegrounds.py --preview. Archive paths as the client stores them.",
+             f"# Generated by scripts/{d.get('builder', 'build_battlegrounds.py')} --preview. "
+             "Archive paths as the client stores them.",
              "# The ground's layout, relief and the models' places are measured from the World of Warcraft",
              f"# client's own map ({d['survey']}, scripts/wow_map_survey.py): numbers only, no client file.",
              "", "## Models (placements)"]
@@ -1998,6 +2035,9 @@ def paint_sprint_course(pic, d, g, street, sv, tiles, light):
     kart = street.kart
     ragged, wear, tracks = _Noise(14, 821), _Noise(6, 853), _Noise(40, 857)
     outer = grip + kart // 2
+    # A zone's street runs over ground far steeper than a road: `flatten`
+    # (of 256) takes the relief's light on it toward level ground's.
+    flat = spec.get("flatten", 0)
     for (bi, bj) in street.buckets:
         for y in range(bj * 64, min(h, (bj + 1) * 64)):
             row = h - 1 - y
@@ -2013,6 +2053,8 @@ def paint_sprint_course(pic, d, g, street, sv, tiles, light):
                 k = int(_bilinear(light, cols, rows, gs, x, row))
                 if lane > edge + 10:
                     continue
+                if flat:
+                    k += (256 - k) * flat >> 8
                 snow = _tile(tiles, packed, x, y, 23)
                 ks = k
                 if tracks.at(x, y + int(lane)) > 0.58 and int(lane + 3 * wear.at(x, y)) % 23 < 3:
@@ -2031,6 +2073,48 @@ def paint_sprint_course(pic, d, g, street, sv, tiles, light):
                     continue
                 f = int(256 * (lane - edge) / 10.0)          # into the valley's deep snow
                 _put(pic, i, _mix(snow, (pic.r[i], pic.g[i], pic.b[i]), f))
+
+
+def paint_sprint_thicket(pic, d, sv, street, tiles, light, wet):
+    """Beyond a zone course's corridor the ground goes under dark
+    undergrowth (d["course"]["thicket"]: its tile, `from` how far from the
+    course's middle, at full `strength` `over` units on, its edge ragged):
+    where the karts may not go reads as too thick to drive. Past a band of
+    it the ground shows through again, dimmer (a third of its strength):
+    the zone beyond is still the zone. Rock faces and water stay as they
+    are."""
+    spec = d["course"]["thicket"]
+    w, h, gs, cols, rows = pic.w, pic.h, sv.grid, sv.cols, sv.rows
+    start, over, strength = spec["from"], float(spec["over"]), spec["strength"]
+    hts = survey_heights(sv, 1)
+    units = float(sv.scale)
+    steep = d["cliffs"]["from"] * 0.85
+    rock = bytearray(cols * rows)
+    for r in range(rows):
+        for c in range(cols):
+            i = r * cols + c
+            gx = (hts[i + 1 if c + 1 < cols else i] - hts[i - 1 if c else i]) / (2.0 * gs)
+            gy = (hts[i - cols if r else i] - hts[i + cols if r + 1 < rows else i]) / (2.0 * gs)
+            if units * sqrt(gx * gx + gy * gy) > steep:
+                rock[i] = 1
+    ragged, clump = _Noise(22, 931), _Noise(7, 933)
+    band = over + 60.0
+    for row in range(h):
+        y = h - 1 - row
+        base = row * w
+        srow = min(rows - 1, row // gs) * cols
+        for x in range(w):
+            i = base + x
+            lane = street.lane[i]
+            edge = start + 26 * (ragged.at(x, y) - 0.5)
+            if lane <= edge or wet[i] or rock[srow + min(cols - 1, x // gs)]:
+                continue
+            past = lane - edge
+            f = past / over if past < over else (1.0 if past < band else max(0.34, 1.0 - (past - band) / 90.0))
+            f *= strength * (0.8 + 0.4 * clump.at(x, y))
+            k = int(_bilinear(light, cols, rows, gs, x, row))
+            under = _shade(_tile(tiles, spec, x, y, 29), k)
+            _put(pic, i, _mix((pic.r[i], pic.g[i], pic.b[i]), under, min(256, int(256 * f))))
 
 
 def _soft_grid(maps, key, radius):
@@ -2120,7 +2204,21 @@ def paint_sprint_bridges(pic, d, g, tiles, light, sv):
     beside it between its wings: the ground darkened and blued by how far
     below the deck it lies (the survey's heights; the deck runs straight
     from bank to bank), and its shadow on the gorge's floor, away from the
-    light. Returns the wall rows."""
+    light. Returns the wall rows.
+
+    A zone's bridge spans a brook instead (spec["river"]: {"inset", "bank",
+    "wobble", "fade"}): no wing walls; between the bridge's two ends, out to
+    `wing` either side, water in the course's own colours (d["water"]). Its
+    banks lie `inset` units inside the ends (the karts' way is shut from end
+    to end, sprint_maps: a kart's centre stops there, its nose at the water;
+    the deck's ends rest on the banks) and wander by `wobble` units (not
+    beside the deck); a dark wet rim at each bank, the bank's colour
+    deepening over `bank` units to the shallows' and on to the deep's in
+    midstream, a slow swell on it, the bridge's shadow, and over its last
+    `fade` units it thins out into the ground it was painted on (the
+    undergrowth at the corridor's edge). A deck of planks
+    (deck["planks"]: (pitch, joint light of 256)): a joint every `pitch`
+    units, each board a tone of its own."""
     spec = d["course"]["bridge"]
     deck_spec = d["course"]["deck"]
     w, h, gs, cols, rows = pic.w, pic.h, sv.grid, sv.cols, sv.rows
@@ -2129,6 +2227,9 @@ def paint_sprint_bridges(pic, d, g, tiles, light, sv):
     depth_full, depth_tint = spec["depth"]
     lx, ly = d["relief"]["light"][:2]
     heights = survey_heights(sv, 1)
+    river, planks = spec.get("river"), deck_spec.get("planks")
+    swell, bank0, bank1, thin = _Noise(26, 811), _Noise(34, 823), _Noise(34, 827), _Noise(18, 829)
+    slack = 4 + (int(river["wobble"]) + 1 if river else 0)
 
     def ground(x, y):
         return _bilinear(heights, cols, rows, gs, x, h - 1 - y)
@@ -2146,19 +2247,55 @@ def paint_sprint_bridges(pic, d, g, tiles, light, sv):
                 t = (px - ax) * ux + (py - ay) * uy
                 c = -(px - ax) * uy + (py - ay) * ux
                 a = abs(c)
-                if t < -4 or t > length + 4 or a > reach:
+                if t < -slack or t > length + slack or a > reach:
                     continue
                 i = row * w + x
                 end = t < 2 or t > length - 2
                 if a <= half and 0 <= t <= length:
                     rgb = _tile(tiles, deck_spec, x, y, 13)
                     kk = 256 if a <= half - 5 else 226
-                    if int(t) % 16 == 0:
+                    if planks:
+                        board = int(t) // planks[0]
+                        kk = kk * (256 - 26 * (board % 3 == 1) - 12 * (board % 2)) >> 8   # each board its own tone
+                        if int(t) % planks[0] == 0:
+                            kk = kk * planks[1] >> 8          # the joint between two boards
+                    elif int(t) % 16 == 0:
                         kk -= 34                              # a joint across the deck
                     _put(pic, i, _shade(rgb, 244 * kk >> 8))   # high over the gorge: in the light
                 elif a <= half + parapet and 0 <= t <= length:
                     tall = t % post < 4 or t > length - 4
                     walls.setdefault(y, []).append((x, spec["post_height"] if tall else spec["height"], "bridge"))
+                elif river:
+                    # A zone's brook from bank to bank. Its banks wander (not
+                    # beside the deck, whose ends stand on them).
+                    if a > wing:
+                        continue
+                    sway = river["wobble"] * min(1.0, max(0.0, (a - half - parapet) / 24.0))
+                    t0 = river["inset"] + sway * (2.0 * bank0.at(x, y) - 1.0)
+                    t1 = length - river["inset"] + sway * (2.0 * bank1.at(x, y) - 1.0)
+                    if t < t0 or t > t1:
+                        continue
+                    # Its far ends thin out into the ground they were painted on.
+                    cover = 256
+                    if a > wing - river["fade"]:
+                        cover = int(256 * ((wing - a) / river["fade"] * 1.6 - 0.6 * thin.at(x, y)))
+                        if cover <= 0:
+                            continue
+                        cover = min(256, cover)
+                    water = d["water"]
+                    edge = min(t - t0, t1 - t)
+                    f = min(1.0, edge / river["bank"])
+                    m = min(1.0, max(0.0, (edge - river["bank"]) / max(1.0, (t1 - t0) / 2.0 - river["bank"])))
+                    rgb = _mix(_mix(water["bank"], water["shallow"], int(256 * f)), water["deep"], int(150 * m))
+                    k = 236 + int(20 * swell.at(x, y))
+                    if edge < 2.5:
+                        k = k * 176 >> 8                          # the wet rim of the bank
+                    if (-uy if c > 0 else uy) * lx + (ux if c > 0 else -ux) * ly < 0 and a <= half + parapet + shade_width:
+                        k = k * int(256 - (256 - shade_k * 256) * (1.0 - (a - half - parapet) / shade_width)) >> 8
+                    rgb = _shade(rgb, k)
+                    if cover < 256:
+                        rgb = _mix((pic.r[i], pic.g[i], pic.b[i]), rgb, cover)
+                    _put(pic, i, rgb)
                 elif end and half + parapet < a <= wing and (-4 <= t <= 2 or length - 2 <= t <= length + 4):
                     tall = a > wing - 4                      # a post where the wing ends
                     walls.setdefault(y, []).append((x, spec["post_height"] if tall else spec["wing_height"], "bridge"))
@@ -2222,8 +2359,9 @@ def build_sprint(wc3, d, g, check=False, preview=False, log=print, cache=None):
     cliffs, the street (the road and its packed snow), the ice, the bridge's
     deck and parapets, the finish, the scenery north to south; written as
     d["tiles"] (each a band of world rows, 2048 wide: Background1.tga ...,
-    south to north) and Preview.tga (the Field of Strife's square, a
-    quarter size)."""
+    south to north) and Preview.tga (d["preview"]: a square of the world from
+    a row up, a quarter size: the Field of Strife's; or "whole", the whole
+    world an eighth the size: a zone's run from bottom to top)."""
     from battleground_sprint import sprint_street
     from city_paint import paint_scenery
     started = time.time()
@@ -2243,8 +2381,12 @@ def build_sprint(wc3, d, g, check=False, preview=False, log=print, cache=None):
         log(f"  roads {time.time() - started:.0f}s")
     paint_cliffs(pic, d, sv, street, tiles, wet)
     log(f"  cliffs {time.time() - started:.0f}s")
+    if d["course"].get("thicket"):
+        paint_sprint_thicket(pic, d, sv, street, tiles, light, wet)
+        log(f"  thicket {time.time() - started:.0f}s")
     paint_sprint_course(pic, d, g, street, sv, tiles, light)
-    paint_sprint_ice(pic, d, sv, tiles, light, g["maps"], street)
+    if g["maps"]["ice"] is not None:
+        paint_sprint_ice(pic, d, sv, tiles, light, g["maps"], street)
     walls = paint_sprint_bridges(pic, d, g, tiles, light, sv)
     paint_circuit_finish(pic, street, g["gates"][-1])
     log(f"  course {time.time() - started:.0f}s")
@@ -2256,8 +2398,11 @@ def build_sprint(wc3, d, g, check=False, preview=False, log=print, cache=None):
     outputs = []
     for n, (y0, height) in enumerate(d["tiles"], 1):
         outputs.append((folder / ("Background%d.tga" % n), _tga_part(pic, y0, height)))
-    top, size = d["preview"]
-    preview_rows = pic.rows(4, box=(0, h - top - size, w, size))
+    if d["preview"] == "whole":                  # a zone: the whole run, bottom to top, an eighth the size
+        preview_rows = pic.rows(8)
+    else:
+        top, size = d["preview"]
+        preview_rows = pic.rows(4, box=(0, h - top - size, w, size))
     outputs.append((folder / "Preview.tga", encode_tga(preview_rows)))
     for output, data in outputs:
         relative = output.relative_to(ROOT).as_posix()

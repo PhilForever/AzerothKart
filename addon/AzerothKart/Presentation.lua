@@ -1111,6 +1111,8 @@ Presentation.GATE_STYLES = {
         ["Dun Baldar Bridge"]={{1024, 6530}, {1004, 6698}},
         ["Dun Baldar"]={{456, 6436}, false},
     }},
+    -- Felwood: braziers burning fel green.
+    felwood={post="brazier", tint={0.56, 1.00, 0.36}},
 }
 
 -- How far past each end of its gate a post stands, in world units (past the

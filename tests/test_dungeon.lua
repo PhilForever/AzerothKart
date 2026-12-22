@@ -336,10 +336,10 @@ local context = Records.Context(crypt)
 assert(context == nil and Records.Context(Track) == nil, "developer fixtures cannot create production score contexts")
 assert(Records.Context(Courses.build("mirage_raceway",Track.crossesGate)).lapCount == 3, "existing production circuits keep three laps")
 
--- The Scarlet Crusade Cup: the catalogue's third cup (of four: the
--- Battlegrounds Cup follows), its four dungeons ready: Scarlet Graveyard,
+-- The Scarlet Crusade Cup: the catalogue's third cup (of five: the
+-- Battlegrounds Cup and the Road to Hyjal follow), its four dungeons ready: Scarlet Graveyard,
 -- Library, Armory and Cathedral. None is coming soon.
-assert(#Courses.CUPS == 4 and Courses.CUPS[3].id == "scarlet" and Courses.CUPS[3].name == "Scarlet Crusade Cup",
+assert(#Courses.CUPS == 5 and Courses.CUPS[3].id == "scarlet" and Courses.CUPS[3].name == "Scarlet Crusade Cup",
     "the Scarlet Crusade Cup")
 local scarlet = 0
 for _,course in ipairs(Courses.LIST) do
@@ -354,8 +354,9 @@ assert(scarlet == 4 and Courses.get("scarlet_cathedral") and not Courses.get("sc
 assert(Courses.next("undercity_slime") == "scarlet_graveyard" and Courses.next("scarlet_graveyard") == "scarlet_library"
     and Courses.next("scarlet_library") == "scarlet_armory" and Courses.next("scarlet_armory") == "scarlet_cathedral"
     and Courses.next("scarlet_cathedral") == "warsong_gulch"
-    and Courses.next("warsong_gulch") == "arathi_basin" and Courses.next("arathi_basin") == "alterac_valley" and Courses.next("alterac_valley") == "mirage_raceway",
-    "the Track button steps on through the four dungeons, Warsong and Arathi, then round to Mirage")
+    and Courses.next("warsong_gulch") == "arathi_basin" and Courses.next("arathi_basin") == "alterac_valley" and Courses.next("alterac_valley") == "felwood"
+    and Courses.next("felwood") == "mirage_raceway",
+    "the Track button steps on through the four dungeons, the battlegrounds and Felwood, then round to Mirage")
 
 -- Scarlet Graveyard: one run from the entrance to Honor's Tomb. The spawn
 -- stands on stone; the reviewed route crosses the three gates in order and

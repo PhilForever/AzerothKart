@@ -98,6 +98,12 @@ REQUIRED=[
  'addon/AzerothKart/Assets/UI/GateKit.tga','scripts/build_gate_kit.py','docs/art/ui/gates.md','docs/art/ui/gates.png',
  'addon/AzerothKart/MinimapButton.lua','addon/AzerothKart/Assets/UI/MinimapIcon.tga','scripts/build_minimap_icon.py',
  'docs/art/ui/minimap-button.md','docs/art/ui/minimap-button.png',
+ 'addon/AzerothKart/Zones.lua','scripts/zone_layouts.py','scripts/build_zone_tracks.py','scripts/felwood_survey.json',
+ 'scripts/wdt_tiles.py','tests/test_wdt_tiles.py','tests/test_felwood.lua','tests/test_rebuild_commands.py',
+ 'addon/AzerothKart/Assets/Tracks/Felwood/Background1.tga','addon/AzerothKart/Assets/Tracks/Felwood/Background2.tga',
+ 'addon/AzerothKart/Assets/Tracks/Felwood/Preview.tga',
+ 'docs/art/tracks/felwood.md','docs/art/tracks/felwood-overview.png','docs/art/tracks/felwood-review.png',
+ 'docs/art/tracks/felwood-sources.txt',
  'docs/art/ui/race-screens-review.png',
  'addon/AzerothKart/Assets/Karts/SteamTank.tga','addon/AzerothKart/Assets/Karts/DwarvenBiker.tga',
  'addon/AzerothKart/Assets/Karts/GryphonRider.tga','addon/AzerothKart/Assets/Karts/Gyrocopter.tga',
@@ -174,7 +180,7 @@ for tocname in ('AzerothKart.toc','AzerothKart_Camelot.toc'):
  if '## Interface: 16001' not in lines: errors.append(f'{tocname}: unexpected interface')
  if '## SavedVariables: AzerothKartDB' not in lines: errors.append(f'{tocname}: missing SavedVariables')
  loads=[x.strip() for x in lines if x.strip() and not x.startswith('##')]
- if loads!=['Track.lua','MirageRaceway.lua','Circuit.lua','CapitalCities.lua','Dungeon.lua','LayeredTrack.lua','ScarletCrusade.lua','Battlegrounds.lua','ArathiGrass.lua','Courses.lua','Physics.lua','Input.lua','Loop.lua','Performance.lua','Presentation.lua','Checkpoints.lua','Laps.lua','Race.lua','Highscores.lua','SoloRecords.lua','ScoreSync.lua','ScoreDiscovery.lua','ScoreSharing.lua','UI.lua','Menu.lua','RaceProtocol.lua','PeerSession.lua','ClockProtocol.lua','StartClock.lua','RaceStart.lua','LiveProtocol.lua','LiveRace.lua','RaceGrid.lua','NetworkProbe.lua','TransportProbe.lua','SessionTransport.lua','GroupProbe.lua','ScoreChannelProbe.lua','Throttle.lua','Telemetry.lua','Ghost.lua','RoomProtocol.lua','Room.lua','PartyRace.lua','GroupRace.lua','NetCheck.lua','MinimapButton.lua','Core.lua']:
+ if loads!=['Track.lua','MirageRaceway.lua','Circuit.lua','CapitalCities.lua','Dungeon.lua','LayeredTrack.lua','ScarletCrusade.lua','Battlegrounds.lua','ArathiGrass.lua','Zones.lua','Courses.lua','Physics.lua','Input.lua','Loop.lua','Performance.lua','Presentation.lua','Checkpoints.lua','Laps.lua','Race.lua','Highscores.lua','SoloRecords.lua','ScoreSync.lua','ScoreDiscovery.lua','ScoreSharing.lua','UI.lua','Menu.lua','RaceProtocol.lua','PeerSession.lua','ClockProtocol.lua','StartClock.lua','RaceStart.lua','LiveProtocol.lua','LiveRace.lua','RaceGrid.lua','NetworkProbe.lua','TransportProbe.lua','SessionTransport.lua','GroupProbe.lua','ScoreChannelProbe.lua','Throttle.lua','Telemetry.lua','Ghost.lua','RoomProtocol.lua','Room.lua','PartyRace.lua','GroupRace.lua','NetCheck.lua','MinimapButton.lua','Core.lua']:
   errors.append(f'{tocname}: unexpected source load order: {loads}')
  for f in loads:
   if not (ADDON/f).is_file():errors.append(f'{tocname}: missing {f}')
@@ -209,6 +215,19 @@ for file in [ROOT/'README.md', *sorted((ROOT/'docs').rglob('*.md')), *sorted((RO
   elif (file.parent/path).resolve() in [ROOT/name for name in LOCAL_ONLY]:
    # The file is on this machine but not in the repository: the link is dead for every reader.
    errors.append(f'{file.relative_to(ROOT)}: link to {path}, which is kept outside the repository')
+# A surveyed track's sheet tells how to rebuild its pictures: the Warcraft III files its extraction commands
+# name must cover every file its generated sources list says the pictures use.
+for sheet,listing in (('warsong-gulch.md','warsong_gulch-sources.txt'),('arathi-basin.md','arathi_basin-sources.txt'),
+  ('alterac-valley.md','alterac_valley-sources.txt'),('felwood.md','felwood-sources.txt')):
+ tracks=ROOT/'docs'/'art'/'tracks'
+ if not (tracks/sheet).is_file() or not (tracks/listing).is_file(): continue  # reported above as missing
+ patterns=[re.compile(p,re.I) for p in re.findall(r'wc3casc\.py %W3% extract "([^"]+)" WC3',(tracks/sheet).read_text('utf-8'))]
+ if not patterns: errors.append(f'{sheet}: no extraction command for its pictures\' Warcraft III files')
+ used=[line.split()[-1] for line in (tracks/listing).read_text('utf-8').splitlines() if 'w3mod:' in line and not line.startswith('#')]
+ if not used: errors.append(f'{listing}: names no Warcraft III file')
+ for name in used:
+  if patterns and not any(p.search(name) for p in patterns):
+   errors.append(f'{sheet}: its extraction commands do not fetch {name}, which {listing} says the pictures use')
 ledger=ROOT/'docs'/'experiments'/'network-ledger.csv'
 if ledger.is_file():
  rows=list(csv.reader(ledger.read_text('utf-8-sig').splitlines()))

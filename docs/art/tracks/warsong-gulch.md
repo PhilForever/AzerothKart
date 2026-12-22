@@ -135,7 +135,7 @@ The pictures need these Warcraft III files, then build:
 
 ```
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:(buildings/(orc/(trollburrow|warmill|watchtower)|other/(furbolghut2?|tent|barrelsunit))/|units/orc/catapult/|doodads/(ashenvale/(plants/ashenbush0|props/(ashenhollowstump|ashenlogstraight))|barrens/rocks/barrens_rocks|lordaeronsummer/(props/(bannerhuman|bannerorc|brazier|lanternpost)|terrain/crates)|silvermoon/structures/silvermoontowerdoodadsmedium|terrain/(ashentree|barrenstree))/|_de\.w3mod:doodads/lordaeronsummer/structures/palisade/)" WC3
-python scripts/wc3casc.py %W3% extract "^war3\.w3mod:(terrainart/(ashenvale|barrens|ruins|cityscape|lordaeronsummer)/|replaceabletextures/(ashenvaletree|barrenstree)/|textures/)" WC3
+python scripts/wc3casc.py %W3% extract "^war3\.w3mod:(terrainart/(ashenvale|barrens|ruins|cityscape|lordaeronsummer)/|replaceabletextures/(ashenvaletree|barrenstree)/|textures/|_de\.w3mod:textures/human_buildup_)" WC3
 python scripts/build_battlegrounds.py --wc3 WC3 --preview
 python scripts/build_battlegrounds.py --wc3 WC3 --check
 ```

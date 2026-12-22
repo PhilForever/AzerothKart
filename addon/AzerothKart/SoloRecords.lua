@@ -92,6 +92,15 @@ local function unchangedSave()
         and db.highscores == source
 end
 
+-- Whether a finished course's times stay on this computer: the score
+-- exchange is loaded and has no slot for the course.
+local function unshared(trackId)
+    local sync = AK.ScoreSync
+    if type(sync) ~= "table" or type(sync.Carries) ~= "function" or not Courses.available(trackId) then return false end
+    local ok, carried = pcall(sync.Carries, trackId)
+    return ok and carried == false
+end
+
 function Records.Finish(run, race, multiplayer)
     if type(run) ~= "table" or run.attempted then return nil end
     -- Latch before APIs/storage: errors and UI reentry must not retry a finish.
@@ -148,6 +157,20 @@ function Records.Finish(run, race, multiplayer)
                 end
             end
         end
+        -- A course the score exchange does not carry (ScoreSync.Carries)
+        -- keeps its board on this computer: the finish is placed on that
+        -- board, and says so (`own`).
+        if not output.placement and unshared(record.trackId) then
+            local ok,placement=pcall(Scores.FinishPlacement,current,updated,record)
+            if ok and type(placement)=="table" and placement.scope=="known_board"
+                and integer(placement.rank,1,Scores.MAX_ROWS)
+                and integer(placement.knownPlayers,placement.rank,Scores.MAX_ROWS) then
+                output.placement={own=true}
+                for _,key in ipairs({"rank","previousRank","tier","enteredTier","knownPlayers","scope"}) do
+                    output.placement[key]=placement[key]
+                end
+            end
+        end
         return output
     end
     if reason == "not_better" then
@@ -169,7 +192,7 @@ function Records.GetView(trackId)
     local currentProblem = problem
     if not valid then currentProblem = "Saved highscores unavailable (" .. tostring(loadReason) .. "); existing data kept"
     elseif writable and not canWrite then currentProblem = "Saved scores changed; reload before saving another score" end
-    return {scope="local", publication="Global publishing pending", writable=canWrite,
+    return {scope="local", publication="Global publishing pending", writable=canWrite, unshared=unshared(trackId),
         problem=currentProblem, trackId=trackId, trackName=course and course.name or "Unknown track",
         context=context, rows=context and valid and Scores.View(current, context) or {}}
 end

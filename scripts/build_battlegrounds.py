@@ -633,11 +633,12 @@ def validate(g):
 # The Lua data file.
 
 
-def lua_circuit(g):
+def lua_circuit(g, table="Battlegrounds"):
     """A circuit's entry, as CapitalCities.lua writes a city's, plus its
     reviewed route. A sprint's (an open circuit) adds `open`, `laps` and its
-    grids (`grassMap`, Circuit.lua's passability; `iceMap`, proposed)."""
-    lines = ["Battlegrounds[%s] = {" % q(g["id"]),
+    grids (`grassMap`, Circuit.lua's passability; `iceMap` where it has ice).
+    `table`: the Lua table the entry joins (build_zone_tracks.py's Zones)."""
+    lines = ["%s[%s] = {" % (table, q(g["id"])),
              "    id=%s, version=%d, name=%s," % (q(g["id"]), g["version"], q(g["name"])),
              "    width=%d, height=%d, wallInset=%d, roadRadius=%d, wallRadius=%d, checkpointMaxStep=5," %
              (g["width"], g["height"], g["wallInset"], g["roadRadius"], g["wallRadius"])]
@@ -706,6 +707,8 @@ def lua_circuit(g):
         from battleground_sprint import lua_bytes, packed
         maps = g["maps"]
         for key, name in (("grass", "grassMap"), ("ice", "iceMap")):
+            if maps[key] is None:              # a course without ice
+                continue
             data = packed(maps[key], maps["columns"], maps["rows"])
             lines.append("    %s={cellSize=%d, columns=%d, rows=%d, data=%s}," % (
                 name, maps["cell"], maps["columns"], maps["rows"], lua_bytes(data)))

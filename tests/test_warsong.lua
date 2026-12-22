@@ -6,7 +6,7 @@
 -- the client are separate, pending checks (docs/art/tracks/warsong-gulch.md).
 local AK = {}
 for _,name in ipairs({"Track", "MirageRaceway", "Circuit", "CapitalCities", "Dungeon", "ScarletCrusade",
-        "LayeredTrack", "Battlegrounds", "ArathiGrass", "Courses", "Physics", "Checkpoints", "RaceGrid", "Presentation"}) do
+        "LayeredTrack", "Battlegrounds", "ArathiGrass", "Zones", "Courses", "Physics", "Checkpoints", "RaceGrid", "Presentation"}) do
     assert(loadfile("addon/AzerothKart/" .. name .. ".lua"))("AzerothKart", AK)
 end
 local Track, LayeredTrack, Physics, Checkpoints = AK.Track, AK.LayeredTrack, AK.Physics, AK.Checkpoints
@@ -254,12 +254,12 @@ for _,entry in ipairs(AK.Courses.LIST) do
             "each flat course keeps its exact physics context: " .. entry.id)
     end
 end
-assert(flat == 13 and layered == 1 and soon == 0 and not AK.Courses.get("alterac_valley").soon
+assert(flat == 14 and layered == 1 and soon == 0 and not AK.Courses.get("alterac_valley").soon
     and Physics.VERSION == 12 and Physics.FEATURE_VERSION == 13,
     "Warsong, Arathi and Alterac retain separate opt-in contexts; other flat courses keep Physics12")
 assert(not AK.Courses.get("test_oval") and not AK.Courses.available("test_oval")
     and not AK.Courses.multiplayer("test_oval") and not AK.Courses.build("test_oval", Track.crossesGate),
     "the development oval stays retired")
-assert(AK.Courses.CUPS[#AK.Courses.CUPS].id == "battlegrounds"
-    and AK.Courses.CUPS[#AK.Courses.CUPS].name == "Battlegrounds Cup", "the fourth cup")
+assert(#AK.Courses.CUPS == 5 and AK.Courses.CUPS[4].id == "battlegrounds"
+    and AK.Courses.CUPS[4].name == "Battlegrounds Cup", "the fourth cup")
 print("Warsong Gulch v3: two floors, four ramps, seven gates, two Boots; both bases alike; route walked, arrow clear")

@@ -14,6 +14,11 @@ local courseCodes={"O","M","S","I","D","R","U","T","G","L","A","C","W","B","V"}
 local ACTIVE_BOARDS,HELLO_SLOTS=#courseIds,#courseCodes
 local courseToCode,codeToCourse={},{}
 for i,id in ipairs(courseIds) do courseToCode[id],codeToCourse[courseCodes[i+1]]=courseCodes[i+1],id end
+-- Whether a course's board is exchanged. The HELLO's slots are fixed (a
+-- client refuses any other count, and a first slot that is not zero), so a
+-- course added since keeps its times on the player's own board until a
+-- message of its own carries them.
+function Sync.Carries(trackId) return courseToCode[trackId]~=nil end
 local kartIds={"goblin_mortar_trike","steam_tank","dwarven_biker","dwarf_car",
     "orc_demolisher","meat_wagon","glaive_thrower","gryphon_rider","gyrocopter","goblin_drag_car"}
 local kartToCode,codeToKart={basic="Z"},{Z="basic"}

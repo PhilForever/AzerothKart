@@ -83,6 +83,22 @@ an older build may still be received. Historical scores and Test Oval remain
 saved. No save migration or board reset. [Contract](API_CONTRACTS.md),
 [decision](adr/0023-mixed-version-score-sync.md), [maps](PRODUCTION_MAPS.md).
 
+**A course added after 1.0.0 is not exchanged (2026-12-22).** Felwood is the
+fifteenth course and the catalogue above has no slot for it: adding one would
+change the HELLO's fixed count, which a 1.0.0 client refuses, and the catalogue
+hash, which decides whether two clients exchange anything at all. So
+`ScoreSync.Carries(trackId)` is true for the fourteen and false for Felwood;
+`ScoreSharing` builds contexts only for the fourteen, and its `GetView`
+returns nothing for a finished course it does not carry, so
+`SoloRecords.GetView` shows that course's saved board instead (`scope="local"`,
+`unshared=true`: "Saved on this computer | Not shared with other players
+yet"). A Felwood best is placed on that saved board
+(`Highscores.FinishPlacement`, `placement.own=true`: "#1 of 1 on your own
+board"). Measured with the released 1.0.0 files against this build: both greet
+with the same HELLO (catalogue hash `98CE7E58`) and each learns the other's
+rows on the fourteen boards. Carrying Felwood's board needs a message of its
+own that 1.0.0 ignores; that is not designed.
+
 - `ScoreDiscovery.Read` validates an entire bounded cached roster using display
   indices, not local send-channel IDs. Missing/secret/partial data stays pending.
   It neither joins channels nor changes native selection.

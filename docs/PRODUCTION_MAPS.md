@@ -31,8 +31,17 @@ No eight-player implementation or capacity acceptance is claimed.
 | Warsong Gulch (`warsong_gulch`) | 3 | C |
 | Arathi Basin (`arathi_basin`) | 3 | D |
 | Alterac Valley (`alterac_valley`) | 2 | E |
+| Felwood (`felwood`) | 1 | F |
 
-All fourteen courses are available in solo, Highscores and the two-peer lobby
+**Felwood (2026-12-22, after 1.0.0)** is the fifteenth course and the first of
+a fifth cup, the Road to Hyjal: a zone run from `Zones.lua`, one ordered run,
+flat Physics12 ([the course](art/tracks/felwood.md)). It is in solo, Highscores,
+the two-peer lobby and party rooms. Two things differ from the fourteen: its
+board is saved and shown on the player's own computer and is **not** in the
+score exchange (below), and a client still on 1.0.0 reads neither an invitation
+to it nor a party room's notices while it is chosen.
+
+The fourteen earlier courses are available in solo, Highscores and the two-peer lobby
 (owner direction,2026-10-27). Circuits use three laps; the four Scarlet dungeons and Alterac Valley
 use one ordered run. Target count is validated at invite, clock handoff and live
 terminal receipt; no sprint can advertise three laps or finish prematurely.
@@ -73,7 +82,11 @@ including retired O=0. Existing codes stay stable; Arathi code B is retained; Al
 154 bytes including prefix and maximum legal NEW/ROW is150; the native158-byte
 ceiling remains. The prior fourteen-slot HELLO cannot complete catch-up with
 this build, so both peers need to update. Existing scores remain saved without
-migration. [Exact bounds](AUTOMATIC_SCORES.md#implementation). The server-store
+migration. [Exact bounds](AUTOMATIC_SCORES.md#implementation). Felwood is not
+among them: the fifteen slots are full, a 1.0.0 client refuses any other count,
+and a different catalogue would end the exchange between 1.0.0 and later
+builds. `ScoreSync.Carries(trackId)` names the fourteen; the greeting's
+catalogue hash is still 1.0.0's (`98CE7E58`, pinned in `test_score_sharing`). The server-store
 example exports the same contexts; the addon does not contact an external server.
 
 ## Why eight racers need a transport decision

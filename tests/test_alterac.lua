@@ -10,7 +10,7 @@
 -- client are separate, pending checks (docs/art/tracks/alterac-valley.md).
 local AK = {}
 for _,name in ipairs({"Track", "MirageRaceway", "Circuit", "CapitalCities", "Dungeon", "ScarletCrusade",
-        "LayeredTrack", "Battlegrounds", "ArathiGrass", "Courses", "Physics", "Checkpoints", "Presentation"}) do
+        "LayeredTrack", "Battlegrounds", "ArathiGrass", "Zones", "Courses", "Physics", "Checkpoints", "Presentation"}) do
     assert(loadfile("addon/AzerothKart/" .. name .. ".lua"))("AzerothKart", AK)
 end
 local Track, Circuit, Checkpoints, Courses = AK.Track, AK.Circuit, AK.Checkpoints, AK.Courses
@@ -204,7 +204,7 @@ local course = Courses.get("alterac_valley")
 assert(course and not course.soon and course.cup == "battlegrounds" and course.geometry == "circuit"
     and not course.guideArrow and Courses.available("alterac_valley")
     and Courses.multiplayer("alterac_valley")
-    and Courses.next("arathi_basin") == "alterac_valley" and Courses.next("alterac_valley")=="mirage_raceway",
+    and Courses.next("arathi_basin") == "alterac_valley" and Courses.next("alterac_valley")=="felwood",
     "Alterac Valley is registered for solo and the current multiplayer flow")
 for _,key in ipairs({"grassMap","iceMap"}) do
     local saved=data[key];data[key]=nil

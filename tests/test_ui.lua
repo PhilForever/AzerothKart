@@ -191,7 +191,7 @@ local function withMock(savedDB, initialCombat, test, unsupportedEvent, snapping
     local ok, err=pcall(function()
         local namespace={}
         for _,name in ipairs({"Track", "MirageRaceway", "Circuit", "CapitalCities", "Dungeon", "LayeredTrack",
-                "ScarletCrusade", "Battlegrounds", "ArathiGrass", "Courses", "Physics", "Input", "Loop", "Performance", "Presentation", "Checkpoints", "Laps", "Race", "Highscores", "SoloRecords", "UI", "Menu", "RaceProtocol", "PeerSession", "ClockProtocol", "StartClock", "RaceStart", "LiveProtocol", "LiveRace", "RaceGrid", "NetworkProbe", "TransportProbe", "SessionTransport", "ScoreChannelProbe", "Core"}) do
+                "ScarletCrusade", "Battlegrounds", "ArathiGrass", "Zones", "Courses", "Physics", "Input", "Loop", "Performance", "Presentation", "Checkpoints", "Laps", "Race", "Highscores", "SoloRecords", "UI", "Menu", "RaceProtocol", "PeerSession", "ClockProtocol", "StartClock", "RaceStart", "LiveProtocol", "LiveRace", "RaceGrid", "NetworkProbe", "TransportProbe", "SessionTransport", "ScoreChannelProbe", "Core"}) do
             assert(loadfile("addon/AzerothKart/"..name..".lua"))("AzerothKart",namespace)
             if name=="Courses" and not productionCatalogue then
                 -- Existing mechanical/UI regressions deliberately exercise
@@ -387,8 +387,11 @@ local MINIMAP_CHECK_FRAMES,MINIMAP_CHECK_FONTS=1,2
 -- Cups add no widgets: the pooled track lists show any cup's tracks.
 local SCARLET_CUP_FRAMES,SCARLET_CUP_FONTS=0,0
 local BATTLEGROUNDS_CUP_FRAMES,BATTLEGROUNDS_CUP_FONTS=0,0
+-- A fifth cup's tab on each of the two track lists (the first four cups'
+-- tabs are in the menus' count).
+local HYJAL_CUP_FRAMES=2
 local UI_FRAMES=11+MENU_FRAMES+OUTLINE_CHECK_FRAMES+MINIMAP_CHECK_FRAMES+SCARLET_CUP_FRAMES
-    +BATTLEGROUNDS_CUP_FRAMES+PARTY_FRAMES
+    +BATTLEGROUNDS_CUP_FRAMES+HYJAL_CUP_FRAMES+PARTY_FRAMES
 -- (UI's own 14 font strings include the friend's name tag.)
 local UI_FONTS=14+MENU_FONTS+OUTLINE_CHECK_FONTS+MINIMAP_CHECK_FONTS+SCARLET_CUP_FONTS+BATTLEGROUNDS_CUP_FONTS
     +PARTY_FONTS
@@ -3910,7 +3913,8 @@ withMock({schemaVersion=1,preferences={version=1,track="test_oval",futureField="
     for _,track in ipairs(AK.Menu.TRACKS) do assert(track.id~="test_oval") end
     local ids={"mirage_raceway","stormwind_city","ironforge_gp","darnassus_canopy",
         "orgrimmar_canyon","thunder_bluff_skyway","undercity_slime","scarlet_graveyard",
-        "scarlet_library","scarlet_armory","scarlet_cathedral","warsong_gulch","arathi_basin","alterac_valley"}
+        "scarlet_library","scarlet_armory","scarlet_cathedral","warsong_gulch","arathi_basin","alterac_valley",
+        "felwood"}
     local offered,readyCalls="test_oval",0
     AK.SessionTransport={GetView=function()
         return {liveMode=true,canSetReady=true,transportBusy=false,offer={trackId=offered},session="MAP001"}
@@ -3951,7 +3955,7 @@ withMock({schemaVersion=1,preferences={version=1,track="test_oval",futureField="
     -- (The menus' pooled track lists and portrait grid, the four pooled roofs,
     -- the guiding arrow and the three pooled tiles are part of the production
     -- pool; see test_menu's budget.)
-    assert(UI.objects.frames==135 and UI.objects.textures==247 and UI.objects.fontStrings==297,
+    assert(UI.objects.frames==137 and UI.objects.textures==247 and UI.objects.fontStrings==297,
         "production pool excludes the 96 Oval bands and two fixture crates")
 end,nil,nil,true)
 
@@ -3980,7 +3984,7 @@ for _,failure in ipairs({"false","nil","throws","camera"}) do
     end,nil,nil,true)
 end
 
-originalPrint("test_ui production catalogue: fourteen multiplayer courses, real Mirage default/scenery, retired-save preservation, layered/sprint Ready and asset-failure Start guard PASS (135/247/297 pool)")
+originalPrint("test_ui production catalogue: fifteen multiplayer courses, real Mirage default/scenery, retired-save preservation, layered/sprint Ready and asset-failure Start guard PASS (137/247/297 pool)")
 
 -- Registered Warsong rendering (version 3). Its two covers, the ground over
 -- each tunnel, crop from Roofs.tga as the camera moves and fade as the
@@ -4417,5 +4421,45 @@ withMock(nil,false,function(env,UI)
         and UI.mirageBackground.point[4]==0 and UI.mirageBackground.point[5]==0,
         "back on Mirage its picture fills the canvas again")
     for _,piece in ipairs(UI.tileTextures) do assert(not piece:IsShown(),"no tile shows on Mirage") end
+    -- A course of two tiles (Felwood) uses the first pooled texture alone.
+    -- Chosen straight after Alterac Valley's four, the pool's other two
+    -- stay hidden; its one seam is at y 2048, as Alterac's first.
+    local felwood=AK.Courses.get("felwood")
+    assert(UI.SelectTrack("alterac_valley") and UI.tilesLoaded==course.tiles, "Alterac Valley's four again")
+    assert(UI.SelectTrack("felwood") and UI.backgroundPath==felwood.background and #felwood.tiles==2
+        and UI.tiles==felwood.tiles and UI.tilesLoaded==felwood.tiles, "Felwood is chosen with its two pictures")
+    first=UI.mirageBackground     -- the background texture now shown (a course's picture is staged, then swapped in)
+    assert(first.texturePath==felwood.tiles[1].path and second.texturePath==felwood.tiles[2].path,
+        "Felwood's two pictures: its background, and the first pooled texture")
+    assert(first.shown and not second.shown and not UI.tileTextures[2].shown and not UI.tileTextures[3].shown,
+        "at Felwood's grid only its south picture shows")
+    UI.Start()
+    finishCountdown(UI)
+    drawAt(400,1940)
+    assert(first.shown and second.shown and not UI.tileTextures[2].shown and not UI.tileTextures[3].shown,
+        "across Felwood's seam both its pictures show, and nothing of Alterac's")
+    assert(first.point[4]==0 and first.point[5]==0 and first.width==800 and math.abs(first.height-312)<1e-9
+        and second.point[4]==0 and math.abs(second.point[5]-312)<1e-9 and second.width==800
+        and math.abs(second.height-168)<1e-9, "the south picture up to the seam, the north from it")
+    local _,_,_,fb=(table.unpack or unpack)(first.texCoords)
+    local _,_,ft=(table.unpack or unpack)(second.texCoords)
+    assert(math.abs(fb-(1-1840/2048))<1e-12 and math.abs(ft-(1-112/2048))<1e-12, "each cropped to the seam")
+    drawAt(1700,3700)
+    assert(second.shown and not first.shown and not UI.tileTextures[2].shown and not UI.tileTextures[3].shown
+        and second.point[5]==0 and second.height==480, "at Timbermaw Hold the north picture fills the canvas alone")
+    UI.Stop("Felwood's tiles checked")
+    -- Its second picture refused when it has to be loaded again (the pool
+    -- holding Alterac Valley's in between): Felwood is refused, as Alterac was.
+    assert(UI.SelectTrack("mirage_raceway") and UI.tilesLoaded==felwood.tiles and UI.SelectTrack("felwood"),
+        "the pool still holds Felwood's picture: nothing is loaded twice")
+    assert(UI.SelectTrack("alterac_valley") and UI.SelectTrack("mirage_raceway") and UI.tilesLoaded==course.tiles)
+    env.textureModes={[felwood.tiles[2].path]="false"}
+    assert(not UI.SelectTrack("felwood") and UI.trackId=="mirage_raceway" and not UI.tiles and not UI.tilesLoaded
+        and UI.status.text:find("background unavailable",1,true), "a refused second picture refuses Felwood")
+    for _,piece in ipairs(UI.tileTextures) do assert(not piece:IsShown(),"no tile shows after the refusal") end
+    env.textureModes={}
+    assert(UI.SelectTrack("felwood") and UI.SelectTrack("alterac_valley") and UI.tilesLoaded==course.tiles
+        and second.texturePath==course.tiles[2].path, "and back to Alterac Valley its own four are loaded again")
+    assert(UI.SelectTrack("mirage_raceway"))
 end,nil,nil,true)
-originalPrint("test_ui tiled scenery: four bands placed and cropped across seams, tile refusal guard PASS (offline mock)")
+originalPrint("test_ui tiled scenery: four bands and two placed and cropped across seams, tile refusal guards PASS (offline mock)")

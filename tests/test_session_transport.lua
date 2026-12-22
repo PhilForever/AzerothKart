@@ -90,7 +90,7 @@ local function client(identity,clockTest)
         local ns={UI={active=false},Race=setmetatable({}, {__index=function()
             return function() e.raceCalls=e.raceCalls+1; error("session control must not start Race") end
         end})}
-        for _,module in ipairs({"Physics","Track","MirageRaceway","Circuit","CapitalCities","Dungeon","ScarletCrusade","LayeredTrack","Battlegrounds","ArathiGrass","Courses","RaceProtocol","PeerSession",
+        for _,module in ipairs({"Physics","Track","MirageRaceway","Circuit","CapitalCities","Dungeon","ScarletCrusade","LayeredTrack","Battlegrounds","ArathiGrass","Zones","Courses","RaceProtocol","PeerSession",
             "ClockProtocol","StartClock","RaceStart","NetworkProbe","TransportProbe"}) do
             assert(loadfile("addon/AzerothKart/"..module..".lua"))("AzerothKart",ns)
         end

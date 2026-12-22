@@ -97,7 +97,9 @@ local function buildContexts()
         if not course.soon then
             local track=AK.Courses.build(course.id,AK.Track.crossesGate)
             local context=AK.SoloRecords.Context(track)
-            if context then contexts[#contexts+1]=context; byTrack[course.id]=context end
+            -- Only the boards the exchange carries (ScoreSync.Carries): a
+            -- course it has no slot for must not switch the others off.
+            if context and Sync.Carries(course.id) then contexts[#contexts+1]=context; byTrack[course.id]=context end
         end
     end
 end
@@ -438,6 +440,9 @@ function Sharing.GetView(trackId)
     if not engine then return nil end
     local context=byTrack[trackId]
     local course=AK.Courses.get(trackId)
+    -- A finished course the exchange does not carry has no shared board:
+    -- its own saved one is the one to show (SoloRecords.GetView).
+    if not context and course and not course.soon and not Sync.Carries(trackId) then return nil end
     local view=Sync.view(engine)
     return {scope="community",publication=status,writable=writable and unchanged(),
         problem=problem,trackId=trackId,trackName=course and course.name or "Unknown track",

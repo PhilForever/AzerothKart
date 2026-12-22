@@ -2,7 +2,7 @@
 -- Physics state loses in it. Offline: no delivery or authority is established.
 local AK = {}
 for _, name in ipairs({"Track", "MirageRaceway", "Circuit", "CapitalCities", "Dungeon", "LayeredTrack", "ScarletCrusade",
-        "Battlegrounds", "ArathiGrass", "Courses", "Physics", "Checkpoints", "Laps", "Race", "Telemetry"}) do
+        "Battlegrounds", "ArathiGrass", "Zones", "Courses", "Physics", "Checkpoints", "Laps", "Race", "Telemetry"}) do
     assert(loadfile("addon/AzerothKart/" .. name .. ".lua"))("AzerothKart", AK)
 end
 local T, Physics, Courses, Track, Race, Checkpoints, Laps = AK.Telemetry, AK.Physics, AK.Courses, AK.Track, AK.Race,
@@ -144,7 +144,14 @@ local function near(a, b, tolerance, what)
     assert(math.abs(a - b) <= tolerance, ("%s: %s vs %s"):format(what, tostring(a), tostring(b)))
 end
 local tau = 2 * math.pi
-local checked, courses = 0, 0
+local checked, courses, walled = 0, 0, 0
+-- Whether a kart could stand where the wire puts it (Ghost.lua asks the same
+-- before it steps a report on).
+local function stands(track, state)
+    if type(track.surfaceAt) ~= "function" then return true end
+    if track.layered == true then return track.surfaceAt(state.x, state.y, state.level) ~= "wall" end
+    return track.surfaceAt(state.x, state.y) ~= "wall"
+end
 for _, course in ipairs(Courses.LIST) do
     if Courses.available(course.id) then
         courses = courses + 1
@@ -183,7 +190,13 @@ for _, course in ipairs(Courses.LIST) do
                 assert(message.completedLaps == race.laps.completedLaps
                     and message.passed == race.laps.checkpoints.passed and message.status == race.status)
                 -- One step on from both: the wire's rounding does not grow.
-                if state.surface ~= "wall" then
+                -- A kart a hair off a wall's face can be rounded across it (the
+                -- wire's quarter unit, a packed grid's cell edge: Felwood's
+                -- undergrowth). Physics is never asked to continue such a
+                -- report (Ghost.lua, "drivable"), so it is not stepped here.
+                if state.surface ~= "wall" and not stands(track, unpacked) then
+                    walled = walled + 1
+                elseif state.surface ~= "wall" then
                     local a = Physics.step(state, input, 1 / 60, track, "dwarven_biker")
                     local b = Physics.step(unpacked, input, 1 / 60, track, "dwarven_biker")
                     near(a.x, b.x, 0.3, course.id .. " next x"); near(a.y, b.y, 0.3, course.id .. " next y")
@@ -192,7 +205,8 @@ for _, course in ipairs(Courses.LIST) do
         end
     end
 end
-assert(courses == 14 and checked > 14 * 60, "every course driven: " .. checked .. " states checked")
+assert(courses == 15 and checked > 15 * 60, "every course driven: " .. checked .. " states checked")
+assert(walled <= 3, "the wire seldom rounds a kart across a wall's face: " .. walled)
 
 -- States the wire cannot carry are refused, never clipped into a wrong place.
 do

@@ -101,6 +101,12 @@ Menu.TRACKS = {
             .. "by Stonehearth and Icewing and over the bridge into Dun Baldar.",
         facts={"Drift wide: deep snow only past the verge", "The Field of Strife is ice: steer early",
             "Horde to Alliance, one long run"}},
+    -- The Road to Hyjal: zone runs, laid out from the game's own map.
+    {id="felwood", name="Felwood", cell="felwood", laps=1, gates=8,
+        blurb="Up the corrupted wood's one road from Ashenvale's edge: by the Emerald Sanctuary and "
+            .. "Jaedenar, over the Bloodvenom River and east to Timbermaw Hold.",
+        facts={"South to north, one long run", "Two narrow bridges: line up early",
+            "Laid out from the game's own map"}},
 }
 
 local WC3C = "Model: ITE project (wc3c), author unknown"
@@ -150,9 +156,9 @@ Menu.CREDITS = {
         .. "Gryphon Rider and Gyrocopter: the ITE project on wc3c (authors unknown). Dwarf Car, Orc Demolisher, "
         .. "Meat Wagon and Glaive Thrower: Blizzard Entertainment (Warcraft III). Goblin Pod Racer: Blizzard "
         .. "Entertainment (World of Warcraft)."},
-    {"Tracks", "Mirage Raceway's scenery is original. The cities, the Scarlet Monastery and the battlegrounds "
-        .. "are painted from Blizzard Entertainment's Warcraft III art; the battlegrounds follow their World of "
-        .. "Warcraft maps."},
+    {"Tracks", "Mirage Raceway's scenery is original. The cities, the Scarlet Monastery, the battlegrounds and "
+        .. "Felwood are painted from Blizzard Entertainment's Warcraft III art; the battlegrounds and Felwood "
+        .. "follow their World of Warcraft maps."},
     {"Everything else", "The drift and boost effects, the handling bars, the medals and the track pictures are "
         .. "made for Azeroth Kart. The dialogs, buttons, fonts and sounds are the WoW client's own."},
 }
@@ -199,6 +205,10 @@ Menu.PREVIEW_CELLS = {
     -- the 2048 x 7168 valley.
     alteracvalley={path="Interface\\AddOns\\AzerothKart\\Assets\\Tracks\\AlteracValley\\Preview.tga",
         left=0, right=1, top=0, bottom=1, width=320, height=320},
+    -- Felwood's: the whole run from above, bottom to top (the 2048 x 4096
+    -- zone, 256 x 512).
+    felwood={path="Interface\\AddOns\\AzerothKart\\Assets\\Tracks\\Felwood\\Preview.tga",
+        left=0, right=1, top=0, bottom=1, width=160, height=320},
 }
 
 -- The kart screen's handling bars: Physics' handling profiles, read through
@@ -256,7 +266,9 @@ function Menu.scorePlacement(result, trackId)
     if rank == 1 then kind = count > 1 and "record" or "first"
     elseif rank <= 3 then kind = "top3"
     elseif rank <= 10 then kind = "top10" end
-    return {rank=rank, count=count, shared=true, kind=kind}
+    -- `own`: a course whose times are not exchanged, placed on the saved board.
+    local own = place.own == true
+    return {rank=rank, count=count, shared=not own, own=own, kind=kind}
 end
 
 -- The player's full name for display (their own row on a board, the
@@ -846,7 +858,7 @@ end
 -- adding tracks adds pages, never widgets or height.
 Menu.TRACK_ROWS, Menu.CUP_TABS = 9, 5
 Menu.CUP_LABELS = {proving="Proving Grounds", capital="Capital Cities", scarlet="Scarlet Crusade",
-    battlegrounds="Battlegrounds"}
+    battlegrounds="Battlegrounds", hyjal="Road to Hyjal"}
 -- The rows' thumbnails: TrackThumbs.tga (scripts/build_track_thumbs.py),
 -- 512 x 512, one 64 x 64 cell a track in Menu.TRACKS order, eight to a row:
 -- the middle of each track's own preview, made small.
@@ -1027,6 +1039,9 @@ end
 -- open/track/page actions; Sync/OnUpdate do not refresh or sort this board.
 -- The boards are chosen from the same track list as the track screen's.
 local THREE_LAP_RULE = "Fastest completed three-lap totals for the current rules"
+-- The board of a course whose times the score exchange does not carry yet
+-- (SoloRecords.GetView's `unshared`): Felwood's.
+Menu.UNSHARED_SCOPE = "Saved on this computer | Not shared with other players yet"
 local SPRINT_RULE = "Fastest completed sprints, one run each, for the current rules"
 local function buildHighscores()
     local box = screenBox("highscores", "Highscores", 780, 640)
@@ -1107,6 +1122,7 @@ local function buildHighscores()
         view.highscoreRule:SetText(context and context.lapCount == 1 and SPRINT_RULE or THREE_LAP_RULE)
         view.highscoreScope:SetText(snapshot and snapshot.scope=="community"
             and "Shared community scores | "..tostring(snapshot.publication or "Connecting")
+            or snapshot and snapshot.unshared == true and Menu.UNSHARED_SCOPE
             or "Local cache | Global publishing pending")
         view.highscorePage:SetText(("Page %d / %d"):format(page, pages))
         setEnabled(view.highscorePrevious, page > 1)
@@ -2871,7 +2887,10 @@ function Menu.RefreshResults()
         view.resultScore:SetText(type(score) == "table" and type(score.message) == "string" and score.message or "")
         placement = UI.race and UI.race.status == "finished" and Menu.scorePlacement(score, UI.trackId) or nil
         kind = placement and CELEBRATIONS[placement.kind] and placement.kind or nil
-        if kind then view.bannerSub:SetText(("#%d of %d in known shared scores"):format(placement.rank, placement.count)) end
+        if kind then
+            view.bannerSub:SetText((placement.own and "#%d of %d on your own board" or "#%d of %d in known shared scores")
+                :format(placement.rank, placement.count))
+        end
     end
     color(view.resultScore, not multiplayer and type(UI.scoreResult) == "table" and UI.scoreResult.saved == true
         and GOLD or {0.5, 0.5, 0.5})

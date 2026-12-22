@@ -1,7 +1,7 @@
 -- Native API doubles; no Forever persistence/date/network claim.
 local globals = {"AzerothKartDB", "NameUtil", "UnitNameUnmodified", "Constants",
     "GetServerTime", "date", "issecretvalue"}
-local function fixture(db, test)
+local function fixture(db, test, modules)
     local saved = {}
     for _, name in ipairs(globals) do saved[#saved+1] = {name, _G[name]} end
     local reads = {name=0, time=0, date=0}
@@ -18,7 +18,7 @@ local function fixture(db, test)
     end
     local ok, why = pcall(function()
         local ns = {}
-        for _, name in ipairs({"Track", "MirageRaceway", "Circuit", "CapitalCities", "Dungeon", "ScarletCrusade", "Courses", "Physics", "Highscores", "SoloRecords"}) do
+        for _, name in ipairs(modules or {"Track", "MirageRaceway", "Circuit", "CapitalCities", "Dungeon", "ScarletCrusade", "Courses", "Physics", "Highscores", "SoloRecords"}) do
             assert(loadfile("addon/AzerothKart/"..name..".lua"))("AzerothKart", ns)
         end
         ns.SoloRecords.Init()
@@ -220,4 +220,65 @@ for _, mutation in ipairs({"schema_before", "schema_callback", "replace_child", 
         else assert(root.schemaVersion==77 and root.highscores==child and next(child.boards)==nil) end
     end)
 end
-print("solo records: full-name/date, total ticks, once-only, save protection and eligibility checked (mock APIs)")
+-- A course the score exchange does not carry (ScoreSync.Carries: Felwood,
+-- added after the exchange's catalogue was fixed) keeps its board on this
+-- computer: its view says so, and its finish is placed on that board.
+local ZONES = {"Track", "MirageRaceway", "Circuit", "CapitalCities", "Dungeon", "ScarletCrusade", "LayeredTrack",
+    "Battlegrounds", "ArathiGrass", "Zones", "Courses", "Physics", "Highscores", "SoloRecords"}
+fixture({schemaVersion=1}, function(R, ns, run)
+    local function felwood(ticks)
+        return R.Begin(ns.Courses.build("felwood", ns.Track.crossesGate), "steam_tank"),
+            {status="finished", targetLaps=1, laps={completedLaps=1}, startTick=180, finishTick=180+ticks, totalTicks=ticks}
+    end
+    -- Without the exchange loaded nothing is known to be unshared: as before.
+    assert(ns.ScoreSync == nil and R.GetView("felwood").unshared == false
+        and R.GetView("mirage_raceway").unshared == false and R.GetView("felwood").scope == "local",
+        "no exchange loaded: no board is called unshared")
+    local token, race = felwood(2500)
+    local first = R.Finish(token, race, false)
+    assert(first.saved and first.placement == nil and R.GetView("felwood").rows[1].totalTicks == 2500,
+        "no exchange loaded: saved, no placement, as every course was")
+    -- The exchange loaded, carrying every finished course but Felwood (and,
+    -- as the real one, nothing it has no slot for).
+    local carried = {}
+    for _, course in ipairs(ns.Courses.LIST) do carried[course.id] = course.id ~= "felwood" end
+    ns.ScoreSync = {Carries=function(id) return carried[id] == true end}
+    local view = R.GetView("felwood")
+    assert(view.unshared == true and view.scope == "local" and view.context.trackId == "felwood"
+        and view.context.lapCount == 1 and #view.rows == 1, "Felwood's board is the saved one, marked unshared")
+    assert(R.GetView("mirage_raceway").unshared == false and R.GetView("stormwind_city").unshared == false,
+        "a carried course's saved board is not unshared")
+    assert(R.GetView("test_oval").unshared == false and R.GetView("nowhere").unshared == false
+        and R.GetView(nil).unshared == false, "nor is a course that is not in the catalogue")
+    token, race = felwood(2400)
+    local better = R.Finish(token, race, false)
+    assert(better.saved and better.placement and better.placement.own == true and better.placement.rank == 1
+        and better.placement.previousRank == 1 and better.placement.knownPlayers == 1
+        and better.placement.scope == "known_board" and getmetatable(better.placement) == nil,
+        "a better Felwood run is placed on the saved board, as its owner's own")
+    token, race = felwood(2450)
+    local slower = R.Finish(token, race, false)
+    assert(not slower.saved and slower.placement == nil and R.GetView("felwood").rows[1].totalTicks == 2400,
+        "a slower one is not saved and not placed")
+    -- A carried course gets no placement from here (the exchange gives its own, ScoreSharing.Publish).
+    token, race = run(2345)
+    local mirage = R.Finish(token, race, false)
+    assert(mirage.saved and mirage.placement == nil, "a carried course is not placed on the saved board")
+    -- Another of the account's characters, slower: second of two on the saved board.
+    _G.NameUtil.GetUnmodifiedUnitFullName = function() return "Fizzle Gearspark" end
+    token, race = felwood(2600)
+    local second = R.Finish(token, race, false)
+    assert(second.saved and second.playerName == "Fizzle Gearspark" and second.placement.own == true
+        and second.placement.rank == 2 and second.placement.knownPlayers == 2 and second.placement.previousRank == nil
+        and #R.GetView("felwood").rows == 2, "a second character is placed among the account's own")
+    -- An exchange that cannot answer does not make a board unshared, and costs no save.
+    for index, case in ipairs({"throws", "nil", "true", "no function"}) do
+        ns.ScoreSync = {Carries=function() if case == "throws" then error("no answer") end; return case == "true" or nil end}
+        if case == "no function" then ns.ScoreSync = {Carries="felwood"} end
+        assert(R.GetView("felwood").unshared == false, case .. ": not known to be unshared")
+        token, race = felwood(2300 - index)          -- each a new best for this character
+        local result = R.Finish(token, race, false)
+        assert(result.saved and result.placement == nil, case .. ": saved, and not placed")
+    end
+end, ZONES)
+print("solo records: full-name/date, total ticks, once-only, save protection, eligibility and the unshared board checked (mock APIs)")

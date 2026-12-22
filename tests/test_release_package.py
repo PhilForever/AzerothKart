@@ -147,8 +147,8 @@ class PolicyTests(unittest.TestCase):
 
     def test_only_track_backgrounds_are_candidates(self):
         files, chosen = self.pictures()
-        self.assertEqual(len(files), 61)
-        self.assertEqual(len(chosen), 17)
+        self.assertEqual(len(files), 64)
+        self.assertEqual(len(chosen), 19)
         for name in files:
             self.assertEqual(name in chosen, name.startswith("Assets/Tracks/") and "/Background" in name, name)
         for name in build_release.KEEP_ORIGINAL:
@@ -167,9 +167,9 @@ class PolicyTests(unittest.TestCase):
         source = (ADDON / "Courses.lua").read_text("utf-8")
         converted = [name for name in self.pictures()[1] if name not in build_release.KEEP_ORIGINAL]
         rewritten, counts = build_release.rewrite_courses(source, converted)
-        self.assertEqual(sum(counts.values()), 17)              # Alterac's first tile is named twice
-        self.assertEqual(rewritten.count(".blp"), 17)
-        self.assertEqual(rewritten.count(".tga"), source.count(".tga") - 17)
+        self.assertEqual(sum(counts.values()), 20)              # Alterac's and Felwood's first tiles are named twice
+        self.assertEqual(rewritten.count(".blp"), 20)
+        self.assertEqual(rewritten.count(".tga"), source.count(".tga") - 20)
         self.assertIn('"SaltFlats\\\\Background.tga"', rewritten)
         self.assertEqual(rewritten.replace(".blp", ".tga"), source)
         with self.assertRaises(SystemExit):
@@ -216,10 +216,10 @@ class PolicyTests(unittest.TestCase):
             return load(paths, courses_text)
 
         before, after = catalogue(source), catalogue(rewritten)
-        self.assertGreater(before.count("Background"), 17)
+        self.assertGreater(before.count("Background"), 20)
         self.assertNotEqual(before, after)
         self.assertEqual(after.replace(".blp", ".tga"), before)
-        self.assertEqual(after.count(".blp"), 17)
+        self.assertEqual(after.count(".blp"), 20)
 
 
 if __name__ == "__main__":
