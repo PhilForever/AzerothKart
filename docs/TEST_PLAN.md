@@ -2,6 +2,15 @@
 
 > **2026-12-20:** the central leaderboard store left `main` with its test and its catalogue export (`services/`, `tests/test_leaderboard_store.py`, `scripts/export_score_catalog.py`; the owner's clean-up of the public repository, [where they are now](DEVELOPMENT.md#agent-instruction-files)). Commands below that name them are of their time and no longer run on `main`. `python scripts/validate_project.py` now passes without exceptions: the two dead links it used to report are gone.
 
+## Release 1.2.0 (`claude/front-page`, 2026-12-22)
+
+- `python scripts/publish_release.py check v1.2.0`: taken; `v1.1.0`: refused, the addon says 1.2.0. `notes 1.2.0 --github`: that version's notes and the install steps.
+- **The one push** ([the command](RELEASE.md#release-120-prepared-2026-12-22)) on a throwaway bare copy at GitHub's state: `main` and `v1.2.0` land together; with `main` moved on, `--atomic` leaves both as they were, and without it the tag lands alone (why the command has it).
+- `validate_project.py` STATIC PASS (314 paths); the Python tests (60) OK; the Lua 5.1 suite PASS (64 test files); `preview_ui.py --check` 0 faults.
+- Package built from `9b45439`: 212 files, 194.9 MB installed, ZIP 69.4 MB (69,363,162 bytes, SHA-256 `45098a7f…`). Against the build Winterspring was checked on, three files differ: both TOCs and `Core.lua`, by the number.
+- On the developer machine (`9b45439`): the validator, the tag check, the Python tests (60), the layout check with the client's fonts (0 faults) and nine Lua files the change can touch, all PASS; the full suite ran there on `a830d3d`.
+- **NOT RUN:** the release job for this version; the one push against GitHub; anything of Winterspring in the client.
+
 ## Winterspring (`claude/front-page`, 2026-12-22)
 
 Focused: `python scripts/test_lua.py --runtime lua51 --tests winterspring felwood hyjal menu ui score_sharing telemetry room_protocol race_protocol`; `python tests/test_zone_pictures.py -q`; `python tests/test_rebuild_commands.py -q`; `python tests/test_release_package.py -q`. [The course](art/tracks/winterspring.md).

@@ -2,6 +2,19 @@
 
 Prepared 2026-12-05 at about 20:30 CET by Claude. **Owner-directed across the ownership boundary**: this task changes network and score code that Codex owns. Codex's review is requested before any integration.
 
+## Version 1.2.0, ready: one push for GitHub and CurseForge — 2026-12-22 (the owner's question)
+
+The owner, given Winterspring and a push that publishes nothing: **"Isn't it possible to push to github and publish to curseforge at the same time ish?"**; and, told that it is: **"Alright. What about some kind of release notes or changelog?"**
+
+- **One push does both:** it carries `main` and the version's tag; GitHub has them at once, and the release job makes the GitHub release and the CurseForge upload about half an hour later. [The command and why it is written so](../RELEASE.md#release-120-prepared-2026-12-22). From now on a version is handed to him as that one command; the release job itself is unchanged.
+- **Version 1.2.0** (`9b45439`): `Core.lua`, both TOCs, the players' notes under `## 1.2.0`, `README.md` and the page text at seventeen tracks. It holds Winterspring and the canopy's drawing order (the section below), nothing else.
+- **Release notes exist and travel by themselves:** each version's part of [release/CHANGELOG.md](../release/CHANGELOG.md) is the CurseForge file's "What's new" and the GitHub release's text. Read on both sites for 1.1.0. He was sent 1.2.0's in chat; the front page now links the list.
+- **He had pushed Winterspring itself in the meantime:** GitHub's `main` is `11eff63` (read 2026-12-22, about 22:40). That published nothing.
+- **Decided without him, his to overturn:** the number 1.2.0 and the notes' wording.
+- **Checked offline** ([the test plan](../TEST_PLAN.md#release-120-claudefront-page-2026-12-22)): the job's own steps that need no CurseForge, the push on a throwaway copy, the package. Claude published and pushed nothing.
+- **Not run:** the release job for this version; anything of Winterspring in the client.
+- **Waiting on the owner:** the one push; whether he drives Winterspring first (the package is `release/AzerothKart-1.2.0.zip` in Claude's worktree; his word to install it); his word to put the page text on CurseForge by hand.
+
 ## Winterspring: first in the Road to Hyjal; 1.1.0 is published — 2026-12-22 (the owner's request)
 
 The owner, looking at 1.1.0 in his client, with his line drawn on the zone's map: **"Maps look good, lets go. I've pushed them to github. Then get started on Winterspring. Let's make it start at the flightpath outside Everlook, then down to Darkwhisper Gorge, ending in the tunnel at the end into hyjal. Add it at the top of Joruney to hyjal in the map selection. Stick to the theme as well."**
@@ -21,7 +34,7 @@ The owner, looking at 1.1.0 in his client, with his line drawn on the zone's map
 - **1.1.0 is published:** he pushed the tag `v1.1.0` at `6553c1f`. The release job's first real run passed in 26 min 53 s; the GitHub release was made at 19:13; CurseForge took the file (10531337) and approved it at 19:27, tagged 1.60.1 and 1.60.2 ([the record](../RELEASE.md#release-110-prepared-2026-12-22)). The page's text there is not changed by an upload: with his word, [the new text](../release/DESCRIPTION.md) goes on it by hand.
 - **Checked offline** (cloud; the numbers are in [the test plan](../TEST_PLAN.md#winterspring-claudefront-page-2026-12-22)): the Lua 5.1 suite PASS (64 test files); thirty deliberate faults, each caught; the Python tests (60) OK; `validate_project.py` STATIC PASS (314 paths); the layout check 0 faults; the three zones' data and ninety-nine pictures rebuilt byte for byte from only the Warcraft III files the sheets' commands name, starting with no kept sprite; Winterspring's commands run on the owner's install (373 files, the same as the build read); the survey run again, the same file; the three battlegrounds' data and eleven pictures rebuilt byte for byte under the changed generators; a package built, and every picture its `Courses.lua` names found in it. On the developer machine (`a830d3d`): the validator, the Python tests (60), the thumbnails, the layout check with the client's fonts (0 faults) and the Lua 5.1 suite (64 files, in four parts), all PASS.
 - **Not run in the client: nothing of this.** [The Winterspring check](../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-winterspring-check-proposed) is open. Unknown until then: the rock clearing over a moving kart, the snow's brightness on a real screen, the new drawing order over moving karts on all three maps, twenty-two pictures loading at once, frame time, and whether 54 seconds is a good length.
-- **Waiting on the owner:** his word to install this build for a drive; the push (from the repository's folder, `git push origin claude/front-page:main`, which publishes nothing); when to release it (1.2.0 proposed: the version, `README.md` and the page text are changed then).
+- **Waiting on the owner:** his word to install this build for a drive. (He pushed it to `main` the same evening; the release is the section above.)
 
 ## Version 1.1.0, tested by him and ready to tag; why his pushes are not on CurseForge — 2026-12-22 (the owner's question)
 

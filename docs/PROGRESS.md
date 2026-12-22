@@ -1,5 +1,13 @@
 # PROGRESS — persistent project handoff
 
+## 2026-12-22 — Version 1.2.0, ready: one push for GitHub and CurseForge (Claude)
+
+The owner, given Winterspring and a push that publishes nothing: "Isn't it possible to push to github and publish to curseforge at the same time ish?" It is: one push can carry `main` and the version's tag, and the tag publishes. For that the work since 1.1.0 needed a number of its own, so it is now **version 1.2.0** (`9b45439`): `Core.lua` and both TOCs, the players' notes, the front page and the page text at seventeen tracks. [The record and the command](RELEASE.md#release-120-prepared-2026-12-22), tried on a throwaway copy: both land or neither. Asked next about release notes: each version's go out with it already, and 1.1.0's are on both sites; the front page links them now.
+
+Checked offline: the tag check, `validate_project.py`, the Python tests (60), the Lua 5.1 suite (64 test files), the layout check, and the package (212 files, ZIP 69.4 MB; only the number differs from the build Winterspring was checked on). **Claude published and pushed nothing**; he had pushed Winterspring itself (`11eff63`) to `main` in the meantime. **Not run in the client: nothing of Winterspring.**
+
+**Next exact task:** the owner's: the one push, after a drive if he wants one (the package is on his computer; an install needs his word). After it: read the run and the new file on CurseForge, and, with his word, put the page text there by hand.
+
 ## 2026-12-22 — Winterspring, first in the Road to Hyjal; 1.1.0 is published (Claude)
 
 The owner, with his line drawn on the zone's map: "get started on Winterspring. Let's make it start at the flightpath outside Everlook, then down to Darkwhisper Gorge, ending in the tunnel at the end into hyjal. Add it at the top of Joruney to hyjal in the map selection. Stick to the theme as well." Claude built [Winterspring](art/tracks/winterspring.md) as the cup's other two were built, three units to the yard: one run of 11,206 units (about 54 seconds for a test driver; Felwood 78, Mount Hyjal 95) from the wind riders' nests outside Everlook, round the town and down the snow road, over Frostwhisper Gorge on its natural bridge of rock, and through Darkwhisper Gorge's canyons and the tunnels between them; the finish is inside the last, the one Mount Hyjal's run comes out of. Eight gates. It stands first in the cup's list.
