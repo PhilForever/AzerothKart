@@ -17,12 +17,12 @@ Type `/azkart`.
 Now you are sliding a Meat Wagon round the canals with a drift charged all
 the way to pink, and the raid can wait for *you*.
 
-Azeroth Kart is a whole kart racer packed into one addon: fourteen tracks,
+Azeroth Kart is a whole kart racer packed into one addon: sixteen tracks,
 ten karts, drifting, boosting, highscores that travel between guildmates,
 and party races for up to eight. Nothing else to install and no account to
 make. If your friends have the addon, you have a race.
 
-## Fourteen tracks, four cups
+## Sixteen tracks, five cups
 
 <p align="center">
   <img src="docs/screenshots/choose-track.png" width="720" alt="The Choose a Track screen on the Capital Cities cup, with a map of Stormwind City Circuit and a best time of 0:53.17">
@@ -38,10 +38,13 @@ was meant to go:
   Monastery: Graveyard, Library, Armory and Cathedral.
 - **Battlegrounds Cup.** Warsong Gulch, Arathi Basin, and the long way down
   Alterac Valley.
+- **Road to Hyjal.** Two whole zones, end to end: Felwood, through the deep
+  dark woods to Timbermaw Hold, and Mount Hyjal, from Winterspring's tunnel
+  to the raid entrance. The two longest tracks there are. Pack a lunch.
 
-Most tracks are three laps. The Scarlet Crusade tracks and Alterac Valley
-are sprints: one run from start to finish. Pass the gates in order; the
-screen names the next one.
+Most tracks are three laps. The Scarlet Crusade tracks, Alterac Valley and
+the Road to Hyjal are sprints: one run from start to finish. Pass the gates
+in order; the screen names the next one.
 
 <table>
   <tr>
@@ -103,9 +106,10 @@ board of someone you have never met, carried there by the people in
 between.
 
 No server keeps score. A board shows everyone the grapevine has reached so
-far, which is not the same as everyone on your ruleset. (One limit for
+far, which is not the same as everyone on your ruleset. (Two limits for
 now: with more than 32 possible partners at once, as in a very large raid,
-the swapping pauses.)
+the swapping pauses, and times on Felwood and Mount Hyjal stay on your own
+board.)
 
 ## Party races for up to eight
 
@@ -135,7 +139,7 @@ them without a group. Everyone needs the same version of the addon.
 3. Restart the game completely. On the character screen, open **AddOns**
    and make sure **Azeroth Kart** is ticked for the character you play.
 
-Then type `/azkart` and go.
+Then type `/azkart`, or click the kart on your minimap, and go.
 
 ## Before you ask
 
@@ -165,9 +169,9 @@ Goblin Mortar Trike: erwtenpeller and Chriz (Vast Graphics). Steam Tank,
 Dwarven Biker, Gryphon Rider and Gyrocopter: the ITE project on wc3c.
 Dwarf Car, Orc Demolisher, Meat Wagon and Glaive Thrower: Blizzard
 Entertainment (Warcraft III). Goblin Pod Racer: Blizzard Entertainment
-(World of Warcraft). The cities, the Scarlet Monastery and the
-battlegrounds are painted from Blizzard Entertainment's Warcraft III art.
-Where each picture comes from is recorded in
+(World of Warcraft). The cities, the Scarlet Monastery, the battlegrounds,
+Felwood and Mount Hyjal are painted from Blizzard Entertainment's Warcraft
+III art. Where each picture comes from is recorded in
 [docs/art/ASSET_SOURCES.md](docs/art/ASSET_SOURCES.md).
 
 Azeroth Kart is a fan-made addon, not affiliated with or endorsed by

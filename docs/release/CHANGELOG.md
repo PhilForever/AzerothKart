@@ -4,7 +4,7 @@ What changed for players, newest first. This is the text for the changelog
 field of each uploaded file. The repository's [CHANGELOG.md](../../CHANGELOG.md)
 is the development log behind it.
 
-## Unreleased
+## 1.1.0
 
 - Two new tracks in a new cup, Road to Hyjal, each one long run up a whole zone:
   - **Felwood**: through the deep, dark woods from the Ashenvale border to Timbermaw Hold, under great trees and over two bridges.
@@ -12,6 +12,8 @@ is the development log behind it.
   - Times on both stay on your own board for now, and everyone in a race on them needs this version.
 - A minimap button: click to open Azeroth Kart, right-click for Settings, drag it round the minimap. Turn it off in Settings.
 - An icon in the AddOn list: the same brass kart.
+- Listed for WoW Forever 1.60.2 as well as 1.60.1.
+- This version adds files, so restart the game completely after updating.
 
 ## 1.0.0
 

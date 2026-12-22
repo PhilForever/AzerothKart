@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — the minimap button and the Road to Hyjal, ready to tag (2026-12-22, `claude/front-page`)
+The owner: "I've pushed the past updates to git but I dont see them on curseforge, check pls". A push to `main` publishes nothing: a version tag does, and `v1.0.0` was the only one. This version makes the work since 1.0.0 one that can be tagged. The players' own summary is [docs/release/CHANGELOG.md](docs/release/CHANGELOG.md); the entries below this one, down to 1.0.0's, describe what is in it. **Not published by this: the tag is the owner's** ([how](docs/RELEASE.md#release-110-prepared-2026-12-22)). Not installed; nothing that is new in it has run in the client.
+- **Version 1.1.0** in both TOCs and `AK.version`. The number is not on the wire: clients of 1.0.0 and 1.1.0 meet as before, but for the two new courses.
+- **`## Interface: 16001, 16002`** in both TOCs: the live client, 1.60.1, and 1.60.2, which is on the test realm. The AddOn list then does not call the addon out of date the day 1.60.2 goes live, and the file on CurseForge is tagged for both, as the owner tagged 1.0.0 by hand. Not run on 1.60.2.
+- **The release job asks CurseForge first:** `publish_release.py curseforge-check` now runs before the build, so that a token, a project or a game version CurseForge does not take stops the job before the GitHub release is made, not after.
+- **Texts:** `README.md` and [the page text](docs/release/DESCRIPTION.md) count sixteen tracks in five cups and name the Road to Hyjal, the minimap button and the two tracks whose times stay on one's own board.
+- **Tests:** the game versions this repository's TOCs name, and the order of the release job's steps (`test_publish_release`); the validator's interface line.
+
 ## Unreleased — Mount Hyjal, the second zone run (2026-12-22, `claude/front-page`)
 The owner: "Maybe a Mt hyjal run juSt following the path? Ending at the raid entrance bottom>top"; then "get started on Hyjal please". ([the course](docs/art/tracks/mount-hyjal.md))
 - **The Road to Hyjal's second course,** and the longest there is: one run of 19,744 units along Mount Hyjal's one road at its real length, from the tunnel out of Winterspring to the door of the Hyjal Summit raid; eight gates, four bridges. In `Zones.lua` beside Felwood; `Assets/Tracks/MountHyjal/` (forty pictures, the canopy's and a preview); a sixteenth cell in `TrackThumbs.tga`. No addon code was added for it.

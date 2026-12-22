@@ -1,5 +1,27 @@
 # Packaging, deployment and release policy
 
+## Release 1.1.0 (prepared 2026-12-22)
+
+The owner, 2026-12-22: "I've pushed the past updates to git but I dont see them on curseforge, check pls". What was found the same evening:
+
+- **A push to `main` publishes nothing; a version tag does** ([below](#publishing-a-version)). The three runs on the repository's Actions page, one for each of his pushes of 2026-12-21, were the setup check alone. The last, on `fbb6ae8`: "the token works, the project is 1890117, and a release of this TOC is tagged with game version 1.60.1 (id 17053). Nothing was uploaded." The only tag was `v1.0.0`, made before the workflow existed.
+- **The CurseForge project is approved and public,** with one file: `AzerothKart-1.0.0.zip`, uploaded by him by hand on 2026-12-20 and tagged 1.60.1 and 1.60.2.
+- **The two zone maps were not on GitHub yet:** its `main` was `fbb6ae8`, the AddOn list's icon.
+
+This version makes the work since 1.0.0 one that can be tagged. **Preparing it published nothing.**
+
+- **What is in it:** [the players' notes](release/CHANGELOG.md): the minimap button, the AddOn list's icon, and a fifth cup, Road to Hyjal, with Felwood and Mount Hyjal.
+- **Version and interface:** `## Version: 1.1.0` in both TOCs and `AK.version`; `## Interface: 16001, 16002`, the live client's (1.60.1) and the test realm's (1.60.2; another addon in the owner's folder lists the same number). The upload is then tagged for both, as his first one is. Nothing was run on 1.60.2.
+- **Run in the client: nothing that is new in it.** Three checks are open in [the manual checklist](../tests/MANUAL_CLIENT_CHECKLIST.md): [the minimap button](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-minimap-button-check-proposed), [Felwood](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-felwood-check-proposed) and [Mount Hyjal](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-mount-hyjal-check-proposed).
+- **To publish it** (the owner's to do), from the repository's folder, one command that brings `main` up to date and makes the tag on GitHub, which starts the job:
+
+  ```
+  git push origin claude/front-page:main claude/front-page:refs/tags/v1.1.0
+  ```
+
+  Tried on a throwaway copy of the repository: `main` moves forward from `fbb6ae8` and the tag appears at the same commit.
+- **The addon's page on CurseForge keeps its text:** an upload brings the file and its notes only. [The new page text](release/DESCRIPTION.md) (sixteen tracks in five cups) is put on the page by hand.
+
 ## Release 1.0.0 (the owner's decision, 2026-12-20)
 
 The owner, 2026-12-19: "I want to publish." Asked the next day what only he could settle, he answered: **"Name: Azeroth Kart. Multiplayer is no longer experimental. No beta."**; on the art's redistribution status ([ASSET_SOURCES](art/ASSET_SOURCES.md), [ADR 0009](adr/0009-warcraft-iii-asset-reuse.md)): **"No need to judge the legal side. Leave it alone."**; the pictures to be compressed "as long as no visible quality is lost"; a description, a changelog and a player readme to be written, with screenshots from him; and "Gonna be on GitHub and Curseforge."
@@ -83,22 +105,23 @@ From the version after 1.0.0 on, **pushing a version tag publishes it**: `.githu
 What the job does, in order; a failed step stops it there:
 
 1. **Checks** with `scripts/publish_release.py check <tag>` that the tag is `v` plus `AK.version` in `Core.lua`, that both TOCs carry the same `## Version:`, and that [release/CHANGELOG.md](release/CHANGELOG.md) has a non-empty section `## <version>`.
-2. **Runs the offline checks**: `validate_project.py`, the Python tests and the Lua 5.1 suite, with the pinned tools (Python 3.12, `requirements-dev.txt`, numpy 2.2.6, Pillow 12.3.0).
-3. **Builds** the package. The runner encodes the track pictures itself (524 seconds in the rehearsal below, for 1.0.0's sixteen; Felwood's thirty-two bring 45% more to encode and Mount Hyjal's forty 57% more, so about eighteen minutes at that speed); a cache would not carry over between tags, because GitHub keeps a tag run's cache for that tag only.
-4. **Makes the GitHub release** named "Azeroth Kart <version>", with that version's notes, the install steps and the ZIP. If the release already exists, the ZIP is added when it is missing and left alone when it is there.
-5. **Uploads the ZIP to CurseForge** (`publish_release.py curseforge`): display name "Azeroth Kart <version>", type Release, the notes as Markdown, and the game version CurseForge lists for the TOC's `## Interface:` (16001 is 1.60.1; where the name appears under several game version types, the Forever type, 88568, is taken, and an unclear list stops the upload rather than guessing).
+2. **Asks CurseForge** (`publish_release.py curseforge-check`, uploads nothing; since 1.1.0) whether the token works, the project is named and every game version of the TOC's `## Interface:` is known: what would fail step 6 fails here, before anything is published anywhere.
+3. **Runs the offline checks**: `validate_project.py`, the Python tests and the Lua 5.1 suite, with the pinned tools (Python 3.12, `requirements-dev.txt`, numpy 2.2.6, Pillow 12.3.0).
+4. **Builds** the package. The runner encodes the track pictures itself (524 seconds in the rehearsal below, for 1.0.0's sixteen; Felwood's thirty-two bring 45% more to encode and Mount Hyjal's forty 57% more, so about eighteen minutes at that speed); a cache would not carry over between tags, because GitHub keeps a tag run's cache for that tag only.
+5. **Makes the GitHub release** named "Azeroth Kart <version>", with that version's notes, the install steps and the ZIP. If the release already exists, the ZIP is added when it is missing and left alone when it is there.
+6. **Uploads the ZIP to CurseForge** (`publish_release.py curseforge`): display name "Azeroth Kart <version>", type Release, the notes as Markdown, and the game version CurseForge lists for each number of the TOC's `## Interface:` (16001 is 1.60.1, 16002 is 1.60.2; where the name appears under several game version types, the Forever type, 88568, is taken, and an unclear list stops the upload rather than guessing).
 
 **Set up once (the owner's steps):** a CurseForge project with its first file uploaded by hand (that file goes through CurseForge's review); a CurseForge API token stored as the repository secret `CF_API_KEY` (Settings, Secrets and variables, Actions); the project's number as `## X-Curse-Project-ID:` in both TOCs, or as the repository variable `CURSEFORGE_PROJECT_ID`. The token never goes into the repository; the script never prints it.
 
-**Done on 2026-12-20:** the owner created the CurseForge project **Azeroth Kart, number 1890117** (status "New" until a moderator approves it; not public before then) and uploaded `AzerothKart-1.0.0.zip` as its first file, tagged for 1.60.1 and 1.60.2, under review. He stored the token as `CF_API_KEY` (the secret is listed in the repository's settings). The number is in both TOCs as `## X-Curse-Project-ID: 1890117`; `publish_release.py` refuses TOCs that name different projects.
+**Done on 2026-12-20:** the owner created the CurseForge project **Azeroth Kart, number 1890117** (status "New" until a moderator approves it; not public before then; seen public on 2026-12-22) and uploaded `AzerothKart-1.0.0.zip` as its first file, tagged for 1.60.1 and 1.60.2, under review. He stored the token as `CF_API_KEY` (the secret is listed in the repository's settings). The number is in both TOCs as `## X-Curse-Project-ID: 1890117`; `publish_release.py` refuses TOCs that name different projects.
 
 **CurseForge's own packager stays off.** The project's Source tab offers Automatic Packaging from a repository. The owner asked about it on 2026-12-21 with a picture of that tab; the advice given was its option "No automatic packaging". This repository's workflow builds the package and uploads it: the compressed pictures and the package's own `Courses.lua` are not something CurseForge's packager makes, and with both on, each tag would produce two files. Which option he set is not recorded here.
 
 **The setup check** (`publish_release.py curseforge-check`, the workflow's job "Check the CurseForge setup") uploads nothing: it proves the token, names the project and looks up the game version a release would carry. It runs on a push to `main` that changes the workflow, the script or a TOC, and by hand from the Actions page (Release, Run workflow).
 
-**Game versions follow the TOC's `## Interface:`.** Live WoW Forever is 1.60.1 (interface 16001); 1.60.2 (interface 16002) is on the test realm since 2026-12-15. When 1.60.2 goes live, the TOCs need its interface, and the next release is tagged for it.
+**Game versions follow the TOC's `## Interface:`,** a list of one number or more. Live WoW Forever is 1.60.1 (interface 16001); 1.60.2 (interface 16002) is on the test realm since 2026-12-15. Both are named since 1.1.0. When a later patch goes to the test realm, add its number, here and in `validate_project.py`; when a patch has left the live realms, take its number out.
 
-**Each release:** raise the version in `Core.lua` and both TOCs, write the players' notes under `## <version>` in [release/CHANGELOG.md](release/CHANGELOG.md), commit and push to `main`, then tag and push the tag: `git tag v1.0.1` and `git push origin v1.0.1`. The run is on the repository's Actions page. A run that fails at the CurseForge step can be re-run from there; its GitHub step then leaves the release as it is.
+**Each release:** raise the version in `Core.lua` and both TOCs, write the players' notes under `## <version>` in [release/CHANGELOG.md](release/CHANGELOG.md), commit and push to `main`, then tag and push the tag: `git tag v1.0.1` and `git push origin v1.0.1` (or both in one push, as 1.1.0's above). **A push to `main` alone never reaches the players.** The run is on the repository's Actions page. A run that fails at the CurseForge step can be re-run from there; its GitHub step then leaves the release as it is.
 
 **Checked offline (2026-12-20):** the script's 17 tests against a stand-in server on the machine (the request's token header, its fields and file, refusals reported without the token, nothing sent without a token or project, a dry run that sends nothing); six deliberate faults in the script, each caught by them; the release step against a stand-in `gh` in its three cases; and the job's check, tests and build in a fresh clone with the pinned tools: the Lua 5.1 suite passed in 2 min 17 s, and the build without any picture cache took 524 s and gave the same 110 files as the package installed in the owner's game. The upload step then sent that ZIP to the stand-in server byte for byte. **Not run on GitHub, and not against CurseForge:** the first run will be the first tag after the setup above.
 

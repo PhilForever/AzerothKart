@@ -320,7 +320,7 @@ class ThisRepository(unittest.TestCase):
     def test_the_current_version_can_be_released(self):
         number = publish.version(ROOT)
         self.assertEqual(publish.check(ROOT, f"v{number}"), number)
-        self.assertEqual(publish.game_version_names(ROOT), ["1.60.1"])
+        self.assertEqual(publish.game_version_names(ROOT), ["1.60.1", "1.60.2"])
 
     def test_both_tocs_name_the_curseforge_project(self):
         with mock.patch.dict(os.environ, {}, clear=True):
@@ -334,6 +334,14 @@ class ThisRepository(unittest.TestCase):
                      "github.event_name == 'push' && github.ref_type == 'tag'",
                      "secrets.CF_API_KEY", "tags:"):
             self.assertIn(step, workflow)
+
+    def test_curseforge_is_checked_before_anything_is_published(self):
+        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text("utf-8")
+        job = workflow[workflow.index("\n  release:\n"):]
+        order = [job.index(step) for step in (
+            "publish_release.py check ", "publish_release.py curseforge-check", "scripts/build_release.py",
+            "gh release upload", "gh release create", 'publish_release.py curseforge "release/')]
+        self.assertEqual(order, sorted(order))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,10 @@
 # Implemented simulation and rendering contracts
 
+## Release metadata for 1.1.0 (Claude, `claude/front-page`, 2026-12-22)
+
+- **Both TOCs:** `## Version: 1.1.0`, equal to `AK.version` in `Core.lua`; `## Interface: 16001, 16002`, the one line in both, which `validate_project.py` holds exactly and `publish_release.py` reads as CurseForge's game versions 1.60.1 and 1.60.2.
+- **`AK.version` is not on the wire** and no module compares it: what two clients can do together follows from the protocols' own versions and tables, as before.
+
 ## Mount Hyjal, the second zone run (Claude, `claude/front-page`, 2026-12-22)
 
 The owner: "get started on Hyjal please". [The course](art/tracks/mount-hyjal.md). It is a zone run by the contract below, which holds for it unchanged; **no addon code was added for it.** Offline tests only; nothing of it is run in the client.

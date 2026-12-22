@@ -1,10 +1,11 @@
 # Publishes a version of Azeroth Kart when its tag is pushed (v1.0.1 and so on).
 #
 # The tag must match AK.version in Core.lua and both TOCs, and
-# docs/release/CHANGELOG.md must hold that version's notes. The job runs the
-# offline checks, builds the package with its compressed track pictures
-# (scripts/build_release.py, the same build as a local one), makes the GitHub
-# release with the ZIP, and uploads the ZIP to CurseForge.
+# docs/release/CHANGELOG.md must hold that version's notes. The job checks the
+# CurseForge setup, runs the offline checks, builds the package with its
+# compressed track pictures (scripts/build_release.py, the same build as a
+# local one), makes the GitHub release with the ZIP, and uploads the ZIP to
+# CurseForge. A push to main publishes nothing.
 #
 # CurseForge needs the repository secret CF_API_KEY (a CurseForge API token)
 # and the project's number: `## X-Curse-Project-ID:` in the TOCs, or the
@@ -80,6 +81,15 @@ jobs:
       - name: Check the tag, the version and the release notes
         id: version
         run: python scripts/publish_release.py check "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+
+      # Before the long build and before the GitHub release: a token, a project
+      # or a game version CurseForge does not take stops the job with nothing
+      # published in either place.
+      - name: Check CurseForge (uploads nothing)
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+        run: python scripts/publish_release.py curseforge-check
 
       - name: Offline checks
         run: |

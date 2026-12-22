@@ -183,7 +183,8 @@ for tocname in ('AzerothKart.toc','AzerothKart_Camelot.toc'):
  toc=ADDON/tocname
  if not toc.is_file(): errors.append(f'Missing {toc}') ; continue
  lines=toc.read_text('utf-8').splitlines()
- if '## Interface: 16001' not in lines: errors.append(f'{tocname}: unexpected interface')
+ # The live client, 1.60.1, and 1.60.2, which was on the test realm when 1.1.0 was prepared.
+ if '## Interface: 16001, 16002' not in lines: errors.append(f'{tocname}: unexpected interface')
  if '## SavedVariables: AzerothKartDB' not in lines: errors.append(f'{tocname}: missing SavedVariables')
  loads=[x.strip() for x in lines if x.strip() and not x.startswith('##')]
  if loads!=['Track.lua','MirageRaceway.lua','Circuit.lua','CapitalCities.lua','Dungeon.lua','LayeredTrack.lua','ScarletCrusade.lua','Battlegrounds.lua','ArathiGrass.lua','Zones.lua','Courses.lua','Physics.lua','Input.lua','Loop.lua','Performance.lua','Presentation.lua','Checkpoints.lua','Laps.lua','Race.lua','Highscores.lua','SoloRecords.lua','ScoreSync.lua','ScoreDiscovery.lua','ScoreSharing.lua','UI.lua','Menu.lua','RaceProtocol.lua','PeerSession.lua','ClockProtocol.lua','StartClock.lua','RaceStart.lua','LiveProtocol.lua','LiveRace.lua','RaceGrid.lua','NetworkProbe.lua','TransportProbe.lua','SessionTransport.lua','GroupProbe.lua','ScoreChannelProbe.lua','Throttle.lua','Telemetry.lua','Ghost.lua','RoomProtocol.lua','Room.lua','PartyRace.lua','GroupRace.lua','NetCheck.lua','MinimapButton.lua','Core.lua']:
