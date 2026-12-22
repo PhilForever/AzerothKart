@@ -76,6 +76,15 @@ def sprint_heights(d, g):
         c = max(0, min(cols - 1, int(x // grid)))
         r = max(0, min(rows - 1, int((height - y) // grid)))
         v = sv.heights[r * cols + c]
+        # A tunnel's mouth is a hole in the terrain (`tunnels`: how many
+        # texels of the survey one may be across): the nearest ground's.
+        for reach in range(1, d.get("tunnels", 0) + 1):
+            if v is not None:
+                break
+            ring = [(dr, dc) for dr in range(-reach, reach + 1) for dc in range(-reach, reach + 1)
+                    if max(abs(dr), abs(dc)) == reach and 0 <= r + dr < rows and 0 <= c + dc < cols]
+            v = next((sv.heights[(r + dr) * cols + c + dc] for dr, dc in ring
+                      if sv.heights[(r + dr) * cols + c + dc] is not None), None)
         assert v is not None, "the course runs over a hole in the terrain at (%.0f, %.0f)" % (x, y)
         return v
     line = g["centerline"]

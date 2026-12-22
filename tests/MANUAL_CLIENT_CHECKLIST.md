@@ -1,5 +1,16 @@
 # Manual client acceptance — F0/F1/F2/F5
 
+## Deferred Mount Hyjal check (proposed)
+
+**NOT RUN.** Fully restart the client after installing: `Assets/Tracks/MountHyjal/` is new (forty-two files). [What the course is](../docs/art/tracks/mount-hyjal.md). It is built as Felwood is: do the Felwood check below on it too (its seams, its trees over the karts, no fences, its board, a friend, another track afterwards), and look at what only it has:
+
+1. **The light:** the country changes along the road (night-blue foothills, green Scar, deep woods, ash, blue woods, open country, violet haze). Is the road easy to follow in the darkest of them, or is any too dark or too bright on your screen? A screenshot in each that is not right, and the last gate passed.
+2. **What stands over the road:** the tunnel's mouth (turn round at the start and drive under it), the rock arch after the third bridge, the World Tree's two roots after the fourth. Each is whole as you come to it, fades as the kart goes under, and comes back. Does any hide the road when you need to see it? Is there a wall where nothing stands, or a foot you drive through?
+3. **The four bridges,** the elven one over the slime after a long left turn above all: can it be taken at full speed by keeping to the road?
+4. **The run:** eight gates in order, *Hyjal Summit* the finish, before the raid's green door. How long does a clean run take (a test driver on the road's middle takes about 94 seconds), and is that the right length?
+5. **Lamps and fires** stop the kart; bushes, ferns and mushrooms do not.
+6. **Memory and frame time** with it selected and while racing, against Felwood: forty pictures, and trees as large.
+
 ## Deferred Felwood check (proposed)
 
 **NOT RUN.** Fully restart the client after installing: `Zones.lua` and `Assets/Tracks/Felwood/` are new (thirty-five files). [What the course is](../docs/art/tracks/felwood.md).

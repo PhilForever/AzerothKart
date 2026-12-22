@@ -16,7 +16,8 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 ADDON = ROOT / "addon" / "AzerothKart"
-FOLDERS = {"felwood": "Felwood"}
+FOLDERS = {"felwood": "Felwood", "mount_hyjal": "MountHyjal"}
+SPANS = {"mount_hyjal": (14, 15, 16)}             # the kinds that stand over the road: no trees
 ROAD = 52                                         # the road's half width
 
 
@@ -83,7 +84,8 @@ class ZonePictures(unittest.TestCase):
             for x, y, w, h, ox, oy in data["cells"]:
                 cell = alpha[y:y + h, x:x + w] > 40
                 self.assertTrue(cell.any(0)[[0, -1]].all() and cell.any(1)[[0, -1]].all(), "a cell fits its tree")
-                self.assertTrue(0.35 < cell.mean() < 0.95, "a crown fills most of its cell")
+                # a crown most of its cell, a bare tree or an arch a good part of it
+                self.assertTrue(0.15 < cell.mean() < 0.95, (zone, x, y, round(float(cell.mean()), 2)))
                 alpha[y:y + h, x:x + w] = 0
             self.assertEqual(int(alpha.max()), 0, "nothing is drawn outside the cells")
 
@@ -97,7 +99,9 @@ class ZonePictures(unittest.TestCase):
                 inner = solid[1:-1, :-2] & solid[1:-1, 2:] & solid[:-2, 1:-1] & solid[2:, 1:-1]
                 rows, cols = np.nonzero(solid[1:-1, 1:-1] & ~inner)
                 rims.append(np.stack([cols - ox + 0.5, oy - rows - 0.5], 1)[::3])
-            nearest = [from_road(data["line"], rims[kind - 1] + (x, y)).min() for kind, x, y in data["trees"]]
+            trees = [tree for tree in data["trees"] if tree[0] not in SPANS.get(zone, ())]
+            self.assertGreater(len(trees), 140, zone)
+            nearest = [from_road(data["line"], rims[kind - 1] + (x, y)).min() for kind, x, y in trees]
             self.assertGreater(min(nearest), ROAD + 3, zone)
             # and most of them reach over the verge a kart can drive on
             self.assertGreater(np.mean(np.array(nearest) < 112), 0.9, zone)

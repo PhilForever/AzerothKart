@@ -105,8 +105,13 @@ Menu.TRACKS = {
     {id="felwood", name="Felwood", cell="felwood", laps=1, gates=8,
         blurb="Up the corrupted wood's one road from Ashenvale's edge: by the Emerald Sanctuary and "
             .. "Jaedenar, over the Bloodvenom River and east to Timbermaw Hold.",
-        facts={"The longest road yet, south to north", "Two narrow bridges: line up early",
+        facts={"A long road, south to north", "Two narrow bridges: line up early",
             "Off the verge the woods are slow"}},
+    {id="mount_hyjal", name="Mount Hyjal", cell="mounthyjal", laps=1, gates=8,
+        blurb="Out of Winterspring's tunnel and up the whole mountain: by the Felblood Scar, Mourning's Rest "
+            .. "and Dae'gun, and under the World Tree to the raid entrance.",
+        facts={"The longest road of all, bottom to top", "Four narrow bridges: line up early",
+            "Drive under the World Tree's roots"}},
 }
 
 local WC3C = "Model: ITE project (wc3c), author unknown"
@@ -157,8 +162,8 @@ Menu.CREDITS = {
         .. "Meat Wagon and Glaive Thrower: Blizzard Entertainment (Warcraft III). Goblin Pod Racer: Blizzard "
         .. "Entertainment (World of Warcraft)."},
     {"Tracks", "Mirage Raceway's scenery is original. The cities, the Scarlet Monastery, the battlegrounds and "
-        .. "Felwood are painted from Blizzard Entertainment's Warcraft III art; the battlegrounds and Felwood "
-        .. "follow their World of Warcraft maps."},
+        .. "the Road to Hyjal are painted from Blizzard Entertainment's Warcraft III art; the battlegrounds and the "
+        .. "Road to Hyjal follow their World of Warcraft maps."},
     {"Everything else", "The drift and boost effects, the handling bars, the medals and the track pictures are "
         .. "made for Azeroth Kart. The dialogs, buttons, fonts and sounds are the WoW client's own."},
 }
@@ -207,6 +212,9 @@ Menu.PREVIEW_CELLS = {
         left=0, right=1, top=0, bottom=1, width=320, height=320},
     -- Felwood's: a 1024-square part of the road, its canopy over it.
     felwood={path="Interface\\AddOns\\AzerothKart\\Assets\\Tracks\\Felwood\\Preview.tga",
+        left=0, right=1, top=0, bottom=1, width=320, height=320},
+    -- Mount Hyjal's: the road under the World Tree's roots.
+    mounthyjal={path="Interface\\AddOns\\AzerothKart\\Assets\\Tracks\\MountHyjal\\Preview.tga",
         left=0, right=1, top=0, bottom=1, width=320, height=320},
 }
 
@@ -1039,7 +1047,7 @@ end
 -- The boards are chosen from the same track list as the track screen's.
 local THREE_LAP_RULE = "Fastest completed three-lap totals for the current rules"
 -- The board of a course whose times the score exchange does not carry yet
--- (SoloRecords.GetView's `unshared`): Felwood's.
+-- (SoloRecords.GetView's `unshared`): the Road to Hyjal's.
 Menu.UNSHARED_SCOPE = "Saved on this computer | Not shared with other players yet"
 local SPRINT_RULE = "Fastest completed sprints, one run each, for the current rules"
 local function buildHighscores()

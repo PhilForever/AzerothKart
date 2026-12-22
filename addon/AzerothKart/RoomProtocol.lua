@@ -28,7 +28,8 @@ for index = 1, #digits do values[digits:byte(index)] = index - 1 end
 -- keep the codes the two-player invitation gave them.
 local trackList = {"mirage_raceway", "stormwind_city", "ironforge_gp", "darnassus_canopy", "orgrimmar_canyon",
     "undercity_slime", "thunder_bluff_skyway", "scarlet_graveyard", "scarlet_library", "scarlet_armory",
-    "scarlet_cathedral", "warsong_gulch", "arathi_basin", "alterac_valley", "felwood"}
+    "scarlet_cathedral", "warsong_gulch", "arathi_basin", "alterac_valley", "felwood",
+    "mount_hyjal"}
 local kartList = {"basic", "goblin_mortar_trike", "steam_tank", "dwarven_biker", "dwarf_car", "orc_demolisher",
     "meat_wagon", "glaive_thrower", "gryphon_rider", "gyrocopter", "goblin_drag_car"}
 local trackCodes, trackIds, kartCodes, kartIds = {}, {}, {}, {}

@@ -283,7 +283,8 @@ assert(Courses.next("test_oval") == "mirage_raceway" and Courses.next("mirage_ra
     and Courses.next("scarlet_cathedral") == "warsong_gulch"
     and Courses.next("warsong_gulch") == "arathi_basin"
     and Courses.next("arathi_basin") == "alterac_valley" and Courses.next("alterac_valley") == "felwood"
-    and Courses.next("felwood") == "mirage_raceway", "the Track button cycles all ready tracks")
+    and Courses.next("felwood") == "mount_hyjal" and Courses.next("mount_hyjal") == "mirage_raceway",
+    "the Track button cycles all ready tracks")
 -- A course marked coming soon (Thunder Bluff was until it was built) is
 -- listed but neither available, built nor stepped to.
 local thunderCourse = Courses.get("thunder_bluff_skyway")

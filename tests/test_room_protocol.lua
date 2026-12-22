@@ -13,8 +13,8 @@ assert(P.VERSION == 1 and P.PREFIX == "AZKROOM1" and #P.PREFIX <= 16 and P.MAX_R
 for _, course in ipairs(Courses.LIST) do
     if not course.soon then assert(P.knowsTrack(course.id), course.id) end
 end
-assert(#P.TRACKS == 15 and P.TRACKS[1] == "mirage_raceway" and P.TRACKS[14] == "alterac_valley"
-    and P.TRACKS[15] == "felwood", "a new course takes the next code; none moves")
+assert(#P.TRACKS == 16 and P.TRACKS[1] == "mirage_raceway" and P.TRACKS[14] == "alterac_valley"
+    and P.TRACKS[15] == "felwood" and P.TRACKS[16] == "mount_hyjal", "a new course takes the next code; none moves")
 for _, id in ipairs(AK.RaceGrid.KART_IDS) do assert(P.knowsKart(id) and Physics.GetHandling(id), id) end
 assert(P.knowsKart("basic") and not P.knowsKart("no_such_kart") and not P.knowsTrack("test_oval"))
 assert(#P.KARTS <= 36 and #P.TRACKS < 36)
@@ -136,7 +136,7 @@ assert(P.encode({kind="X", room="AB12", round=0, reason="bored"}) == nil and P.e
 for _, payload in ipairs({"", "1HAB12", "2HAB12001010C310000" .. "00", "1hAB12001010C31000000", "1QAB1200",
     "1XAB1205", "1XAB12000", "1MAB1230Z9Y2" .. "2", "1MAB1230Z9YZ1", "1MAB1230Z9Y21" .. "05LT30" .. "0",
     "1MAB1230Z9Y22" .. "45LT30", "1MAB1230Z9Y22" .. "1ZZZZ30", "1MAB12321", "1HAB120" .. "4" .. "101" .. "0C" .. "3" .. "1" .. "0000" .. "00",
-    "1HAB1200" .. "G01" .. "0C" .. "3" .. "1" .. "0000" .. "00", "1HAB1200" .. "101" .. "0C" .. "3" .. "2" .. "0000" .. "00",
+    "1HAB1200" .. "Z01" .. "0C" .. "3" .. "1" .. "0000" .. "00", "1HAB1200" .. "101" .. "0C" .. "3" .. "2" .. "0000" .. "00",
     "1HAB1200" .. "101" .. "0C" .. "3" .. "2" .. "000000" .. "000000", "1HAB1200" .. "101" .. "0C" .. "3" .. "1" .. "0000" .. "08",
     "1SAB121" .. "2030C3" .. "0000" .. "2ZN" .. "2" .. "0A1B9", "1SAB121" .. "2030C3" .. "0000" .. "2ZN" .. "1" .. "0A1BZ",
     ("1"):rep(64)}) do

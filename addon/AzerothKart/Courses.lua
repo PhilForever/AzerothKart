@@ -122,6 +122,17 @@ Courses.LIST = {
         rough={label="Undergrowth",feedback="Slowing in the undergrowth"},
         dust={0.60,0.58,0.42}, ground={0.05,0.06,0.04},
         status="Felwood | Sprint to Timbermaw Hold | Full grip on the road and its verge; the woods are slow"},
+    -- Its second leg: Mount Hyjal's one road from the tunnel out of
+    -- Winterspring up to the raid's door (7680 x 4864, three units to the
+    -- yard), built and drawn as Felwood; the country changes along it, and
+    -- its canopy holds what stands over the road: a rock arch and two of the
+    -- World Tree's roots. Four bridges. Its times stay on the player's own
+    -- board too.
+    {id="mount_hyjal", name="Mount Hyjal", cup="hyjal", geometry="circuit", source="Zones", laps=1,
+        background=TRACKS .. "MountHyjal\\Background1.tga",
+        rough={label="Rough ground",feedback="Slowing on rough ground"},
+        dust={0.58,0.54,0.48}, ground={0.05,0.05,0.07},
+        status="Mount Hyjal | Sprint to the raid entrance | Full grip on the road and its verge; beyond is slow"},
 }
 
 -- A zone run's scenery, from its data (Zones.lua): `tiles`, its pictures

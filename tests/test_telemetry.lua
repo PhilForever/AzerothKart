@@ -191,7 +191,7 @@ for _, course in ipairs(Courses.LIST) do
                     and message.passed == race.laps.checkpoints.passed and message.status == race.status)
                 -- One step on from both: the wire's rounding does not grow.
                 -- A kart a hair off a wall's face can be rounded across it (the
-                -- wire's quarter unit, a packed grid's cell edge: Felwood's
+                -- wire's quarter unit, a packed grid's cell edge: a zone run's
                 -- undergrowth). Physics is never asked to continue such a
                 -- report (Ghost.lua, "drivable"), so it is not stepped here.
                 if state.surface ~= "wall" and not stands(track, unpacked) then
@@ -205,7 +205,7 @@ for _, course in ipairs(Courses.LIST) do
         end
     end
 end
-assert(courses == 15 and checked > 15 * 60, "every course driven: " .. checked .. " states checked")
+assert(courses == 16 and checked > 16 * 60, "every course driven: " .. checked .. " states checked")
 assert(walled <= 3, "the wire seldom rounds a kart across a wall's face: " .. walled)
 
 -- States the wire cannot carry are refused, never clipped into a wrong place.

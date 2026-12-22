@@ -23,7 +23,9 @@ zone's own road, surveyed from the owner's client at three units to the yard
   Preview.tga, painted by zone_paint.py from the same geometry.
 
 Standard library only for the outputs. PyPy (3.9 or later) runs it some six
-times faster than CPython, to the same bytes.
+times faster than CPython, to the same bytes. Each picture painted side by
+side takes a copy of all that is laid out: some 4 GB a job (`--course` lays
+out every zone but keeps only that one's sprites).
 """
 import argparse
 from pathlib import Path
@@ -75,8 +77,13 @@ def main():
     parser.add_argument("--course", help="paint only this course id (the geometry is always complete)")
     parser.add_argument("--jobs", type=int, default=1, help="pictures painted side by side")
     args = parser.parse_args()
-    caches = {d["id"]: {} for d in Z.ZONES}                  # each course's sprites, for its painter
-    courses = [zone_paint.geometry(d, args.wc3, caches[d["id"]]) for d in Z.ZONES]
+    painted = [] if args.geometry_only else [d["id"] for d in Z.ZONES if args.course in (None, d["id"])]
+    caches, courses = {}, []
+    for d in Z.ZONES:
+        cache = {}
+        courses.append(zone_paint.geometry(d, args.wc3, cache))
+        if d["id"] in painted:
+            caches[d["id"]] = cache                          # its sprites (hundreds of MB), for its painter
     for g in courses:
         report = validate(g)
         print("VALID: %s gates %s" % (g["id"], len(report["passed"])), flush=True)
@@ -89,12 +96,10 @@ def main():
     else:
         LUA_OUTPUT.write_bytes(text.encode("utf-8"))
         print(f"WROTE: {relative}; {len(text)} bytes", flush=True)
-    if args.geometry_only:
-        return
     for d, g in zip(Z.ZONES, courses):
-        if args.course and d["id"] != args.course:
-            continue
-        zone_paint.build(args.wc3, d, g, caches[d["id"]], check=args.check, preview=args.preview, jobs=args.jobs)
+        if d["id"] in painted:
+            zone_paint.build(args.wc3, d, g, caches.pop(d["id"]), check=args.check, preview=args.preview,
+                             jobs=args.jobs)
 
 
 if __name__ == "__main__":

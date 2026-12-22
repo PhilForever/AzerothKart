@@ -366,7 +366,7 @@ withMock({schemaVersion=1, custom={keep=true}}, function(env, UI, Menu, AK)
         GetView=function(id)
             reads = reads + 1; requested[#requested + 1] = id
             return {scope="local", publication="Global publishing pending", writable=true,
-                unshared=id == "felwood",
+                unshared=id == "felwood" or id == "mount_hyjal",
                 rows=rows, trackId=id, lastResult={message="Saved on this computer."}}
         end,
         FormatTime=function(ticks) return "T" .. ticks end,
@@ -406,8 +406,11 @@ withMock({schemaVersion=1, custom={keep=true}}, function(env, UI, Menu, AK)
         and Menu.view.highscoreScope.text == "Saved on this computer | Not shared with other players yet"
         and Menu.view.highscoreScope.text == Menu.UNSHARED_SCOPE and Menu.view.highscoreRows[1].name.text == "Pipe||Name",
         "an unshared course's board is the saved one, and says so")
+    click(Menu.TrackRow("mount_hyjal"))
+    assert(requested[#requested] == "mount_hyjal" and Menu.view.highscoreTitle.text == "Mount Hyjal"
+        and Menu.view.highscoreScope.text == Menu.UNSHARED_SCOPE, "and so does the other of its cup")
     click(Menu.view.boardList.tabs.capital); click(Menu.TrackRow("stormwind_city"))
-    assert(Menu.view.highscoreScope.text == "Local cache | Global publishing pending", "and only that course's")
+    assert(Menu.view.highscoreScope.text == "Local cache | Global publishing pending", "and only those courses'")
     click(find(env, Menu.screens.highscores, "Back")); click(Menu.view.homeButtons[6])
     assert(Menu.screen == "highscores" and requested[#requested] == selected and Menu.highscorePage == 1,
         "reopening uses the current driving track without changing it")
@@ -884,6 +887,9 @@ withMock({schemaVersion=1, preferences={version=1, kart="gyrocopter", track="mir
     assert(UI.trackId == "felwood" and AzerothKartDB.preferences.track == "felwood",
         "and on to Felwood's zone run")
     click(UI.trackButton)
+    assert(UI.trackId == "mount_hyjal" and AzerothKartDB.preferences.track == "mount_hyjal",
+        "and on to Mount Hyjal's")
+    click(UI.trackButton)
     assert(UI.trackId == "mirage_raceway" and AzerothKartDB.preferences.track == "mirage_raceway",
         "switching back is remembered too")
 end, function(env, AK)
@@ -962,8 +968,8 @@ withMock(nil, function(env, UI, Menu, AK)
     end
     UI.Toggle(); click(Menu.view.homeButtons[1])
     local before = counts(env)
-    local row = Menu.TrackRow("felwood")
-    local cell = #Menu.TRACKS - 1                                         -- Felwood is listed last
+    local row = Menu.TrackRow("mount_hyjal")
+    local cell = #Menu.TRACKS - 1                                         -- Mount Hyjal is listed last
     local c, r = cell % Menu.TRACK_THUMBS.columns, math.floor(cell / Menu.TRACK_THUMBS.columns)
     assert(row.thumb.texturePath == Menu.TRACK_THUMBS.path and row.thumb.texCoords[1] == c / 8
         and row.thumb.texCoords[3] == r / 8 and row.detail.text == "Sprint | 8 gates",
@@ -1408,11 +1414,12 @@ withMock(nil, function(env, UI, Menu)
     Menu.Show("multiplayer")
     for _,id in ipairs({"stormwind_city","ironforge_gp","darnassus_canopy",
         "orgrimmar_canyon","thunder_bluff_skyway","undercity_slime","scarlet_graveyard",
-        "scarlet_library","scarlet_armory","scarlet_cathedral","warsong_gulch","arathi_basin","alterac_valley","felwood","mirage_raceway"}) do
+        "scarlet_library","scarlet_armory","scarlet_cathedral","warsong_gulch","arathi_basin","alterac_valley","felwood","mount_hyjal","mirage_raceway"}) do
         click(view.lobbyTrackChoice)
         assert(Menu.lobbyTrackId == id and UI.trackId == track,
             "host chooser cycles every finished course without changing local geometry: " .. id)
-        assert(view.lobbyTrack.text:find((id:find("^scarlet_") or id=="alterac_valley" or id=="felwood") and "Sprint: 1 run" or "Laps: 3",1,true),
+        local sprint = id:find("^scarlet_") or id=="alterac_valley" or id=="felwood" or id=="mount_hyjal"
+        assert(view.lobbyTrack.text:find(sprint and "Sprint: 1 run" or "Laps: 3",1,true),
             "host choices display the selected race rules: " .. id)
     end
     view.peerName:SetText("  Flaturlative Breeze  "); view.sessionCode:SetText("AKT902")
@@ -1870,7 +1877,7 @@ withMock(nil, function(env, UI, Menu, AK)
         and ready("scarlet_cathedral") and Menu.TrackRow("scarlet_cathedral").detail.text == "Sprint | 4 gates",
         "the cup lists its four sprints, none of them coming soon")
     local rows = Menu.trackRows()
-    local last = #rows - 2                          -- before the Road to Hyjal's heading and Felwood
+    local last = #rows - 3                          -- before the Road to Hyjal's heading and its two
     assert(rows[last - 8].heading == "Scarlet Crusade Cup" and rows[last - 7].track.id == "scarlet_graveyard"
         and rows[last - 6].track.id == "scarlet_library" and rows[last - 5].track.id == "scarlet_armory"
         and rows[last - 4].track.id == "scarlet_cathedral", "the third cup's heading, then its four sprints")
@@ -1884,15 +1891,24 @@ withMock(nil, function(env, UI, Menu, AK)
     local alteracCourse = AK.Courses.get("alterac_valley")
     assert(rows[last].track.id == "alterac_valley" and not alteracCourse.soon and ready("alterac_valley"),
         "then the playable Alterac Valley")
-    -- The Road to Hyjal: its heading, then Felwood, a zone run.
-    assert(rows[#rows - 1].heading == "Road to Hyjal" and rows[#rows].track.id == "felwood" and ready("felwood")
+    -- The Road to Hyjal: its heading, then Felwood and Mount Hyjal, zone runs.
+    assert(rows[#rows - 2].heading == "Road to Hyjal" and rows[#rows - 1].track.id == "felwood" and ready("felwood")
         and Menu.TrackRow("felwood").detail.text == "Sprint | 8 gates", "the fifth cup lists Felwood as a ready sprint")
-    local warsong, arathi, alterac, felwood
+    assert(rows[#rows].track.id == "mount_hyjal" and ready("mount_hyjal")
+        and Menu.TrackRow("mount_hyjal").detail.text == "Sprint | 8 gates", "then Mount Hyjal, another")
+    local warsong, arathi, alterac, felwood, hyjal
     for _,track in ipairs(Menu.TRACKS) do
         if track.id == "warsong_gulch" then warsong = track elseif track.id == "arathi_basin" then arathi = track
-        elseif track.id == "alterac_valley" then alterac = track elseif track.id == "felwood" then felwood = track end
+        elseif track.id == "alterac_valley" then alterac = track elseif track.id == "felwood" then felwood = track
+        elseif track.id == "mount_hyjal" then hyjal = track end
     end
-    assert(felwood and Menu.TRACKS[#Menu.TRACKS] == felwood and #felwood.facts == 3
+    assert(hyjal and Menu.TRACKS[#Menu.TRACKS] == hyjal and #hyjal.facts == 3
+        and hyjal.blurb:find("Winterspring", 1, true) and hyjal.blurb:find("Dae'gun", 1, true)
+        and hyjal.blurb:find("raid entrance", 1, true)
+        and Menu.PREVIEW_CELLS[hyjal.cell].path:find("MountHyjal\\Preview.tga", 1, true)
+        and Menu.PREVIEW_CELLS[hyjal.cell].width == 320 and Menu.PREVIEW_CELLS[hyjal.cell].height == 320,
+        "Mount Hyjal's copy and its preview of the road under the World Tree")
+    assert(felwood and Menu.TRACKS[#Menu.TRACKS - 1] == felwood and #felwood.facts == 3
         and felwood.blurb:find("Emerald Sanctuary", 1, true) and felwood.blurb:find("Jaedenar", 1, true)
         and felwood.blurb:find("Timbermaw Hold", 1, true)
         and Menu.PREVIEW_CELLS[felwood.cell].path:find("Felwood\\Preview.tga", 1, true)
@@ -1902,13 +1918,13 @@ withMock(nil, function(env, UI, Menu, AK)
         and Menu.PREVIEW_CELLS[warsong.cell].path:find("WarsongGulch\\Preview.tga", 1, true)
         and Menu.PREVIEW_CELLS[warsong.cell].width == 160 and Menu.PREVIEW_CELLS[warsong.cell].height == 320,
         "Warsong's copy and its twice-as-tall preview")
-    assert(alterac and Menu.TRACKS[#Menu.TRACKS - 1] == alterac and #alterac.facts == 3
+    assert(alterac and Menu.TRACKS[#Menu.TRACKS - 2] == alterac and #alterac.facts == 3
         and alterac.blurb:find("Frostwolf", 1, true) and alterac.blurb:find("Field of Strife", 1, true)
         and alterac.blurb:find("Dun Baldar", 1, true)
         and Menu.PREVIEW_CELLS[alterac.cell].path:find("AlteracValley\\Preview.tga", 1, true)
         and Menu.PREVIEW_CELLS[alterac.cell].width == 320 and Menu.PREVIEW_CELLS[alterac.cell].height == 320,
         "Alterac Valley's copy and its square preview of the Field of Strife")
-    assert(arathi and Menu.TRACKS[#Menu.TRACKS - 2] == arathi and #arathi.facts == 3
+    assert(arathi and Menu.TRACKS[#Menu.TRACKS - 3] == arathi and #arathi.facts == 3
         and arathi.blurb:find("Gold Mine", 1, true) and arathi.blurb:find("Lumber Mill", 1, true)
         and Menu.PREVIEW_CELLS[arathi.cell].path:find("ArathiBasin\\Preview.tga", 1, true)
         and Menu.PREVIEW_CELLS[arathi.cell].width == 320 and Menu.PREVIEW_CELLS[arathi.cell].height == 320,
@@ -1930,12 +1946,14 @@ withMock(nil, function(env, UI, Menu, AK)
         and UI.tilesLoaded==alteracCourse.tiles and type(UI.track.iceAt)=="function"
         and Menu.view.trackPreview.width == Menu.PREVIEW_SIZE and Menu.view.trackPreview.height == Menu.PREVIEW_SIZE,
         "selecting Alterac loads the open sprint, its tile set and ice query")
-    local felwoodCourse = AK.Courses.get("felwood")
-    click(Menu.TrackRow("felwood"))
-    assert(UI.trackId == "felwood" and Menu.previewReady and UI.track.open and UI.track.laps==1
-        and UI.tilesLoaded==felwoodCourse.tiles and UI.canopy==felwoodCourse.canopy and UI.track.iceAt==nil
-        and Menu.view.trackPreview.width == Menu.PREVIEW_SIZE and Menu.view.trackPreview.height == Menu.PREVIEW_SIZE,
-        "selecting Felwood loads the zone run, its pictures and its canopy, no ice, and shows its preview")
+    for _,zone in ipairs({"felwood", "mount_hyjal"}) do
+        local zoneCourse = AK.Courses.get(zone)
+        click(Menu.TrackRow(zone))
+        assert(UI.trackId == zone and Menu.previewReady and UI.track.open and UI.track.laps==1
+            and UI.tilesLoaded==zoneCourse.tiles and UI.canopy==zoneCourse.canopy and UI.track.iceAt==nil
+            and Menu.view.trackPreview.width == Menu.PREVIEW_SIZE and Menu.view.trackPreview.height == Menu.PREVIEW_SIZE,
+            "selecting " .. zone .. " loads the zone run, its pictures and its canopy, no ice, and shows its preview")
+    end
     click(Menu.TrackRow("warsong_gulch"))
     assert(UI.trackId == "warsong_gulch" and Menu.previewReady and UI.track.layered
         and Menu.view.trackPreview.width == Menu.PREVIEW_SIZE / 2 and Menu.view.trackPreview.height == Menu.PREVIEW_SIZE,

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Mount Hyjal, the second zone run (2026-12-22, `claude/front-page`)
+The owner: "Maybe a Mt hyjal run juSt following the path? Ending at the raid entrance bottom>top"; then "get started on Hyjal please". ([the course](docs/art/tracks/mount-hyjal.md))
+- **The Road to Hyjal's second course,** and the longest there is: one run of 19,744 units along Mount Hyjal's one road at its real length, from the tunnel out of Winterspring to the door of the Hyjal Summit raid; eight gates, four bridges. In `Zones.lua` beside Felwood; `Assets/Tracks/MountHyjal/` (forty pictures, the canopy's and a preview); a sixteenth cell in `TrackThumbs.tga`. No addon code was added for it.
+- **The country changes along the road:** eight stretches, each with its own trees, plants and light, from night-blue foothills by the green Felblood Scar and the ash of Mourning's Rest to the violet haze under the World Tree.
+- **Things over the road:** the tunnel's mouth, a rock arch and two of the World Tree's roots are in the canopy, above the karts, and fade over the player's as the crowns do.
+- **Measured from his client:** `scripts/hyjal_survey.json` (map `kalimdor`): ground, heights and water over 7680 × 4864 units and 5,647 placements; numbers only.
+- **Generators:** `zone_paint.py`: stretches and moods, spans, the client's lamps and fires with their flames, slime that shines, wisps, undergrowth by stretch, a canopy sheet packed tighter where rows would not fit 2048. `wc3render.py` draws Reforged's remade models (`_de`): their large textures read from a smaller stored copy, what lies under the ground left out. `city_meshes.py`: a risen root and the raid's door. All off unless a layout asks; every other course's files are unchanged.
+- **Fixed in the generator on the way:** two neighbouring groups of pictures could lie over one another by a strip (`cover`); the tests refused it. Felwood's do not.
+- **Scores and multiplayer:** as Felwood: its times stay on the player's own board, and its codes (`G`, the sixteenth track) are appended.
+- **Menus and readme:** the track, its preview and copy; Felwood's no longer says it is the longest road; the credits name the Road to Hyjal.
+- **Tests:** `test_hyjal` (new) with what every zone run is asked in `tests/zone_checks.lua`, which `test_felwood` now uses too; `test_ui` drives both and under each arch; the catalogue's counts. Not installed; nothing of it run in the client.
+
 ## Unreleased — Felwood, the first zone run (2026-12-22, `claude/front-page`)
 The owner: "Alright, lets make some maps. Start with Felwood. Bottom to top." Shown a first version at one unit to the yard: "Nah, felwood road should be long. Trees big. It's literally the deep dark woods and the road through is long". ([the course](docs/art/tracks/felwood.md))
 - **A fifth cup, Road to Hyjal, and its first course:** Felwood, one run of 15,968 units up the zone's own road at its real length, from the Ashenvale border to Timbermaw Hold: near twice Alterac Valley's, eight gates, two bridges over brooks, no fences, no ice. `Zones.lua` (new, generated), `Assets/Tracks/Felwood/` (thirty-two pictures of the ground a camera can show, the great trees' picture and a preview) and a fifteenth cell in `TrackThumbs.tga`.

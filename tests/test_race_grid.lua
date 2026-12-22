@@ -212,7 +212,7 @@ do
         assert(track.spawn().x==original.x and track.spawn().y==original.y)
       end
     end
-    assert(ready==15,"all fifteen courses, including Felwood, Alterac, Arathi, four Scarlet sprints and Warsong, but no development fixture, were checked")
+    assert(ready==16,"all sixteen courses, including Mount Hyjal, Felwood, Alterac, Arathi, four Scarlet sprints and Warsong, but no development fixture, were checked")
     local bad={width=10,height=10,spawn=function() return {x=5,y=5,heading=0} end,
         isDrivable=function() return true end}
     assert(G.pose(bad,"host")==nil)
@@ -224,4 +224,4 @@ do
 end
 assert(G.view({})==nil and not G.update({},0,accept) and not G.receive({},0,"")
     and not G.stop({},0,"left"))
-print("RaceGrid: strict 12-byte profiles, bounded agreement/retries/reentry and fifteen-course two-peer grids PASS")
+print("RaceGrid: strict 12-byte profiles, bounded agreement/retries/reentry and sixteen-course two-peer grids PASS")

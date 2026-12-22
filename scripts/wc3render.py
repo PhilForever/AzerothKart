@@ -64,15 +64,20 @@ def _alpha_block(block, offset):
     return [table[(bits >> (3 * i)) & 7] for i in range(16)]
 
 
-def read_dds(data):
-    """(width, height, texels) with texels as (r, g, b, a) floats, top row first."""
+def read_dds(data, limit=None):
+    """(width, height, texels) with texels as (r, g, b, a) floats, top row
+    first: the texture's own size, or with `limit` its largest stored copy
+    (mipmap) of at most that many texels a side."""
     assert data[:4] == b"DDS ", "not a DDS texture"
     height, width = struct.unpack_from("<II", data, 12)
     fourcc = data[84:88]
     step = {b"DXT1": 8, b"DXT3": 16, b"DXT5": 16}.get(fourcc)
     assert step, f"unsupported DDS format {fourcc!r}"
+    offset, copies = 128, struct.unpack_from("<I", data, 28)[0]
+    while limit and max(width, height) > limit and copies > 1:
+        offset += (width + 3) // 4 * ((height + 3) // 4) * step
+        width, height, copies = max(1, width // 2), max(1, height // 2), copies - 1
     texels = [None] * (width * height)
-    offset = 128
     for by in range(0, height, 4):
         for bx in range(0, width, 4):
             if fourcc == b"DXT1":
@@ -218,23 +223,26 @@ def texture_path(root, mod, name):
 _TEXTURES = {}
 
 
-def forget_textures():
-    """Drop the decoded textures. Reforged's are large (hundreds of MB each
-    once decoded); a build drawing many of them keeps one model's at a time.
-    Decoding is deterministic, so a texture decoded again is the same."""
-    _TEXTURES.clear()
+def forget_textures(keep=0):
+    """Drop the decoded textures, but for the `keep` used last. Reforged's are
+    large (hundreds of MB each once decoded); a build drawing many of them
+    keeps one model's at a time. Decoding is deterministic, so a texture
+    decoded again is the same."""
+    for key in list(_TEXTURES)[:max(0, len(_TEXTURES) - keep)]:
+        del _TEXTURES[key]
 
 
 def archive_file(root, path):
     return root.joinpath(*path.replace(":", "/").split("/"))
 
 
-def load(root, path, team=(0.0, 0.26, 1.0), replaceables=None):
+def load(root, path, team=(0.0, 0.26, 1.0), replaceables=None, limit=None):
     """(model, samplers, team) for an extracted model; `path` is its archive path.
 
     `replaceables` maps Warcraft III replaceable texture ids to the archive
     path a tileset gives them (11: its cliff texture, which bridges wear;
-    31: its tree texture). Team color (1) is the flat `team` color."""
+    31: its tree texture). Team color (1) is the flat `team` color.
+    `limit`: read each texture at most this many texels a side (read_dds)."""
     mod = path.rsplit(":", 1)[0] if ":" in path else "war3.w3mod"
     model = read_model(archive_file(root, path).read_bytes())
     samplers = {}
@@ -254,9 +262,9 @@ def load(root, path, team=(0.0, 0.26, 1.0), replaceables=None):
         if found is None or not found.is_file():
             continue
         model.setdefault("texture_files", []).append(found.relative_to(root).as_posix())
-        if found not in _TEXTURES:
-            _TEXTURES[found] = read_dds(found.read_bytes())
-        samplers[index] = kart.sampler(_TEXTURES[found], entry["flags"] & 1, entry["flags"] & 2)
+        texture = _TEXTURES.pop((found, limit), None) or read_dds(found.read_bytes(), limit)
+        _TEXTURES[found, limit] = texture                 # the last used, last
+        samplers[index] = kart.sampler(texture, entry["flags"] & 1, entry["flags"] & 2)
     return model, samplers, team
 
 
@@ -422,10 +430,12 @@ def recolored(color, recolor):
     return color
 
 
-def plan_mask(triangles):
+def plan_mask(triangles, floor_=None, below=None):
     """The model's top-down silhouette: every triangle dropped to the ground,
     one sample per world unit. (left, bottom, width, height, rows) with rows a
-    bytes object, row 0 at the north edge; left/bottom relative to the origin."""
+    bytes object, row 0 at the north edge; left/bottom relative to the origin.
+    `floor_`: only what stands above this height; `below`: only what of it is
+    lower than this (an arch's feet without the arch)."""
     x0, x1, y0, y1, _, _ = bounds(triangles)
     left, bottom = int(floor(x0)) - 1, int(floor(y0)) - 1
     width, height = int(floor(x1)) - left + 2, int(floor(y1)) - bottom + 2
@@ -435,12 +445,21 @@ def plan_mask(triangles):
     def mark(i, w0, w1, w2):
         mask[i] = 1
     for pts, normals, uvs, material in triangles:
-        kart.rasterize([(p[0] - left, top - p[1]) for p in pts], width, height, mark)
+        marker = mark
+        if floor_ is not None or below is not None:
+            low, high = -1e30 if floor_ is None else floor_, 1e30 if below is None else below
+            if max(p[2] for p in pts) < low or min(p[2] for p in pts) > high:
+                continue
+
+            def marker(i, w0, w1, w2, pts=pts, low=low, high=high):
+                if low <= w0 * pts[0][2] + w1 * pts[1][2] + w2 * pts[2][2] <= high:
+                    mask[i] = 1
+        kart.rasterize([(p[0] - left, top - p[1]) for p in pts], width, height, marker)
     return left, bottom, width, height, bytes(mask)
 
 
 def render(loaded, triangles, ss=SUPERSAMPLE, shadow=True, lean=LEAN, tint=(1.0, 1.0, 1.0), recolor=None,
-           stone=None, alpha_shadow=False):
+           stone=None, alpha_shadow=False, floor_=None, plan_below=None):
     """Sprite rows (top first, straight RGBA 0-255) plus the texel (ox, oy)
     where the model origin's ground point falls, counted from the top-left.
 
@@ -451,12 +470,18 @@ def render(loaded, triangles, ss=SUPERSAMPLE, shadow=True, lean=LEAN, tint=(1.0,
     brightens the lit greyish texels a recolor leaves alone, as gain * c +
     offset: a dark model's stone made pale, its detail kept, its recoloured
     roofs untouched. `alpha_shadow` casts the shadow only where the texture
-    is drawn (a palm's leaf cards cut out, not their square planes). The
-    result also carries
+    is drawn (a palm's leaf cards cut out, not their square planes).
+    `floor_`: the ground, as a height: nothing under it is drawn or casts a
+    shadow (Reforged's buildings and trees reach far down into the terrain).
+    `plan_below`: the plan is of what stands lower than this only.
+    The result also carries
     `body`, the model's own coverage (0-255) per sprite texel without its
     shadow, and `plan`, its top-down silhouette (plan_mask)."""
     model, samplers, team = loaded
     x0, x1, y0, y1, z0, z1 = bounds(triangles)
+    if floor_ is not None:
+        triangles = [t for t in triangles if max(p[2] for p in t[0]) >= floor_]
+        z0 = max(z0, floor_)
     sx, sy = kart.SHADOW_VECTOR
     lo_x = min(x0, x0 + z1 * sx) - 2.0
     hi_x = max(x1, x1 + z1 * sx) + 2.0
@@ -474,7 +499,9 @@ def render(loaded, triangles, ss=SUPERSAMPLE, shadow=True, lean=LEAN, tint=(1.0,
         for pts, normals, uvs, material in triangles:
             layers = model["materials"][material]
 
-            def cut_mark(i, w0, w1, w2, uvs=uvs, layers=layers):
+            def cut_mark(i, w0, w1, w2, uvs=uvs, layers=layers, pts=pts):
+                if floor_ is not None and w0 * pts[0][2] + w1 * pts[1][2] + w2 * pts[2][2] < floor_:
+                    return
                 u = w0 * uvs[0][0] + w1 * uvs[1][0] + w2 * uvs[2][0]
                 v = w0 * uvs[0][1] + w1 * uvs[1][1] + w2 * uvs[2][1]
                 if layer_color(model, samplers, team, layers, u, v) is not None:
@@ -482,7 +509,8 @@ def render(loaded, triangles, ss=SUPERSAMPLE, shadow=True, lean=LEAN, tint=(1.0,
             kart.rasterize([to_samples(p[0] + p[2] * sx, p[1] + p[2] * sy) for p in pts], columns, rows, cut_mark)
     elif shadow:
         def mark(i, w0, w1, w2):
-            shade[i] = 1
+            if floor_ is None or w0 * pts[0][2] + w1 * pts[1][2] + w2 * pts[2][2] >= floor_:
+                shade[i] = 1
         for pts, normals, uvs, material in triangles:
             kart.rasterize([to_samples(p[0] + p[2] * sx, p[1] + p[2] * sy) for p in pts], columns, rows, mark)
     depth = [-1e30] * (columns * rows)
@@ -494,6 +522,8 @@ def render(loaded, triangles, ss=SUPERSAMPLE, shadow=True, lean=LEAN, tint=(1.0,
         def fragment(i, w0, w1, w2):
             z = w0 * zs[0] + w1 * zs[1] + w2 * zs[2]
             if z <= depth[i]:
+                return
+            if floor_ is not None and w0 * pts[0][2] + w1 * pts[1][2] + w2 * pts[2][2] < floor_:
                 return
             u = w0 * uvs[0][0] + w1 * uvs[1][0] + w2 * uvs[2][0]
             v = w0 * uvs[0][1] + w1 * uvs[1][1] + w2 * uvs[2][1]
@@ -560,4 +590,4 @@ def render(loaded, triangles, ss=SUPERSAMPLE, shadow=True, lean=LEAN, tint=(1.0,
     # (ox, oy): the model origin in texel-edge units from the top-left corner.
     return {"pixels": pixels, "width": width, "height": height, "ox": -left, "oy": bottom + height,
             "bounds": (x0, x1, y0, y1, z0, z1), "footprint": footprint(triangles),
-            "body": [[px[3] for px in row] for row in body], "plan": plan_mask(triangles)}
+            "body": [[px[3] for px in row] for row in body], "plan": plan_mask(triangles, floor_, plan_below)}

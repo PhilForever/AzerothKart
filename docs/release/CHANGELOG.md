@@ -6,7 +6,10 @@ is the development log behind it.
 
 ## Unreleased
 
-- A new track in a new cup, Road to Hyjal: **Felwood**, the longest road yet: one run through the deep, dark woods from the Ashenvale border to Timbermaw Hold, under great trees and over two bridges. Its times stay on your own board for now, and everyone in a race on it needs this version.
+- Two new tracks in a new cup, Road to Hyjal, each one long run up a whole zone:
+  - **Felwood**: through the deep, dark woods from the Ashenvale border to Timbermaw Hold, under great trees and over two bridges.
+  - **Mount Hyjal**, the longest road of all: out of Winterspring's tunnel, over the slime of the Felblood Scar, through Mourning's Rest and Dae'gun, and under the World Tree's roots to the raid entrance.
+  - Times on both stay on your own board for now, and everyone in a race on them needs this version.
 - A minimap button: click to open Azeroth Kart, right-click for Settings, drag it round the minimap. Turn it off in Settings.
 - An icon in the AddOn list: the same brass kart.
 

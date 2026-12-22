@@ -1021,7 +1021,9 @@ def paint_circuit_water(pic, d, sv, street, light):
     """The rivers and pools, outside the street: shallow to deep by the
     measured depth (evened, spec["smooth"] passes: the client's water ends
     on its terrain cells' edges), a slow swell of light over them, pale where
-    they meet the bank."""
+    they meet the bank. A zone's `pools` ({"box", "shallow", "deep", "bank"})
+    are water of another colour inside their boxes. Returns, per texel, 0 on
+    dry ground, 1 in the water, and 2 on in the pools, in their order."""
     if sv.water is None:
         return bytearray(pic.w * pic.h)
     spec = d["water"]
@@ -1029,6 +1031,8 @@ def paint_circuit_water(pic, d, sv, street, light):
     depths = even(sv.water, cols, sv.rows, spec.get("smooth", 0))
     shallow, deep, bank = spec["shallow"], spec["deep"], spec["bank"]
     swell, glint = _Noise(26, 811), _Noise(5, 813)
+    pools = spec.get("pools", ())
+    waters = [(shallow, deep, bank)] + [(p["shallow"], p["deep"], p["bank"]) for p in pools]
     wet = bytearray(w * h)
     for sr in range(sv.rows):
         for sc in range(cols):
@@ -1039,6 +1043,13 @@ def paint_circuit_water(pic, d, sv, street, light):
                         near = True
             if not near:
                 continue
+            kind = 0
+            for k, p in enumerate(pools, 1):
+                x0, y0, x1, y1 = p["box"]
+                if x0 <= sc * gs < x1 and y0 <= h - sr * gs - gs < y1:
+                    kind = k
+                    break
+            shallow, deep, bank = waters[kind]
             for row in range(sr * gs, sr * gs + gs):
                 y = h - 1 - row
                 base = row * w
@@ -1049,7 +1060,7 @@ def paint_circuit_water(pic, d, sv, street, light):
                     depth = _bilinear(depths, cols, sv.rows, gs, x, row)
                     if depth < spec["shore"]:
                         continue
-                    wet[i] = 1
+                    wet[i] = 1 + kind
                     t = min(1.0, depth / spec["full"])
                     r = shallow[0] + (deep[0] - shallow[0]) * t
                     g_ = shallow[1] + (deep[1] - shallow[1]) * t

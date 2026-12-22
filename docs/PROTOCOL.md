@@ -12,7 +12,8 @@ Felwood, 2026-12-22 (after 1.0.0): the invitation's track code `F` and the
 party room's fifteenth track, both appended; no other code moves and no
 message changes shape. A 1.0.0 client refuses both (`invalid_invite`,
 `invalid_course`: measured with its own files) and reads every other course's
-as before. The score wire is unchanged and does not carry Felwood
+as before. Mount Hyjal, the same day: the code `G` and the sixteenth track, on
+the same terms. The score wire is unchanged and carries neither
 ([why](AUTOMATIC_SCORES.md#implementation)).
 
 **Current branch:** a bounded, explicitly armed two-client **WHISPER_LOGGED** experiment, using `C_ChatInfo.SendAddonMessageLogged` and `CHAT_MSG_ADDON_LOGGED` with native channel argument `WHISPER`. CSV evidence uses channel `WHISPER_LOGGED`, keeping it distinct from unlogged traffic; there is no ordinary-whisper or unlogged fallback. [AKT722](evidence/2026-10-21-akt722-network-window.md) completed one 0.5 DATA/s, 16-byte, 120-second window with both sides reporting `window_complete`: 59 accepted DATA/unique receipts/accepted ACKs/matched ACKs, zero observed rejection/duplicate/reorder/timeout/late/outstanding/throttle/error counters, and numeric `0` prefix/send returns on both peers. One terminal opportunity was unattempted at the local window boundary, not network loss. Listener bitmaps show 1–59 followed by an absent 60; owner map portions are obscured, limiting independent position transcription. Exact client builds/interfaces, location and UTC time were not provided. The later budget and reload/fresh-session samples are recorded below. The probe implements no rooms, invites or kart replication. See [ADR 0012](adr/0012-forever-logged-transport.md), [the manual sequence](../tests/MANUAL_NETWORK_CHECKLIST.md) and [client API evidence](CLIENT_API.md#transport-probe-api-contract-source-evidence-not-a-live-pass).

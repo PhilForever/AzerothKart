@@ -19,7 +19,7 @@ The first version drew the zone at one unit to the yard, in two pictures: a run 
 | "felwood road should be long" | Three units to the yard, as the battlegrounds: the road is as long as it is in the game, **15,968 units**. A test driver that keeps to the road's middle takes **about 78 seconds** (Alterac Valley's run, 8,232 units: 38). |
 | "Trees big" | Great trees some 230 units across (the road is 104 wide, the race window shows 533 × 320) down both sides of the road, 208 of them, their crowns over its verge, and the woods packed behind them. |
 | "the deep dark woods" | The light falls off a kart length from the road; the road is flecked by it and barred by the trees' shadows; mushrooms glow under the trunks. |
-| A cup of such runs (his Hyjal idea) | A fifth cup, **Road to Hyjal**, with Felwood its first course. Mount Hyjal is next. The cup's name is a proposal: his to change. |
+| A cup of such runs (his Hyjal idea) | A fifth cup, **Road to Hyjal**, with Felwood its first course and [Mount Hyjal](mount-hyjal.md) its second. The cup's name is a proposal: his to change. |
 
 ## How it was made
 
@@ -124,7 +124,7 @@ python scripts/wowcasc.py "%WOW%" extract KAL <the arguments it printed> --produ
 python scripts/wow_map_survey.py KAL community-listfile.csv scripts/felwood_survey.json --map kalimdor --origin 17544 13939 --size 5248 11392 --relief 0 0.2 --wide-relief --scale 3 --grid 8 --ground-inside
 ```
 
-The pictures need these Warcraft III files, then build (about five minutes with PyPy on two cores; much longer with CPython):
+The pictures need these Warcraft III files, and [Mount Hyjal's](mount-hyjal.md#rebuilding) beside them (the builder lays out both zones before it paints one), then build (about five minutes with PyPy on two cores; much longer with CPython):
 
 ```
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:(buildings/(demon/(corruptedancientofwar|corruptedmoonwell|corruptedtreeoflife|demongate)|nightelf/(ancientofwind|bearden|moonwell)|orc/taurentotem|other/(furbolghut|furbolghut2|taurentent))/|doodads/(ashenvale/plants/ashencanopytree|dungeon/terrain/cavegate|felwood/(plants/(felwood_thorns|felwoodbush|felwoodshrooms)|props/(felwoodhollowstump|felwoodlogangled|felwoodlogstraight)|rocks/felwoodrock|structures/(felwoodbrokencolumn|felwoodrubble|felwoodruinsblocks))|terrain/ashentree)/)" WC3
@@ -134,7 +134,7 @@ pypy3 scripts/build_zone_tracks.py --wc3 WC3 --check --jobs 2
 python scripts/build_track_thumbs.py
 ```
 
-(`--jobs` needs a system that can fork: not Windows. Without it, one picture at a time.)
+(`--jobs` needs a system that can fork, not Windows, and some 4 GB of memory a job. Without it, one picture at a time.)
 
 - **`scripts/zone_layouts.py`:** Felwood: the route's control points on the real road (`FW_ROUTE`), the two bridges, the street's widths, the corridor, the gates (each a place and the axis it is cut along), the grid; the passability rules (`FELWOOD["maps"]`); the painting data (the ground's tiles, relief, cliffs, water, the street, the bridges, the gloom, the preview); the great trees (`FW_TREES`), how the woods are grown (`FELWOOD["woods"]`) and the places (`FELWOOD["landmarks"]`).
 - **`scripts/build_zone_tracks.py`:** builds `Zones.lua` and the pictures with `zone_paint.py`.

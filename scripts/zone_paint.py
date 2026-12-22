@@ -16,6 +16,12 @@ drawn above the karts: it stands in the course's `canopy` (Zones.lua: where
 each stands and which cell of Canopy.tga it is) and only its foot and its
 shadow are painted on the ground. Every other tree is in the pictures.
 
+A long road goes through country that changes. A layout may name its
+`stretches` (each from a point of the road on): which of the trees grow
+there and how close, what grows on the ground, and its mood (`Moods`: how the
+light falls off beside the road, its colour, the air's), one passing into
+the next. Without them the whole zone is of one kind (`gloom`).
+
 Standard library only; runs under Python 3.9+ and, some six times faster,
 under PyPy.
 """
@@ -86,6 +92,131 @@ class LaneField:
         b = f[i + cols] + (f[i + cols + 1] - f[i + cols]) * fu
         return a + (b - a) * fv
 
+    def along(self, x, y):
+        """The segment of the line nearest (x, y) (k joins points k - 1 and
+        k), by the nearest cell; 1 where the line is out of reach."""
+        c = min(self.cols - 1, max(0, int((x + self.cell / 2) // self.cell)))
+        r = min(self.rows - 1, max(0, int((y + self.cell / 2) // self.cell)))
+        return max(1, self.segment[r * self.cols + c])
+
+
+def _smooth(t):
+    return t * t * (3.0 - 2.0 * t)
+
+
+class Moods:
+    """The stretches of a road (d["stretches"], in its order: each {"name",
+    "from": a point of the road (the first has none), "mood", ...}) and, by
+    segment of its line, the light there: a mix of the two moods it lies
+    between, over d["blend"] units round where one gives way to the next.
+
+    A mood (d["moods"][name]): `light` ((distance from the road's middle,
+    light of 1), ...); `flecks` (the light between the patches of sun on the
+    road, and in them); `tint` and `tone`, what stays of each colour in full
+    light and in none; `air`, the colour that dark ground and dark trees
+    fade to; `under`, how thick the undergrowth is (of 1)."""
+
+    PARTS = ("flecks", "tint", "tone", "air")
+
+    def __init__(self, d, line):
+        self.stretches = d["stretches"]
+        arcs = [0.0]
+        for i in range(1, len(line)):
+            arcs.append(arcs[-1] + sqrt((line[i][0] - line[i - 1][0]) ** 2 + (line[i][1] - line[i - 1][1]) ** 2))
+        self.starts = [0.0]
+        for stretch in self.stretches[1:]:
+            x, y = stretch["from"]
+            k = min(range(len(line)), key=lambda i: (line[i][0] - x) ** 2 + (line[i][1] - y) ** 2)
+            self.starts.append(arcs[k])
+        assert self.starts == sorted(self.starts), "the stretches follow the road"
+        self.arcs = arcs
+        reach = int(max(m["light"][-1][0] for m in d["moods"].values())) + 2
+        curves = {name: [_curve(m["light"], v) for v in range(reach)] for name, m in d["moods"].items()}
+        half = d["blend"] / 2.0
+        self.curve, self.parts, made = [None], [None], {}
+        for k in range(1, len(line)):
+            arc = (arcs[k - 1] + arcs[k]) / 2
+            i = self.at(arc)
+            a, b, f = i, i, 0.0
+            if i and arc - self.starts[i] < half:
+                a, f = i - 1, _smooth(0.5 + (arc - self.starts[i]) / (2 * half))
+            elif i + 1 < len(self.starts) and self.starts[i + 1] - arc < half:
+                b, f = i + 1, _smooth(0.5 - (self.starts[i + 1] - arc) / (2 * half))
+            key = (a, b, round(f, 2))
+            if key not in made:
+                f = key[2]
+                one, two = self.stretches[a]["mood"], self.stretches[b]["mood"]
+                ma, mb = d["moods"][one], d["moods"][two]
+                made[key] = ([u + (v - u) * f for u, v in zip(curves[one], curves[two])],
+                             tuple(u + (v - u) * f for part in self.PARTS for u, v in zip(ma[part], mb[part]))
+                             + (ma.get("under", 1.0) + (mb.get("under", 1.0) - ma.get("under", 1.0)) * f,))
+            curve, parts = made[key]
+            self.curve.append(curve)
+            self.parts.append(parts)
+
+    def at(self, arc):
+        """Which stretch the road is in `arc` units along it."""
+        i = 0
+        while i + 1 < len(self.starts) and self.starts[i + 1] <= arc:
+            i += 1
+        return i
+
+    STEP, LEAP = 32, 1500.0
+
+    def settle(self, lane, width, height):
+        """How far along the road each place lies (`where`), evened out:
+        inside a bend the road's nearest point leaps from one side of it to
+        the other, and the light would with it. Two legs of the road (more
+        than LEAP apart along it) keep their own."""
+        step = self.STEP
+        cols, rows = width // step + 2, height // step + 2
+        field = [self.arcs[lane.along(min(width, c * step), min(height, r * step))]
+                 for r in range(rows) for c in range(cols)]
+        for _ in range(4):
+            after = list(field)
+            for r in range(rows):
+                for c in range(cols):
+                    own, total, n = field[r * cols + c], 0.0, 0
+                    for rr in range(max(0, r - 2), min(rows, r + 3)):
+                        for near in field[rr * cols + max(0, c - 2):rr * cols + min(cols, c + 3)]:
+                            if -self.LEAP < near - own < self.LEAP:
+                                total += near
+                                n += 1
+                    after[r * cols + c] = total / n
+            field = after
+        self.cols, self.rows, self.field = cols, rows, field
+        self.segments, k = [], 1
+        for arc in range(0, int(self.arcs[-1]) + 17, 8):
+            while k + 1 < len(self.arcs) and self.arcs[k] < arc:
+                k += 1
+            self.segments.append(k)
+
+    def where(self, x, y):
+        """The segment of the line whose light falls on (x, y)."""
+        u, v, cols, f = x / float(self.STEP), y / float(self.STEP), self.cols, self.field
+        c, r = min(cols - 2, max(0, int(u))), min(self.rows - 2, max(0, int(v)))
+        fu, fv, i = u - c, v - r, r * cols + c
+        a, b, p, q = f[i], f[i + 1], f[i + cols], f[i + cols + 1]
+        if max(a, b, p, q) - min(a, b, p, q) > self.LEAP:
+            arc = f[i + (fu > 0.5) + cols * (fv > 0.5)]
+        else:
+            low, high = a + (b - a) * fu, p + (q - p) * fu
+            arc = low + (high - low) * fv
+        return self.segments[min(len(self.segments) - 1, max(0, int(arc / 8.0 + 0.5)))]
+
+    def grade(self, k, v, shine=1.0):
+        """How a sprite `v` units from the road's middle beside segment k is
+        lit: (r, g, b multipliers of 256, r, g, b added)."""
+        curve, (_, _, r0, g0, b0, r1, g1, b1, ar, ag, ab, _) = self.curve[k], self.parts[k]
+        light = min(1.0, 0.34 + 0.8 * curve[min(len(curve) - 1, int(v))])
+        return graded((r0, g0, b0), (r1, g1, b1), (ar, ag, ab), light, shine)
+
+
+def graded(tint, tone, air, light, shine=1.0):
+    dark = 1.0 - light
+    return tuple(int(256 * min(1.6, light * shine * (a + (b - a) * dark))) for a, b in zip(tint, tone)) + \
+        tuple(int(c * dark) for c in air)
+
 
 # ---------------------------------------------------------------------------
 # Which ground a camera can show, and the pictures that cover it.
@@ -145,7 +276,7 @@ def _pieces(length):
 def cover(maps, width, height, band=1024):
     """The course's pictures as world boxes (x0, y0, width, height), south to
     north and west to east: bands `band` tall, each the ground shown in it
-    covered by pictures side by side."""
+    covered by pictures side by side, none over another."""
     bcols, brows, seen = shown(maps, width, height)
     block = 32
     out = []
@@ -168,12 +299,16 @@ def cover(maps, width, height, band=1024):
                     runs.append([start, c])
             else:
                 c += 1
-        for a, b in runs:
+        placed, right = [], width                    # from the east: what a run's pictures may reach to
+        for a, b in reversed(runs):
             sizes = _pieces((b - a) * block)
             total = sum(sizes)
             x = a * block - (total - (b - a) * block) // 2 // block * block
-            x = max(0, min(width - total, x))
-            assert x >= 0, "a band of pictures fits the world"
+            x = max(0, min(right - total, x))
+            assert x <= a * block and x + total >= b * block, "a band's pictures lie side by side in the world"
+            placed.append((x, sizes))
+            right = x
+        for x, sizes in reversed(placed):
             for size in sizes:
                 out.append((x, y0, size, tall))
                 x += size
@@ -222,17 +357,20 @@ class Flat:
 
 def flat_for(wc3, d, item, cache):
     key = ("flat", item["model"], item["sequence"], item["yaw"], item["scale"], item.get("tint"),
-           tuple(item.get("recolor") or ()), item.get("alpha_shadow"), item.get("bare"))
+           tuple(item.get("recolor") or ()), item.get("alpha_shadow"), item.get("bare"), item.get("lift"),
+           item.get("supersample"), item.get("plan_below"), tuple(sorted((item.get("replaceables") or {}).items())))
     if key not in cache:
         own = {}                                    # the row lists are heavy: only the flat bytes are kept
-        cache[key] = Flat(sprite_for(wc3, d, item, own))
-        forget_textures()
+        city = dict(d, supersample=item["supersample"]) if item.get("supersample") else d
+        cache[key] = Flat(sprite_for(wc3, city, item, own))
+        forget_textures(1)
     return cache[key]
 
 
-def lay(pic, s, X, Y, light=256, part="all"):
+def lay(pic, s, X, Y, light=256, part="all", grade=None):
     """A flat sprite standing at (X, Y): its body at `light` (of 256) and its
-    shadow, or only one `part` ("body", "shadow")."""
+    shadow, or only one `part` ("body", "shadow"). `grade`: instead of
+    `light`, Moods.grade's six numbers."""
     w, h = pic.w, pic.h
     col0, row0 = X - s.ox, h - Y - s.oy
     c0, c1 = max(0, -col0), min(s.w, w - col0)
@@ -252,7 +390,12 @@ def lay(pic, s, X, Y, light=256, part="all"):
                 continue
             i = base + c
             r, g, b = sr[k], sg[k], sb[k]
-            if solid and light != 256:
+            if grade is not None:
+                if solid:
+                    r = min(255, (r * grade[0] >> 8) + grade[3])
+                    g = min(255, (g * grade[1] >> 8) + grade[4])
+                    b = min(255, (b * grade[2] >> 8) + grade[5])
+            elif solid and light != 256:
                 r, g, b = min(255, r * light >> 8), min(255, g * light >> 8), min(255, b * light >> 8)
             if a >= 255:
                 pr[i], pg[i], pb[i] = r, g, b
@@ -276,7 +419,10 @@ class Ground:
         missing = sorted(set(sv.planes) - set(d["ground"]))
         if missing:
             raise SystemExit("LAYOUT: no tile for the client's ground %s" % ", ".join(missing))
+        if d.get("tunnels"):            # a hole in the terrain filled from all of its rim, not from what one part sees
+            sv.heights = survey_heights(sv, 0)
         self.lane = LaneField(g["centerline"], self.w, self.h)
+        self.pools = d["water"].get("pools", ())
         self._brooks(d, g)
         hts = survey_heights(sv, 1)
         self.span = (min(hts), max(hts))
@@ -303,6 +449,7 @@ class Ground:
         if sv.water is None:
             sv.water = [0.0] * (sv.cols * sv.rows)
         near, wide, bank = g["roadRadius"] + 6.0, 34.0, _Noise(58, 991)
+        wander, shore = river.get("wander", 0), _Noise(34, 993)          # how far a brook's banks bend in and out
         for i, depth in enumerate(sv.water):
             if depth > 0:
                 r, c = divmod(i, sv.cols)
@@ -319,11 +466,22 @@ class Ground:
                     x = (c + 0.5) * gs
                     t, across = (x - ax) * ux + (y - ay) * uy, abs(-(x - ax) * uy + (y - ay) * ux)
                     edge = min(t - river["inset"], length - river["inset"] - t) + 6.0 * (hash2(c // 2, r // 2, 61) % 100) / 100.0
+                    if wander:
+                        edge += wander * (shore.at(int(x), int(y)) - 0.5)
                     if edge <= -6.0 or across > wing:
                         continue
                     f = min(1.0, max(0.0, (edge + 6.0) / 18.0)) * min(1.0, (wing - across) / float(river["fade"]))
                     i = r * sv.cols + c
                     sv.water[i] = max(sv.water[i], river["depth"] * f)
+
+    def pool(self, x, y):
+        """Which of the layout's own waters (d["water"]["pools"], each in its
+        box of the world) lies at (x, y), counted from 1; 0: the zone's."""
+        for k, spec in enumerate(self.pools, 1):
+            x0, y0, x1, y1 = spec["box"]
+            if x0 <= x < x1 and y0 <= y < y1:
+                return k
+        return 0
 
     def _texel(self, x, y):
         sv = self.sv
@@ -375,21 +533,78 @@ def woods(d, g, wc3, cache, log=print):
     # away from the road) stepped out from the road until its ground plan is
     # off the street and its drawing off the road.
     verge = d["course"]["road_half"] + 14
+    moods = g["moods"] = Moods(d, line) if d.get("stretches") else None
+    if moods is not None:
+        moods.settle(lane, ground.w, ground.h)
     for item in d["landmarks"]:
         s = flat_for(wc3, d, item, cache)
         x, y = int(round(item["x"])), int(round(item["y"]))
         for step in range(0, 400, 4):
             ux, uy = item.get("out") or (0.0, 0.0)
             tx, ty = int(round(x + ux * step)), int(round(y + uy * step))
-            if min(lane.at(tx + dx, ty + dy) for dx, dy in s.plan[::5]) >= grip + 6 and \
-                    min(lane.at(tx + dx, ty + dy) for dx, dy in s.rim) >= verge:
+            near = min((lane.at(tx + dx, ty + dy) for dx, dy in s.plan[::5]), default=lane.reach)
+            if near >= grip + 6 and (item.get("plan_below") or       # an arch: over the road, its feet beside it
+                                     min(lane.at(tx + dx, ty + dy) for dx, dy in s.rim) >= verge):
                 break
             if not item.get("out"):
-                raise SystemExit("LAYOUT: %s stands on the street" % item["name"])
+                raise SystemExit("LAYOUT: %s stands on the street (%d from its middle)" % (item["name"], near))
         else:
             raise SystemExit("LAYOUT: no room for %s beside the road" % item["name"])
-        kept_clear.append(_at(s.box, tx, ty, -8))
+        kept_clear.append(_at(item.get("clear") or s.box, tx, ty, -8))
         props.append(dict(item, x=tx, y=ty, light=item.get("shine", 236)))
+    # The client's own lamps and fires (d["lamps"]: their `names`, the
+    # `model` drawn for one (its `flame`: how high over its foot, half its
+    # width, its colour), how near the road's middle it may stand (`lane`),
+    # how far from the next (`apart`)): where the client has them
+    # (or `at` the layout's own spots), or stepped out from there to clear
+    # the street; in the karts' way.
+    lit = []
+    for lamp in d.get("lamps", ()):
+        s = flat_for(wc3, d, lamp["model"], cache)
+        spots = [("own_lamp", x, y) for x, y in lamp.get("at", ())] + \
+            [(p[1], p[2], p[3]) for p in ground.sv.placements if p[1].startswith(lamp["names"])]
+        for model, x, y in spots:
+            if lane.at(x, y) > lamp.get("reach", 420):
+                continue
+            (ax, ay), (bx, by) = (line[lane.along(x, y) + q] for q in (-1, 0))
+            t = max(0.0, min(1.0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) /
+                             float((bx - ax) ** 2 + (by - ay) ** 2)))
+            ux, uy = x - ax - (bx - ax) * t, y - ay - (by - ay) * t
+            far = sqrt(ux * ux + uy * uy) or 1.0
+            for step in range(0, 200, 2):
+                tx, ty = int(round(x + ux / far * step)), int(round(y + uy / far * step))
+                if min((lane.at(tx + dx, ty + dy) for dx, dy in s.plan), default=0) >= lamp["lane"]:
+                    break
+            else:
+                continue
+            if not (8 <= tx < ground.w - 8 and 8 <= ty < ground.h - 8) or \
+                    model != "own_lamp" and ground.wet(tx, ty, 6) or \
+                    any((tx - qx) ** 2 + (ty - qy) ** 2 < lamp["apart"] ** 2 for qx, qy in lit) or \
+                    any(_touches(_at(s.box, tx, ty), other) for other in kept_clear[:len(d["landmarks"])]):
+                continue
+            lit.append((tx, ty))
+            kept_clear.append(_at(s.box, tx, ty))
+            props.append(dict(lamp["model"], x=tx, y=ty, name=model, light=236, blocks_karts="plan"))
+    # Along the banks of the bridges' brooks (`banks`: what, how large, one
+    # every so many units), where the karts' way is shut already.
+    banks = spec.get("banks")
+    if banks:
+        for b, (ax, ay, ux, uy, length) in enumerate(_bridges(d, g)):
+            reach, edge = bridge["wing"] - 24, bridge["half"] + bridge["parapet"] + 12
+            for end in (0, 1):
+                for side in (1, -1):
+                    c = float(edge)
+                    while c < reach:
+                        roll = hash2(int(c) + 1000 * b, 2 * end + side + 5, 211)
+                        t = 5.0 + roll % 9
+                        t = t if end == 0 else length - t
+                        x, y = int(round(ax + ux * t - uy * side * c)), int(round(ay + uy * t + ux * side * c))
+                        item = dict(banks["models"][roll // 16 % len(banks["models"])])
+                        item["scale"] = banks["sizes"][roll // 512 % len(banks["sizes"])]
+                        item["yaw"] = roll // 2048 % 4 * 90
+                        if 8 <= x < ground.w - 8 and 8 <= y < ground.h - 8 and lane.at(x, y) >= edge - 4:
+                            props.append(dict(item, x=x, y=y))
+                        c += banks["every"] * (0.7 + (roll // 8192 % 64) / 100.0)
     # The great trees beside the road: down both its sides, each as near as
     # its crown may come (`lane`: how near the road's middle, drawn at
     # random between two bounds), its foot beyond the street's grip.
@@ -412,6 +627,18 @@ def woods(d, g, wc3, cache, log=print):
         t = (arc - arcs[lo - 1]) / length
         return ax + (bx - ax) * t, ay + (by - ay) * t, (bx - ax) / length, (by - ay) / length
     sizes = [flat_for(wc3, d, v, cache) for v in variants]
+    everywhere = list(range(len(variants)))
+    kin = {}
+    for k, v in enumerate(variants):
+        kin.setdefault(v.get("kin"), []).append(k)
+
+    def growing(arc):
+        """The kinds of tree that grow `arc` units along the road (one named
+        twice, twice as often), and that stretch."""
+        if moods is None:
+            return everywhere, {}
+        stretch = moods.stretches[moods.at(arc)]
+        return [k for name in stretch["trees"] for k in kin[name]], stretch
     # A gate's posts stand clear of the crowns: where the course crosses its
     # line, out to the corridor's either edge.
     posts, at = [], 1
@@ -425,6 +652,9 @@ def woods(d, g, wc3, cache, log=print):
         for out in (-corridor, corridor):
             x, y = (bx + out, value) if axis == "y" else (value, by + out)
             posts.append((x - 26, y - 14, x + 26, y + 60))
+    # A tree with spreading roots keeps them off the street (`roots`: how far
+    # from the road's middle whatever of it lies at the ground's level stays).
+    roots, low = front.get("roots", 0), 12 if front.get("roots") else -1 << 30
     n = 0
     for side in (1, -1):
         arc = float(front["first"]) + (front["every"][0] / 2.0 if side < 0 else 0.0)
@@ -432,18 +662,23 @@ def woods(d, g, wc3, cache, log=print):
             n += 1
             px, py, ux, uy = on_line(arc)
             nx, ny = -uy * side, ux * side
-            first = hash2(int(arc), side + 7, 73) % len(variants)
+            kinds, stretch = growing(arc)
+            if not kinds:                           # open ground
+                arc += 24.0
+                continue
+            first = hash2(int(arc), side + 7, 73) % len(kinds)
             least = front["lane"][0] + hash2(int(arc), side + 7, 71) % (front["lane"][1] - front["lane"][0] + 1)
             placed = None
             # The kind drawn for this spot, or the next that finds room there.
-            for turn in range(len(variants)):
-                k = (first + 5 * turn) % len(variants)
+            stride = next(q for q in (5, 3, 7, 11, 13) if len(kinds) % q)
+            for turn in range(len(kinds)):
+                k = kinds[(first + stride * turn) % len(kinds)]
                 s = sizes[k]
                 for out in range(grip + front["foot"], 470, 6):
                     x, y = int(round(px + nx * out)), int(round(py + ny * out))
                     if lane.at(x, y) < grip + front["foot"]:
                         continue
-                    if any(lane.at(x + dx, y + dy) < least for dx, dy in s.rim):
+                    if any(lane.at(x + dx, y + dy) < (least if dy > low else roots) for dx, dy in s.rim):
                         continue
                     break
                 else:
@@ -465,9 +700,21 @@ def woods(d, g, wc3, cache, log=print):
             canopy.append([k, x, y, arc])
             # South of the road only the tops of the crowns show beside it,
             # narrower than their middles: closer together there.
-            step = front["every"][0] + hash2(int(arc), side + 7, 79) % (front["every"][1] - front["every"][0] + 1)
+            near, far = stretch.get("every") or front["every"]
+            step = near + hash2(int(arc), side + 7, 79) % (far - near + 1)
             arc += step * (1.0 - front["south"] * max(0.0, -ny))
             props.append(dict(variants[k], x=x, y=y, name="great_tree", part="trunk", blocks_karts="trunk"))
+    # What spans the road (`spans`: a kind of its own among the trees, and
+    # where it stands): drawn above the karts with the crowns, its shadow on
+    # the ground, what of it stands on the ground in the karts' way.
+    for name, x, y in spec.get("spans", ()):
+        k, = kin[name]
+        near = min(lane.at(x + dx, y + dy) for dx, dy in sizes[k].plan)
+        if near < grip + 6:
+            raise SystemExit("LAYOUT: %s stands on the street (%d from its middle)" % (name, near))
+        canopy.append([k, x, y, arcs[lane.along(x, y)]])
+        props.append(dict(variants[k], x=x, y=y, name=name, part="shadow", blocks_karts="plan"))
+        kept_clear.append(_at(sizes[k].box, x, y))
     # The woods behind them: a great tree to a square of `every` units,
     # jittered, wholly off the ground a kart can drive on.
     fill = spec["fill"]
@@ -490,7 +737,12 @@ def woods(d, g, wc3, cache, log=print):
         for c in range(-1, ground.w // every + 2):
             x = c * every + hash2(c, r, 83) % every
             y = (r - 2) * every + hash2(c, r, 89) % every
-            k = hash2(c, r, 97) % len(variants)
+            kinds = everywhere
+            if moods is not None:
+                kinds, stretch = growing(moods.arcs[lane.along(x, y)])
+                if not kinds or hash2(c, r, 103) % 1000 >= stretch.get("deep", 1000):
+                    continue
+            k = kinds[hash2(c, r, 97) % len(kinds)]
             s = sizes[k]
             box = _at(s.box, x, y)
             if not visible(box) or lane.at(x, y) < corridor + 8:
@@ -531,6 +783,8 @@ def woods(d, g, wc3, cache, log=print):
                 y = r * every + hash2(c, r, 151 + group) % every
                 if not kind["lanes"][0] <= lane.at(x, y) <= kind["lanes"][1]:
                     continue
+                if kind.get("where") and moods.stretches[moods.at(moods.arcs[lane.along(x, y)])]["name"] not in kind["where"]:
+                    continue
                 roll = hash2(x, y, 31)
                 item = dict(kind["models"][roll % len(kind["models"])])
                 item["scale"] = kind["sizes"][hash2(x, y, 43) % len(kind["sizes"])]
@@ -556,7 +810,8 @@ def woods(d, g, wc3, cache, log=print):
         dressed += 1
         props.append(dict(item, x=x, y=y, name=model))
     log("  woods: %d great trees beside the road (of %d tried), %d behind them, %d plants, %d of the client's own, "
-        "%d landmarks" % (len(canopy), n, deep, floor, dressed, len(d["landmarks"])))
+        "%d landmarks%s" % (len(canopy), n, deep, floor, dressed, len(d["landmarks"]),
+                            ", %d of its lamps" % len(lit) if d.get("lamps") else ""))
     # In the order the road passes them (UI.lua keeps each on one texture by it).
     canopy.sort(key=lambda t: (t[3], t[1], t[2]))
     return {"props": props, "canopy": [t[:3] for t in canopy], "posts": posts}
@@ -593,7 +848,11 @@ def _moved(d, g, x0, y0, w, h):
     """The layout and the geometry about a part's own corner."""
     line = [(x - x0, y - y0) for x, y in g["centerline"]]
     gates = [dict(gt, ax=gt["ax"] - x0, bx=gt["bx"] - x0, ay=gt["ay"] - y0, by=gt["by"] - y0) for gt in g["gates"]]
-    return (dict(d, decks=[((ax - x0, ay - y0), (bx - x0, by - y0)) for (ax, ay), (bx, by) in d["decks"]],
+    water = d["water"]
+    if water.get("pools"):
+        water = dict(water, pools=[dict(q, box=(q["box"][0] - x0, q["box"][1] - y0, q["box"][2] - x0, q["box"][3] - y0))
+                                   for q in water["pools"]])
+    return (dict(d, decks=[((ax - x0, ay - y0), (bx - x0, by - y0)) for (ax, ay), (bx, by) in d["decks"]], water=water,
                  ground={name: spec for name, spec in d["ground"].items() if name in g["ground"].sv.planes}),
             dict(g, width=w, height=h, centerline=line, gates=gates))
 
@@ -645,6 +904,50 @@ def paint_gloom(pic, d, lane, wet, x0, y0):
             pb[i] = min(255, int(pb[i] * k * (1.0 - (1.0 - tb) * dark)))
 
 
+def paint_moods(pic, d, moods, lane, wet, x0, y0):
+    """The light along a road whose country changes (Moods): as paint_gloom,
+    its curve, its colours and the air's by where along the road the ground
+    lies. A pool that shines (`shine` in d["water"]["pools"]) keeps its own
+    light."""
+    pools = d["water"].get("pools", ())
+    shine = d["water"].get("shine", 0.62)
+    broad, fine = _Noise(74, 971), _Noise(23, 977)
+    w, h = pic.w, pic.h
+    pr, pg, pb = pic.r, pic.g, pic.b
+    curves, parts, along, at = moods.curve, moods.parts, moods.where, lane.at
+    for row in range(h):
+        y = h - 1 - row
+        base = row * w
+        last = None
+        for x in range(w):
+            i = base + x
+            if last is None or x & 3 == 0:                       # the lane's cells are eight wide
+                last = along(x + x0, y + y0)
+            curve = curves[last]
+            dim, bright, r0, g0, b0, r1, g1, b1, ar, ag, ab, _ = parts[last]
+            v = at(x + x0 + 0.5, y + y0 + 0.5)
+            k = curve[min(len(curve) - 1, int(v))]
+            n = 0.62 * broad.at(x, y) + 0.38 * fine.at(x, y)
+            t = (n - 0.32) / 0.36
+            t = 0.0 if t < 0.0 else (1.0 if t > 1.0 else t)
+            fleck = dim + (bright - dim) * t * t * (3.0 - 2.0 * t)
+            if v > 70.0:                                        # past the road the patches fade out
+                fleck += (0.86 - fleck) * min(1.0, (v - 70.0) / 70.0)
+            k *= fleck
+            if wet[i]:
+                if wet[i] > 1:
+                    own = pools[wet[i] - 2].get("shine")
+                    if own:
+                        pr[i], pg[i], pb[i] = (min(255, int(c * own)) for c in (pr[i], pg[i], pb[i]))
+                        continue
+                if k < shine:
+                    k = shine
+            dark = 1.0 - k if k < 1.0 else 0.0
+            pr[i] = min(255, int(pr[i] * k * (r0 + (r1 - r0) * dark) + ar * dark))
+            pg[i] = min(255, int(pg[i] * k * (g0 + (g1 - g0) * dark) + ag * dark))
+            pb[i] = min(255, int(pb[i] * k * (b0 + (b1 - b0) * dark) + ab * dark))
+
+
 def paint_glows(pic, glows, x0, y0):
     """Pools of light on the ground (x, y, radius, (r, g, b)): added to it,
     brightest at their middle."""
@@ -665,7 +968,75 @@ def paint_glows(pic, glows, x0, y0):
                 pic.b[i] = min(255, int(pic.b[i] * (1.0 + f * cb / 90.0) + f * cb * 0.22))
 
 
-def paint_floor(pic, d, sv, tiles, light, lane, wet, x0, y0):
+def paint_sparks(pic, sparks, x0, y0):
+    """Small lights in the air (x, y, radius, (r, g, b)): a bright heart a
+    texel or two across in a soft halo: wisps, sparks."""
+    w, h = pic.w, pic.h
+    for gx, gy, radius, colour in sparks:
+        gx, gy = gx - x0, gy - y0
+        for y in range(max(0, gy - radius), min(h, gy + radius + 1)):
+            base = (h - 1 - y) * w
+            for x in range(max(0, gx - radius), min(w, gx + radius + 1)):
+                d2 = ((x - gx) ** 2 + (y - gy) ** 2) / float(radius * radius)
+                if d2 >= 1.0:
+                    continue
+                f = 0.55 * (1.0 - d2) ** 4 + (1.0 if (x - gx) ** 2 + (y - gy) ** 2 <= 2 else 0.0)
+                i = base + x
+                pic.r[i] = min(255, int(pic.r[i] + colour[0] * f))
+                pic.g[i] = min(255, int(pic.g[i] + colour[1] * f))
+                pic.b[i] = min(255, int(pic.b[i] + colour[2] * f))
+
+
+def paint_wells(pic, wells, x0, y0):
+    """The shining water in a moonwell (its middle, half its width and
+    height, its colour): Reforged's model has the basin and no water."""
+    w, h = pic.w, pic.h
+    planes = (pic.r, pic.g, pic.b)
+    for gx, gy, wide, high, colour in wells:
+        gx, gy = gx - x0, gy - y0
+        for y in range(max(0, gy - 2 * high), min(h, gy + 2 * high + 1)):
+            base = (h - 1 - y) * w
+            for x in range(max(0, gx - 2 * wide), min(w, gx + 2 * wide + 1)):
+                d = sqrt(((x - gx) / float(wide)) ** 2 + ((y - gy) / float(high)) ** 2)
+                if d >= 2.0:
+                    continue
+                i, halo = base + x, 0.3 * (1.0 - 0.5 * d) ** 2
+                water, heart = min(1.0, 5.0 * (1.0 - d)) if d < 1.0 else 0.0, max(0.0, 1.0 - d) ** 1.5
+                for plane, c in zip(planes, colour):
+                    lit = c * 0.62 + (255 - c * 0.62) * 0.72 * heart
+                    plane[i] = min(255, int(plane[i] + (lit - plane[i]) * water * 0.94 + c * halo))
+
+
+def paint_flames(pic, flames, x0, y0):
+    """A flame over each lamp and fire (its foot's x, y, half its width, its
+    colour): a tongue leaning a little to one side, white hot at its heart,
+    in a halo of its colour."""
+    w, h = pic.w, pic.h
+    planes = (pic.r, pic.g, pic.b)
+    for gx, gy, half, colour in flames:
+        tall, sway = 2.6 * half, (hash2(gx, gy, 223) % 101 - 50) / 100.0
+        gx, gy = gx - x0, gy - y0
+        reach = int(2.4 * half)
+        for y in range(max(0, gy - reach), min(h, int(gy + tall) + reach)):
+            up = (y - gy + 0.5 * half) / tall
+            base = (h - 1 - y) * w
+            for x in range(max(0, gx - reach), min(w, gx + reach + 1)):
+                far = ((x - gx) ** 2 + (y - gy - 0.35 * tall) ** 2) / float(reach * reach)
+                halo = 0.34 * (1.0 - far) ** 2 if far < 1.0 else 0.0
+                heat = 0.0
+                if 0.0 < up < 1.0:
+                    width = half * 2.1 * sqrt(up) * (1.0 - up) ** 0.8
+                    off = abs(x - gx - sway * half * up * up * 1.6) / (width + 0.01)
+                    heat = min(1.0, 1.7 * (1.0 - off)) if off < 1.0 else 0.0
+                if halo <= 0.0 and heat <= 0.0:
+                    continue
+                i, core = base + x, heat * heat * (1.0 - 0.75 * max(0.0, up))
+                for plane, c in zip(planes, colour):
+                    value = plane[i] + (c - plane[i]) * heat * 0.9 if heat else plane[i]
+                    plane[i] = min(255, int(value + c * halo + (255 - c) * core * 0.85))
+
+
+def paint_floor(pic, d, sv, tiles, light, lane, wet, x0, y0, moods=None):
     """The forest floor off the street: the ground under the undergrowth
     (d["course"]["thicket"]: its tile, `from` how far from the road's middle,
     at full `strength` `over` units on, ragged and in clumps); steep rock
@@ -694,6 +1065,8 @@ def paint_floor(pic, d, sv, tiles, light, lane, wet, x0, y0):
             if past <= 0.0 or wet[i] or rock[srow + min(cols - 1, x // gs)]:
                 continue
             f = min(1.0, past / over) * strength * (0.55 + 0.9 * clump.at(x, y))
+            if moods is not None:
+                f *= moods.parts[moods.where(x + x0, y + y0)][11]
             k = int(_bilinear(light, cols, rows, gs, x, row))
             under = _shade(_tile(tiles, spec, x, y, 29), k)
             _put(pic, i, _mix((pic.r[i], pic.g[i], pic.b[i]), under, min(256, int(256 * f))))
@@ -720,7 +1093,7 @@ def _off_bridges(street, d, g):
 def paint_part(wc3, d, g, box, cache, margin=MARGIN, log=print):
     """The world's `box` (x0, y0, width, height) as it is painted, a margin
     round it: (picture, the box's own x0 and y0 in it)."""
-    ground = g["ground"]
+    ground, moods = g["ground"], g["moods"]
     assert d["relief"]["occlusion"]["reach"] + 4 * ground.sv.grid <= margin, "a part sees as far as its light reaches"
     bx, by, bw, bh = box
     x0, y0 = max(0, bx - margin), max(0, by - margin)
@@ -742,13 +1115,16 @@ def paint_part(wc3, d, g, box, cache, margin=MARGIN, log=print):
         paint_ground(pic, dd, sv, tiles, light)
         wet = paint_circuit_water(pic, dd, sv, street, light)
         paint_cliffs(pic, dd, sv, street, tiles, wet)
-        paint_floor(pic, dd, sv, tiles, light, ground.lane, wet, x0, y0)
+        paint_floor(pic, dd, sv, tiles, light, ground.lane, wet, x0, y0, moods)
         paint_sprint_course(pic, dd, gg, street, sv, tiles, light)
         walls = paint_sprint_bridges(pic, dd, gg, tiles, light, sv)
-        paint_gloom(pic, d, ground.lane, wet, x0, y0)
+        if moods is not None:
+            paint_moods(pic, dd, moods, ground.lane, wet, x0, y0)
+        else:
+            paint_gloom(pic, d, ground.lane, wet, x0, y0)
         paint_circuit_finish(pic, street, gg["gates"][-1])
         paint_glows(pic, [q for q in g["glows"] if x0 - q[2] < q[0] < x1 + q[2] and y0 - q[2] < q[1] < y1 + q[2]], x0, y0)
-        curve = d["gloom"]["light"]
+        curve = d["gloom"]["light"] if moods is None else None
         by_row = {}
         for item in d["props"]:
             s = flat_for(wc3, d, item, cache)
@@ -762,21 +1138,41 @@ def paint_part(wc3, d, g, box, cache, margin=MARGIN, log=print):
             if y in walls:
                 city_paint.paint_wall_row(pic, dd, y, walls[y])
             for X, item, s in sorted(by_row.get(y, ()), key=lambda e: (e[0], e[1]["model"])):
-                k = item.get("light")
-                if k is None:
+                k, grade = item.get("light"), None
+                if moods is not None:                        # a place by the road stands in its light
+                    v = ground.lane.at(item["x"], item["y"]) * (0.5 if k is not None else 1.0)
+                    grade = moods.grade(moods.where(item["x"], item["y"]), v, item.get("shine", 1.0))
+                elif k is None:
                     v = ground.lane.at(item["x"], item["y"])
                     k = int(256 * min(1.0, 0.34 + 0.8 * _curve(curve, v)) * item.get("shine", 1.0))
-                if item.get("part") == "trunk":              # its crown is the canopy's
+                if item.get("part") == "shadow":
+                    lay(pic, s, X, y, 256, "shadow")
+                elif item.get("part") == "trunk":            # its crown is the canopy's
                     lay(pic, s, X, y, 256, "shadow")
                     trunk = dict(item, bare=True, scale=round(item["scale"] * d["woods"]["front"]["trunk"], 3))
-                    lay(pic, flat_for(wc3, d, trunk, cache), X, y, k, "body")
+                    lay(pic, flat_for(wc3, d, trunk, cache), X, y, k, "body", grade)
                 else:
-                    lay(pic, s, X, y, k)
+                    lay(pic, s, X, y, k, "all", grade)
                 drawn += 1
+        paint_sparks(pic, [q for q in g.get("sparks", ()) if x0 - q[2] < q[0] < x1 + q[2] and y0 - q[2] < q[1] < y1 + q[2]],
+                     x0, y0)
+        paint_wells(pic, [(item["x"], item["y"] + item["well"][0]) + tuple(item["well"][1:]) for item in d["props"]
+                          if item.get("well") and x0 - 60 < item["x"] < x1 + 60 and y0 - 90 < item["y"] < y1 + 60], x0, y0)
+        paint_flames(pic, [(item["x"], item["y"] + item["flame"][0]) + tuple(item["flame"][1:]) for item in d["props"]
+                           if item.get("flame") and x0 - 60 < item["x"] < x1 + 60 and y0 - 90 < item["y"] < y1 + 60], x0, y0)
         log("  part %d x %d at (%d, %d): %d models" % (bw, bh, bx, by, drawn))
         return pic, bx - x0, by - y0
     finally:
         city_paint.WINDOW[:] = (0, 0)
+
+
+def crown_grade(d, tree):
+    """The colours a kind of the canopy's trees is drawn in for good (Moods'
+    six numbers): its `mood`'s, at the light it stands in (`lit`)."""
+    if not tree.get("mood"):
+        return None
+    mood = d["moods"][tree["mood"]]
+    return graded(mood["tint"], mood["tone"], mood["air"], tree.get("lit", 0.8))
 
 
 def crowns_over(pic, wc3, d, g, cache, x0, y0, alpha=256):
@@ -784,20 +1180,23 @@ def crowns_over(pic, wc3, d, g, cache, x0, y0, alpha=256):
     game draws them above the karts (for reviews, the preview and the
     overview)."""
     for k, X, Y in sorted(g["canopy"], key=lambda t: -t[2]):
-        s = flat_for(wc3, d, d["woods"]["trees"][k], cache)
-        lay(pic, s, X - x0, Y - y0, 256, "body")
+        tree = d["woods"]["trees"][k]
+        lay(pic, flat_for(wc3, d, tree, cache), X - x0, Y - y0, 256, "body", crown_grade(d, tree))
 
 
 # ---------------------------------------------------------------------------
 # The course's data.
 
 
-def canopy_cells(wc3, d, cache, wide=1024):
-    """The canopy's picture laid out: each great tree's drawn body in a cell
-    of its own, row by row: ([{"x", "y", "w", "h", "ox", "oy"}], height):
-    texels from the picture's top left, and where in the cell, from its top
-    left, the tree's ground point is."""
-    boxes = [flat_for(wc3, d, tree, cache).box for tree in d["woods"]["trees"]]
+def canopy_cells(wc3, d, kinds, cache, wide=1024):
+    """The canopy's picture laid out: the drawn body of each kind of tree in
+    it (`kinds`: which of the layout's) in a cell of its own, row by row,
+    or, where that would make it taller than 2048, each in the highest place
+    left that takes it, in whichever order (by height, width, or size) fills
+    the least: ([{"x", "y", "w", "h", "ox", "oy"}], height): texels from the
+    picture's top left, and where in the cell, from its top left, the tree's
+    ground point is."""
+    boxes = [flat_for(wc3, d, d["woods"]["trees"][k], cache).box for k in kinds]
     order = sorted(range(len(boxes)), key=lambda k: (boxes[k][1] - boxes[k][3], k))      # tallest first
     cells, x, y, tall = [None] * len(boxes), 1, 1, 0
     for k in order:
@@ -807,10 +1206,58 @@ def canopy_cells(wc3, d, cache, wide=1024):
             x, y, tall = 1, y + tall + 2, 0
         cells[k] = {"x": x, "y": y, "w": w, "h": h, "ox": -x0, "oy": y1}
         x, tall = x + w + 2, max(tall, h)
+    if y + tall + 1 > 2048:
+        found = []
+        for size in (lambda c: (c["h"], c["w"]), lambda c: (c["w"], c["h"]), lambda c: (c["w"] * c["h"], c["h"])):
+            filled, places, tall = [1] * wide, [], 0     # how far down each column is taken
+            for k in sorted(range(len(cells)), key=lambda k: size(cells[k]) + (k,), reverse=True):
+                w, h = cells[k]["w"], cells[k]["h"]
+                down, x = min((max(filled[left:left + w + 2]), left) for left in range(1, wide - w - 2))
+                places.append((k, x, down))
+                filled[x:x + w + 2] = [down + h + 2] * (w + 2)
+                tall = max(tall, down + h)
+            found.append((tall, len(found), places))
+        (tall, _, places), y = min(found), 0
+        for k, x, down in places:
+            cells[k].update(x=x, y=down)
     high = 256
     while high < y + tall + 1:
         high *= 2
     return cells, high
+
+
+def lights(d, g):
+    """(the zone's glows beside its places' and its posts', its sparks): a
+    pool that shines lights its banks (`glow`: how far, its colour, one
+    every so many units of it); and small lights in the air (d["sparks"]:
+    in which stretches, one to a square of `every` units by `share` in a
+    thousand, how large, their colours, `water`: only over it)."""
+    ground, moods, lane = g["ground"], g["moods"], g["ground"].lane
+    glows, sparks = [], []
+    for k, spec in enumerate(ground.pools, 1):
+        if not spec.get("glow"):
+            continue
+        radius, colour, every = spec["glow"]
+        for r in range(ground.h // every):
+            for c in range(ground.w // every):
+                x, y = c * every + hash2(c, r, 171) % every, r * every + hash2(c, r, 173) % every
+                if ground.pool(x, y) == k and ground.wet(x, y):
+                    glows.append((x, y, radius, colour))
+    for group, spec in enumerate(d.get("sparks", ())):
+        every = spec["every"]
+        for r in range(ground.h // every):
+            for c in range(ground.w // every):
+                if hash2(c, r, 181 + group) % 1000 >= spec["share"]:
+                    continue
+                x, y = c * every + hash2(c, r, 191 + group) % every, r * every + hash2(c, r, 193 + group) % every
+                if lane.at(x, y) < spec.get("lane", 70) or \
+                        moods.stretches[moods.at(moods.arcs[lane.along(x, y)])]["name"] not in spec["where"] or \
+                        spec.get("water") and not ground.wet(x, y):
+                    continue
+                low, high = spec["radius"]
+                sparks.append((x, y, low + hash2(x, y, 197) % (high - low + 1),
+                               spec["colours"][hash2(x, y, 199) % len(spec["colours"])]))
+    return glows, sparks
 
 
 def geometry(d, wc3, cache, log=print):
@@ -832,6 +1279,8 @@ def geometry(d, wc3, cache, log=print):
     g["glows"] = [(item["x"], item["y"]) + tuple(item["glow"]) for item in d["props"] if item.get("glow")]
     if d.get("post_glow"):                          # the light of the gates' braziers on the ground
         g["glows"] += [((x0 + x1) // 2, y0 + 14) + tuple(d["post_glow"]) for x0, y0, x1, _ in placed["posts"]]
+    more, g["sparks"] = lights(d, g)
+    g["glows"] += more
     lane = g["ground"].lane
     reach = d["maps"]["corridor"] + 160
     near = dict(d, props=[item for item in d["props"] if lane.at(item["x"], item["y"]) < reach])
@@ -840,7 +1289,8 @@ def geometry(d, wc3, cache, log=print):
     k = line.index(g["spawn"][:2])
     g["route"] = line[k::2] + ([line[-1]] if (len(line) - 1 - k) % 2 else [])
     g["tiles"] = cover(g["maps"], width, height)
-    g["cells"], g["canopy_height"] = canopy_cells(wc3, d, cache)
+    g["kinds"] = sorted({k for k, _, _ in g["canopy"]})      # one that stands nowhere beside the road takes no room
+    g["cells"], g["canopy_height"] = canopy_cells(wc3, d, g["kinds"], cache)
     log("  pictures: %d, %.1f million texels; canopy: %d trees of %d kinds, 1024 x %d" % (
         len(g["tiles"]), sum(t[2] * t[3] for t in g["tiles"]) / 1e6, len(g["canopy"]), len(g["cells"]),
         g["canopy_height"]))
@@ -858,7 +1308,8 @@ def geometry(d, wc3, cache, log=print):
     more += ["        },", "        trees={"]
     trees = g["canopy"]
     for k in range(0, len(trees), 8):
-        more.append("            " + " ".join("{%d,%d,%d}," % (kind + 1, x, y) for kind, x, y in trees[k:k + 8]))
+        more.append("            " + " ".join("{%d,%d,%d}," % (g["kinds"].index(kind) + 1, x, y)
+                                              for kind, x, y in trees[k:k + 8]))
     more += ["        },", "    },"]
     g["more"] = more
     return g
@@ -875,15 +1326,18 @@ def paint_canopy(wc3, d, g, cache):
     layer = Layer(1024, g["canopy_height"])
     n = layer.w * layer.h
     layer.r, layer.g, layer.b = bytearray([10]) * n, bytearray([14]) * n, bytearray([8]) * n
-    for tree, cell in zip(d["woods"]["trees"], g["cells"]):
-        s = flat_for(wc3, d, tree, cache)
+    for tree, cell in zip([d["woods"]["trees"][k] for k in g["kinds"]], g["cells"]):
+        s, grade = flat_for(wc3, d, tree, cache), crown_grade(d, tree) or (256, 256, 256, 0, 0, 0)
         for row in range(cell["h"]):
             j = s.oy - cell["oy"] + row
             for col in range(cell["w"]):
                 k = j * s.w + s.ox - cell["ox"] + col
                 if s.body[k]:
                     i = (cell["y"] + row) * layer.w + cell["x"] + col
-                    layer.r[i], layer.g[i], layer.b[i], layer.a[i] = s.r[k], s.g[k], s.b[k], s.body[k]
+                    layer.r[i] = min(255, (s.r[k] * grade[0] >> 8) + grade[3])
+                    layer.g[i] = min(255, (s.g[k] * grade[1] >> 8) + grade[4])
+                    layer.b[i] = min(255, (s.b[k] * grade[2] >> 8) + grade[5])
+                    layer.a[i] = s.body[k]
     return layer.tga()
 
 
@@ -927,9 +1381,12 @@ def build(wc3, d, g, cache, check=False, preview=False, jobs=1, log=print):
     canopy (Canopy.tga) and the track screen's (Preview.tga: the square
     d["preview"] of the world, canopy and all, half its size). `jobs`:
     pictures painted side by side (where the system can fork)."""
+    import gc
     import time
     from paintkit import encode_png, encode_tga
     started = time.time()
+    forget_textures()                   # what laying the zones out left behind, gone before the painters fork
+    gc.collect()
     folder = SCRIPTS.parent / "addon" / "AzerothKart" / "Assets" / "Tracks" / d["folder"]
     count = len(g["tiles"])
     if not check:
@@ -954,6 +1411,7 @@ def build(wc3, d, g, cache, check=False, preview=False, jobs=1, log=print):
     crowns_over(pic, wc3, d, g, cache, x - ox, y - oy)
     log(_settle(folder / "Preview.tga", encode_tga(pic.rows(size // 512, (ox, pic.h - oy - size, size, size))), check))
     log("  pictures %.0fs" % (time.time() - started))
+    _JOB.clear()
     if preview:
         docs = SCRIPTS.parent / "docs" / "art" / "tracks"
         docs.mkdir(parents=True, exist_ok=True)

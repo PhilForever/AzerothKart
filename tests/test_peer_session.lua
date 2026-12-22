@@ -74,9 +74,11 @@ do
         count=count+1
       end
     end
-    assert(versions.felwood==1 and targets.felwood==1 and mechanics.felwood==12,
-        "Felwood's zone run: version 1, one run, the flat courses' physics")
-    assert(count==15 and not versions.test_oval and versions.arathi_basin==3 -- open-grass boundary requires a new geometry version
+    for _,zone in ipairs({"felwood","mount_hyjal"}) do
+        assert(versions[zone]==1 and targets[zone]==1 and mechanics[zone]==12,
+            zone..", a zone run: version 1, one run, the flat courses' physics")
+    end
+    assert(count==16 and not versions.test_oval and versions.arathi_basin==3 -- open-grass boundary requires a new geometry version
         and targets.arathi_basin==3 and mechanics.arathi_basin==14 and targets.warsong_gulch==3
         and versions.alterac_valley==2 and targets.alterac_valley==1 and mechanics.alterac_valley==16,
         "the exact current catalogue includes the flat three-lap Arathi course")

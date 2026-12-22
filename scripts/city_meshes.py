@@ -1,7 +1,8 @@
-"""Procedural scenery models for city and dungeon tracks: what Warcraft III
-has no model for (the Great Forge's Great Anvil and its pumps, the Scarlet
-Armory's training dummies), built from simple solids (boxes, prisms,
-cylinders) and painted with Warcraft III textures.
+"""Procedural scenery models for city, dungeon and zone tracks: what Warcraft
+III has no model for (the Great Forge's Great Anvil and its pumps, the
+Scarlet Armory's training dummies, the World Tree's root over Hyjal's road,
+the light in a raid's door), built from simple solids (boxes, prisms,
+cylinders, tubes) and painted with Warcraft III textures.
 
 A mesh is posed like a Warcraft III model for wc3render.render: world-unit
 triangles round its origin on the ground, a stand-in model whose materials
@@ -63,6 +64,24 @@ def _emblem(u, v):
 
 
 PATTERNS = {"bands": _bands, "emblem": _emblem}
+
+
+def _swirl(u, v):
+    """How far between its two colours a whirling light is at (u, v) of its
+    disc: three arms winding in, brighter toward its heart."""
+    x, y = 2.0 * u - 1.0, 2.0 * v - 1.0
+    r2 = x * x + y * y
+    r = sqrt(r2)
+    if r < 0.02:
+        return 1.0
+    a, b = x * x * x - 3.0 * x * y * y, 3.0 * x * x * y - y * y * y        # (x + iy) cubed: three times its angle
+    c, s = _cos_sin(7.0 * r)
+    arms = 0.5 + 0.5 * (a * c - b * s) / (r2 * r)
+    heart = max(0.0, 1.0 - 1.7 * r)
+    return min(1.0, 0.12 + 0.62 * arms * (1.0 - 0.45 * r) + 0.9 * heart)
+
+
+GRADIENTS = {"swirl": _swirl}                # as a pattern, but mixing its two paints
 
 
 class Mesh:
@@ -161,6 +180,43 @@ class Mesh:
         self.face([a, b, tip], paint, uvs=[(0.0, 0.0), (0.0, 1.0), (1.0, 0.5)], extent=side)   # underside
 
 
+    def tube(self, points, radii, sides, paint):
+        """A round tube along `points` (x, y, z) with a radius at each: u runs
+        round it (whole repeats), v along it."""
+        rings, dirs = [], []
+        for k in range(len(points)):
+            a, b = points[max(0, k - 1)], points[min(len(points) - 1, k + 1)]
+            d = [b[i] - a[i] for i in range(3)]
+            n = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) or 1.0
+            dirs.append([v / n for v in d])
+        up, along = (0.0, 0.0, 1.0), [0.0]
+        for k in range(1, len(points)):
+            along.append(along[-1] + sqrt(sum((points[k][i] - points[k - 1][i]) ** 2 for i in range(3))))
+        side = None
+        for k, (p, d, r) in enumerate(zip(points, dirs, radii)):
+            ref = side or (up if abs(d[2]) < 0.9 else (0.0, 1.0, 0.0))
+            dot = ref[0] * d[0] + ref[1] * d[1] + ref[2] * d[2]
+            a = [ref[i] - dot * d[i] for i in range(3)]              # carried along: the tube does not twist
+            n = sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) or 1.0
+            a = [v / n for v in a]
+            side = a
+            b = (d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0])
+            ring = []
+            for j in range(sides + 1):
+                c, s = _cos_sin(2.0 * pi * j / sides)
+                nrm = tuple(a[i] * c + b[i] * s for i in range(3))
+                ring.append((tuple(p[i] + r * nrm[i] for i in range(3)), nrm))
+            rings.append(ring)
+        around = 2.0 * pi * sum(radii) / len(radii)
+        for k in range(1, len(points)):
+            for j in range(sides):
+                quad = [rings[k - 1][j], rings[k - 1][j + 1], rings[k][j + 1], rings[k][j]]
+                v0, v1 = along[k - 1] / along[-1], along[k] / along[-1]
+                self.face([q[0] for q in quad], paint, [q[1] for q in quad],
+                          [(j / sides, v0), ((j + 1) / sides, v0), ((j + 1) / sides, v1), (j / sides, v1)],
+                          (around, along[-1]), (True, False))
+
+
 def _normal(points):
     (ax, ay, az), (bx, by, bz), (cx, cy, cz) = points[0], points[1], points[2]
     ux, uy, uz = bx - ax, by - ay, bz - az
@@ -176,9 +232,12 @@ def _normal(points):
 
 def _region_sampler(texture, paint):
     """Bilinear samples of a texture rectangle, repeating inside it (never
-    reading its neighbours), times the paint's tint and repeat."""
+    reading its neighbours), times the paint's tint and repeat. A texture
+    read at a smaller stored size has its rectangle made smaller with it."""
     _, _, (x0, y0, x1, y1), tint, _, (ru, rv) = paint
-    width, _, texels = texture
+    (width, _, texels), whole = texture
+    if whole != width:
+        x0, y0, x1, y1 = (v * width // whole for v in (x0, y0, x1, y1))
     span_x, span_y = x1 - x0, y1 - y0
 
     def fetch(x, y):
@@ -207,6 +266,9 @@ def _region_sampler(texture, paint):
 def _sampler(paint, textures):
     if _texture(paint):
         return _region_sampler(textures[paint[1]], paint)
+    if paint[0] in GRADIENTS:
+        mix, one, two = GRADIENTS[paint[0]], paint[1], paint[2]
+        return lambda u, v: [(a + (b - a) * mix(u, v)) / 255.0 for a, b in zip(one, two)] + [1.0]
     if isinstance(paint[0], str):
         choose = PATTERNS[paint[0]]
         pair = (_sampler(paint[1], textures), _sampler(paint[2], textures))
@@ -221,19 +283,22 @@ def _sampler(paint, textures):
 def _paths(paint):
     if _texture(paint):
         return [paint[1]]
+    if paint[0] in GRADIENTS:
+        return []
     if isinstance(paint[0], str):
         return _paths(paint[1]) + _paths(paint[2])
     return []
 
 
-def _loaded(mesh, wc3):
+def _loaded(mesh, wc3, limit=None):
     """A stand-in for wc3render.load's (model, samplers, team): the textures
     read from the extracted files as wc3render reads a model's."""
     paths = sorted({p for paint in mesh.paints for p in _paths(paint)})
     textures, files = {}, []
     for path in paths:
         found = R.archive_file(wc3, path)
-        textures[path] = R.read_dds(found.read_bytes())
+        data = found.read_bytes()
+        textures[path] = R.read_dds(data, limit), int.from_bytes(data[16:20], "little")
         files.append(found.relative_to(wc3).as_posix())
     model = {"textures": [{"replaceable": 0, "file": "", "flags": 0} for _ in mesh.paints],
              "materials": [[{"texture": k, "filter": 0}] for k in range(len(mesh.paints))],
@@ -335,15 +400,80 @@ def sack_dummy(mesh):
     mesh.prism(0, 0, 24, 31, 3.6, 2.4, 12, CLOTH, CLOTH)
 
 
+# ---------------------------------------------------------------------------
+# Mount Hyjal: the World Tree's bark (Reforged's own model of it has roots
+# that lie, none that rises over a road), and the light in the raid's door.
+
+BARK = tex("war3.w3mod:_de.w3mod:doodads/ashenvale/structures/worldtree/worldtree_diffuse.dds", (0, 0, 2048, 2048),
+           tint=(0.76, 0.67, 0.77), period=(190, 260))
+
+
+def _arch(width, height, sway, n=22, foot=60.0):
+    """Points of an arch across x, `height` tall over the ground at its
+    middle, its feet `width` apart, running on `foot` units down into it."""
+    points = []
+    for k in range(n + 1):
+        t = k / float(n)
+        x = (t - 0.5) * width
+        z = 4.0 * height * t * (1.0 - t)
+        points.append((x, sway * (_cos_sin(5.0 * t)[1]), z))
+    a, b = points[0], points[-1]
+    return [(a[0] - 0.35 * foot, a[1], -foot)] + points + [(b[0] + 0.35 * foot, b[1], -foot)]
+
+
+def _taper(n, first, middle, last):
+    out = []
+    for k in range(n):
+        t = k / float(n - 1)
+        a = 1.0 - 2.0 * t if t < 0.5 else 0.0
+        b = 2.0 * t - 1.0 if t > 0.5 else 0.0
+        out.append(middle + (first - middle) * a * a + (last - middle) * b * b)
+    return out
+
+
+def root_arch(mesh):
+    """One of the World Tree's roots, risen over the road: from its thick
+    foot in the west over to the east, a thinner one twined beside it, and
+    small ones running off its feet."""
+    main = _arch(420.0, 158.0, 16.0)
+    mesh.tube(main, _taper(len(main), 62.0, 31.0, 44.0), 18, BARK)
+    twin = [(x * 0.93 + 8.0, y - 26.0 + 0.10 * x, z * 0.84) for x, y, z in _arch(420.0, 158.0, -20.0)]
+    mesh.tube(twin, _taper(len(twin), 26.0, 13.0, 20.0), 12, BARK)
+    for x, y, dx, dy, r in ((-206, -20, -64, -96, 20), (-214, 22, -120, 40, 24), (208, -14, 60, -84, 17), (212, 18, 96, 34, 18),
+                            (-190, 30, -20, 92, 17), (196, 26, 26, 80, 14)):
+        line = [(x + dx * t, y + dy * t, 26.0 * (1.0 - t) * (1.0 - t) - 10.0 * t) for t in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)]
+        mesh.tube(line, [r, r * 0.92, r * 0.8, r * 0.66, r * 0.5, r * 0.3], 10, BARK)
+
+
+FEL_DARK, FEL_BRIGHT = (18, 78, 22), (190, 255, 120)
+
+
+def raid_door(mesh):
+    """The light in a raid's door: a tall disc of green, whirling, standing
+    across x and facing the camera."""
+    n, half, tall = 40, 98.0, 104.0
+    lit = (R.kart.LX, R.kart.LY, R.kart.LZ)                  # turned full to the light: it is one
+    rim = []
+    for k in range(n):
+        c, s = _cos_sin(2.0 * pi * k / n)
+        rim.append(((half * c, 0.0, tall + tall * s), (0.5 + 0.5 * c, 0.5 + 0.5 * s)))
+    paint = ("swirl", FEL_DARK, FEL_BRIGHT)
+    for k in range(n):
+        (a, ua), (b, ub) = rim[k], rim[(k + 1) % n]
+        mesh.face([(0.0, 0.0, tall), a, b], paint, [lit] * 3, [(0.5, 0.5), ua, ub])
+
+
 MESHES = {"great_anvil": great_anvil, "great_pump": great_pump, "pump": pump,
-          "training_dummy": training_dummy, "sack_dummy": sack_dummy}
+          "training_dummy": training_dummy, "sack_dummy": sack_dummy,
+          "root_arch": root_arch, "raid_door": raid_door}
 
 
-def build(name, yaw=270, scale=1.0, wc3=None):
+def build(name, yaw=270, scale=1.0, wc3=None, limit=None):
     """(loaded, triangles) for wc3render.render: the named mesh at `scale`
     world units per mesh unit, turned `yaw` degrees counter-clockwise from
     its authored facing (270, as a model's default, leaves it unturned);
-    its textures read from the extracted Warcraft III files under `wc3`."""
+    its textures read from the extracted Warcraft III files under `wc3`, at
+    most `limit` texels a side (wc3render.read_dds)."""
     mesh = Mesh()
     MESHES[name](mesh)
     c, s = R.YAWS[(yaw - 270) % 360]
@@ -352,4 +482,4 @@ def build(name, yaw=270, scale=1.0, wc3=None):
         posed = tuple((scale * (x * c - y * s), scale * (x * s + y * c), scale * z) for x, y, z in pts)
         turned = tuple((nx * c - ny * s, nx * s + ny * c, nz) for nx, ny, nz in normals)
         triangles.append((posed, turned, uvs, m))
-    return _loaded(mesh, wc3), triangles
+    return _loaded(mesh, wc3, limit), triangles

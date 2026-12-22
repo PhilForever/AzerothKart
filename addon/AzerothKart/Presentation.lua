@@ -1140,6 +1140,8 @@ Presentation.GATE_STYLES = {
     }},
     -- Felwood: braziers burning fel green.
     felwood={post="brazier", tint={0.56, 1.00, 0.36}},
+    -- Mount Hyjal: braziers burning blue as moonfire.
+    mount_hyjal={post="brazier", tint={0.48, 0.78, 1.00}},
 }
 
 -- How far past each end of its gate a post stands, in world units (past the

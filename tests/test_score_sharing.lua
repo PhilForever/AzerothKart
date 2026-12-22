@@ -254,13 +254,16 @@ do
     for _,course in ipairs(owner.namespace.Courses.LIST) do
         if owner.namespace.Courses.available(course.id) then ids[#ids+1]=course.id end
     end
-    assert(#ids==15 and ids[15]=="felwood","fifteen finished courses, including Felwood, Alterac, Arathi and layered Warsong")
+    assert(#ids==16 and ids[15]=="felwood" and ids[16]=="mount_hyjal",
+        "sixteen finished courses, including Mount Hyjal, Felwood, Alterac, Arathi and layered Warsong")
     -- The exchange carries the fourteen boards its HELLO has slots for.
-    -- Felwood's times are saved and shown on their owner's board, and stay there.
+    -- The Road to Hyjal's times are saved and shown on their owner's board, and stay there.
+    local unshared={felwood=true,mount_hyjal=true}
     local Carries=owner.namespace.ScoreSync.Carries
     local shared={}
     for _,id in ipairs(ids) do if Carries(id) then shared[#shared+1]=id end end
-    assert(#shared==14 and not Carries("felwood") and not Carries("test_oval"),"fourteen boards travel; Felwood's does not")
+    assert(#shared==14 and not Carries("felwood") and not Carries("mount_hyjal") and not Carries("test_oval"),
+        "fourteen boards travel; the Road to Hyjal's two do not")
     -- The greeting of the 1.0.0 release (measured from its own files against
     -- this build: the same catalogue hash, each learning the other's rows).
     -- A build that greets otherwise no longer exchanges scores with it:
@@ -273,15 +276,18 @@ do
         ns.ScoreSync.update(token,101,function(_,payload) hello=payload; return true end)
         assert(hello and hello:sub(1,13)=="2 H 98CE7E58 " and #hello==4+16*9-1,
             "the catalogue's hash is the 1.0.0 release's: "..tostring(hello))
-        local felwood=ns.SoloRecords.Context(ns.Courses.build("felwood",ns.Track.crossesGate))
-        list[#list+1]=felwood
-        assert(ns.ScoreSync.new({name="Pin-Realm",contexts=list},100)==nil,
-            "the exchange takes its fourteen boards and no fifteenth")
-        local record={}
-        for key,value in pairs(felwood) do record[key]=value end
-        record.playerName,record.totalTicks,record.finishedAt,record.kartId="Pin-Realm",2000,1792750000,"steam_tank"
-        local placement,changed,why=ns.ScoreSync.publish(token,record,102)
-        assert(placement==nil and changed==false and why=="record","a Felwood time is no record of the exchange's")
+        for zone in pairs(unshared) do
+            local own=ns.SoloRecords.Context(ns.Courses.build(zone,ns.Track.crossesGate))
+            list[#list+1]=own
+            assert(ns.ScoreSync.new({name="Pin-Realm",contexts=list},100)==nil,
+                "the exchange takes its fourteen boards and no fifteenth: "..zone)
+            list[#list]=nil
+            local record={}
+            for key,value in pairs(own) do record[key]=value end
+            record.playerName,record.totalTicks,record.finishedAt,record.kartId="Pin-Realm",2000,1792750000,"steam_tank"
+            local placement,changed,why=ns.ScoreSync.publish(token,record,102)
+            assert(placement==nil and changed==false and why=="record","no record of the exchange's: "..zone)
+        end
     end
     for index,id in ipairs(ids) do
         local saved=owner:finish(2000+index,id)
@@ -289,7 +295,7 @@ do
         assert(saved.playerName=="Course Keeper" and saved.placement and saved.placement.rank==1
             and saved.placement.knownPlayers==1 and saved.placement.previousRank==nil,
             "even a cold first finish returns exact placement without preseeding itself: "..id)
-        assert((saved.placement.own==true)==(id=="felwood") and (saved.placement.own==nil)==(id~="felwood"),
+        assert((saved.placement.own==true)==(unshared[id]==true) and (saved.placement.own==nil)==not unshared[id],
             "only an unshared course's finish is placed on the player's own board: "..id)
     end
     owner:fire("PLAYER_ENTERING_WORLD");learner:fire("PLAYER_ENTERING_WORLD");allMaps:flush()
@@ -299,6 +305,8 @@ do
     end,90)
     assert(#owner:view("felwood").rows==1 and owner:view("felwood").rows[1].totalTicks==2015
         and #learner:view("felwood").rows==0,"Felwood's time is on its owner's board and nobody else's")
+    assert(#owner:view("mount_hyjal").rows==1 and owner:view("mount_hyjal").rows[1].totalTicks==2016
+        and owner:view("mount_hyjal").unshared==true and #learner:view("mount_hyjal").rows==0,"and so is Mount Hyjal's")
     -- Its board is the saved one, and says so; its finish was placed on it.
     local own=owner:view("felwood")
     assert(own.scope=="local" and own.unshared==true and own.context.trackId=="felwood" and own.context.lapCount==1

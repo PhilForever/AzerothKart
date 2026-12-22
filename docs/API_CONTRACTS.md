@@ -1,5 +1,18 @@
 # Implemented simulation and rendering contracts
 
+## Mount Hyjal, the second zone run (Claude, `claude/front-page`, 2026-12-22)
+
+The owner: "get started on Hyjal please". [The course](art/tracks/mount-hyjal.md). It is a zone run by the contract below, which holds for it unchanged; **no addon code was added for it.** Offline tests only; nothing of it is run in the client.
+
+- **`Zones.mount_hyjal`:** `open`, `laps` 1, `fullSpeedToWalls`, `roadRadius` and `wallRadius` 112, four `narrows` at 42, no `solids`, no `iceMap`, 7680 × 4864, a `grassMap` of 960 × 608 cells, forty `tiles`, a `canopy` of 1024 × 2048.
+- **`Courses`:** `mount_hyjal`, `cup="hyjal"`, `geometry="circuit"`, `source="Zones"`, `laps=1`, `rough={label="Rough ground", feedback="Slowing on rough ground"}`; flat Physics12. `Courses.next` steps `felwood`, `mount_hyjal`, `mirage_raceway`.
+- **Wire, appended:** `RaceProtocol` track code `G`; `RoomProtocol.TRACKS[16] = "mount_hyjal"`; `PeerSession` admits it. An older client refuses both, as 1.0.0 does Felwood's; no other code moves.
+- **Scores:** not carried by the exchange (`ScoreSync.Carries("mount_hyjal")` is false): its board is the saved one, `unshared`, as Felwood's.
+- **A canopy may hold what stands over the road.** Four of its entries are not trees: their ground points are on the road (the tunnel's mouth, a rock arch, two of the World Tree's roots) and their feet, off the street, are shut in the grid. They are drawn and fade as crowns do.
+- **Budget:** unchanged, 137 / 307 / 297. Forty pictures are all the tile pool holds: a larger course needs `UI.lua`'s `MAX_TILES` raised.
+- **Release package:** 88 of 89 track backgrounds become BLP, and the package's `Courses.lua` differs in 19 names.
+- **Generators:** `zone_paint.py`'s stretches and moods, spans, lamps, shining pools and lifted trees; `wc3render.py`'s `texture_limit`, ground level and plan height; `city_meshes.py`'s two meshes; `battleground_sprint.py`'s `tunnels`. Each is off unless a layout asks for it.
+
 ## Zone runs: Felwood and the Road to Hyjal (Claude, `claude/front-page`, 2026-12-22)
 
 The owner: "Alright, lets make some maps. Start with Felwood. Bottom to top." And of its first version: "Nah, felwood road should be long. Trees big. It's literally the deep dark woods and the road through is long". [The course](art/tracks/felwood.md), as it is now. Offline tests only; **nothing of it is run in the client.**

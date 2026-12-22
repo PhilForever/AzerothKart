@@ -220,9 +220,10 @@ for _, mutation in ipairs({"schema_before", "schema_callback", "replace_child", 
         else assert(root.schemaVersion==77 and root.highscores==child and next(child.boards)==nil) end
     end)
 end
--- A course the score exchange does not carry (ScoreSync.Carries: Felwood,
--- added after the exchange's catalogue was fixed) keeps its board on this
--- computer: its view says so, and its finish is placed on that board.
+-- A course the score exchange does not carry (ScoreSync.Carries: Felwood and
+-- Mount Hyjal, added after the exchange's catalogue was fixed) keeps its
+-- board on this computer: its view says so, and its finish is placed on that
+-- board.
 local ZONES = {"Track", "MirageRaceway", "Circuit", "CapitalCities", "Dungeon", "ScarletCrusade", "LayeredTrack",
     "Battlegrounds", "ArathiGrass", "Zones", "Courses", "Physics", "Highscores", "SoloRecords"}
 fixture({schemaVersion=1}, function(R, ns, run)
@@ -238,16 +239,17 @@ fixture({schemaVersion=1}, function(R, ns, run)
     local first = R.Finish(token, race, false)
     assert(first.saved and first.placement == nil and R.GetView("felwood").rows[1].totalTicks == 2500,
         "no exchange loaded: saved, no placement, as every course was")
-    -- The exchange loaded, carrying every finished course but Felwood (and,
-    -- as the real one, nothing it has no slot for).
+    -- The exchange loaded, carrying every finished course but the Road to
+    -- Hyjal's (and, as the real one, nothing it has no slot for).
     local carried = {}
-    for _, course in ipairs(ns.Courses.LIST) do carried[course.id] = course.id ~= "felwood" end
+    for _, course in ipairs(ns.Courses.LIST) do carried[course.id] = course.cup ~= "hyjal" end
     ns.ScoreSync = {Carries=function(id) return carried[id] == true end}
     local view = R.GetView("felwood")
     assert(view.unshared == true and view.scope == "local" and view.context.trackId == "felwood"
         and view.context.lapCount == 1 and #view.rows == 1, "Felwood's board is the saved one, marked unshared")
     assert(R.GetView("mirage_raceway").unshared == false and R.GetView("stormwind_city").unshared == false,
         "a carried course's saved board is not unshared")
+    assert(R.GetView("mount_hyjal").unshared == true, "Mount Hyjal's is")
     assert(R.GetView("test_oval").unshared == false and R.GetView("nowhere").unshared == false
         and R.GetView(nil).unshared == false, "nor is a course that is not in the catalogue")
     token, race = felwood(2400)

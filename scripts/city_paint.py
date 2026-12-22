@@ -2375,7 +2375,8 @@ def _rope_column(pic, city, y, x, height, place):
 def sprite_for(wc3, city, item, cache):
     key = ("sprite-v3", item["model"], item["sequence"], item["yaw"], item["scale"], item.get("tint"),
            tuple(item.get("recolor") or ()), item.get("team"), city["lean"], city.get("supersample", 3),
-           tuple(sorted((city.get("replaceables") or {}).items())), item.get("team") or city["team"])
+           tuple(sorted((item.get("replaceables") or city.get("replaceables") or {}).items())),
+           item.get("team") or city["team"])
     if item.get("stone"):
         key += (("stone", tuple(item["stone"])),)
     if item.get("cut") is not None:
@@ -2384,16 +2385,25 @@ def sprite_for(wc3, city, item, cache):
         key += (("alpha_shadow", True),)
     if item.get("bare"):
         key += (("bare", True),)
+    if item.get("lift"):
+        key += (("lift", item["lift"]),)
+    if city.get("texture_limit"):
+        key += (("limit", city["texture_limit"]),)
+    if city.get("ground_level") is not None:
+        key += (("floor", city["ground_level"]),)
+    if item.get("plan_below"):
+        key += (("plan_below", item["plan_below"]),)
     if key not in cache:
         mesh = item.get("mesh")
         sprite = None if mesh else _disk_cache(key)     # meshes are quick to draw: never cached on disk
         if sprite is None:
             if mesh:
-                loaded, triangles = M.build(mesh, item["yaw"], item["scale"], wc3)
+                loaded, triangles = M.build(mesh, item["yaw"], item["scale"], wc3, city.get("texture_limit"))
             else:
                 loaded = R.load(wc3, item["model"], team=item.get("team") or city["team"],
-                                replaceables=city.get("replaceables"))
-                triangles = R.posed(loaded, item["sequence"], item["scale"], item["yaw"])
+                                replaceables=item.get("replaceables") or city.get("replaceables"),
+                                limit=city.get("texture_limit"))
+                triangles = R.posed(loaded, item["sequence"], item["scale"], item["yaw"], item.get("lift", 0.0))
                 if item.get("cut") is not None:
                     # Drop the ground patch some doodads carry (a Barrens rock's
                     # square of dirt): triangles lying wholly this low.
@@ -2405,7 +2415,8 @@ def sprite_for(wc3, city, item, cache):
                 raise SystemExit(f"LAYOUT: {item['model']} has nothing this renderer can draw")
             sprite = R.render(loaded, triangles, ss=city.get("supersample", 3), lean=city["lean"],
                               tint=item.get("tint") or (1.0, 1.0, 1.0), recolor=item.get("recolor"),
-                              stone=item.get("stone"), alpha_shadow=item.get("alpha_shadow", False))
+                              stone=item.get("stone"), alpha_shadow=item.get("alpha_shadow", False),
+                              floor_=city.get("ground_level"), plan_below=item.get("plan_below"))
             sprite["textures"] = sorted(set(files))
             # Samples for placement tests: body texels and plan texels.
             sprite["body_points"] = [(i, j) for j, line in enumerate(sprite["body"]) for i, a in enumerate(line)
