@@ -4,7 +4,7 @@ The first of the Road to Hyjal: a **sprint** from the flight path outside Everlo
 
 ![Winterspring: the whole road at the left, north at the top, and eight places on it at the race window's scale](winterspring-review.png)
 
-**Status:** version 1, by Claude (the addon's maintainer) on `claude/front-page`, registered for solo, two-player and party races with the flat courses' Physics12. **NOT RUN in the client:** its look (how bright the snow and how dark the tunnels are on a real screen, the rock over a tunnel fading as a kart goes in), its pictures' seams, memory and frame cost, its handling and its length in play are all unchecked ([checklist](../../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-winterspring-check-proposed)). The picture above is put together from the shipped files as the game's code puts them together; it is not a screenshot.
+**Status:** version 1, by Claude (the addon's maintainer) on `claude/front-page`, in version 1.2.0 (prepared 2026-12-22), registered for solo, two-player and party races with the flat courses' Physics12. **NOT RUN in the client:** its look (how bright the snow and how dark the tunnels are on a real screen, the rock over a tunnel fading as a kart goes in), its pictures' seams, memory and frame cost, its handling and its length in play are all unchecked ([checklist](../../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-winterspring-check-proposed)). The picture above is put together from the shipped files as the game's code puts them together; it is not a screenshot.
 
 ## What the owner asked
 

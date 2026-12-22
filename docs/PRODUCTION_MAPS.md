@@ -35,7 +35,7 @@ No eight-player implementation or capacity acceptance is claimed.
 | Mount Hyjal (`mount_hyjal`) | 1 | G |
 | Winterspring (`winterspring`) | 1 | H |
 
-**Felwood and Mount Hyjal (in 1.1.0) and Winterspring (after it)** are the
+**Felwood and Mount Hyjal (in 1.1.0) and Winterspring (in 1.2.0)** are the
 fifteenth to seventeenth courses and a fifth cup, the Road to Hyjal, listed
 Winterspring, Felwood, Mount Hyjal: zone runs from `Zones.lua`, one ordered run
 each, flat Physics12 ([Winterspring](art/tracks/winterspring.md),

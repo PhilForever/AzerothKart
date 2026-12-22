@@ -13,7 +13,7 @@ party room's fifteenth track, both appended; no other code moves and no
 message changes shape. A 1.0.0 client refuses both (`invalid_invite`,
 `invalid_course`: measured with its own files) and reads every other course's
 as before. Mount Hyjal, the same day: the code `G` and the sixteenth track, on
-the same terms; Winterspring, after 1.1.0: `H` and the seventeenth, refused by
+the same terms; Winterspring, in 1.2.0: `H` and the seventeenth, refused by
 1.0.0 and 1.1.0 alike. The score wire is unchanged and carries none of them
 ([why](AUTOMATIC_SCORES.md#implementation)).
 

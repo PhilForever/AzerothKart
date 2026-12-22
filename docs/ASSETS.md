@@ -88,7 +88,7 @@ The same painter draws it, with its new pools (Warcraft III's water, tinted), th
 
 The same scripts paint them, for the most part from Warcraft III: Reforged's remade models (`_de`): Lordaeron pines, scorched trees and Icecrown's leafy trees, Ashenvale's, the ruins' and Lordaeron's plants, rocks, ruins and stumps, lamps and braziers, the night elf, orc, furbolg and tauren buildings, ruined and burnt human ones, Ashenvale's World Tree; on Ashenvale, Felwood and Lordaeron winter terrain. The layout is measured from the same client (`scripts/hyjal_survey.json`: numbers only). `Assets/UI/TrackThumbs.tga` gains its sixteenth cell.
 
-[Winterspring](art/tracks/winterspring.md) (`claude/front-page`, 2026-12-22, after 1.1.0) adds `Assets/Tracks/Winterspring/`, as Felwood's:
+[Winterspring](art/tracks/winterspring.md) (`claude/front-page`, 2026-12-22, in 1.2.0) adds `Assets/Tracks/Winterspring/`, as Felwood's:
 
 - `Background1.tga` to `Background21.tga`, 256 to 1024 a side (17.6 million texels: 70 MB raw, 9 MB as the release package's BLPs);
 - `Canopy.tga`, 1024×2048 with alpha: seven kinds of pine, a burnt tree and two spires of rock beside the road; the start's banner, an arch of ice, two broken gates and a serpent's spine over it; and the rock over its five tunnels;

@@ -14,9 +14,9 @@ The owner: "get started on Winterspring ... Add it at the top of Joruney to hyja
 - **Release package:** 109 of 110 track backgrounds become BLP, and the package's `Courses.lua` differs in 20 names.
 - **Generators:** `zone_paint.py`'s burrows, causeways and chasms, lights inside a tunnel, drifts over the road, and a canopy sheet packed by trying orders; `battleground_paint.py`'s share of packed snow and burnt road; `battleground_sprint.py`'s southward gates, each taken where the road crosses its line the gate's way; `city_meshes.py`'s `spine_arch`. Each is off unless a layout asks for it.
 
-## Release metadata for 1.1.0 (Claude, `claude/front-page`, 2026-12-22)
+## Release metadata for 1.1.0 and 1.2.0 (Claude, `claude/front-page`, 2026-12-22)
 
-- **Both TOCs:** `## Version: 1.1.0`, equal to `AK.version` in `Core.lua`; `## Interface: 16001, 16002`, the one line in both, which `validate_project.py` holds exactly and `publish_release.py` reads as CurseForge's game versions 1.60.1 and 1.60.2.
+- **Both TOCs:** `## Version:` (1.1.0, then 1.2.0), equal to `AK.version` in `Core.lua`; `## Interface: 16001, 16002`, the one line in both, which `validate_project.py` holds exactly and `publish_release.py` reads as CurseForge's game versions 1.60.1 and 1.60.2.
 - **`AK.version` is not on the wire** and no module compares it: what two clients can do together follows from the protocols' own versions and tables, as before.
 
 ## Mount Hyjal, the second zone run (Claude, `claude/front-page`, 2026-12-22)

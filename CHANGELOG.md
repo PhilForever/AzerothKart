@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — Winterspring, the third zone run and the Road to Hyjal's first (2026-12-22, `claude/front-page`)
+## 1.2.0 — Winterspring, the third zone run and the Road to Hyjal's first, ready to publish (2026-12-22, `claude/front-page`)
 The owner, with his line drawn on the zone's map: "get started on Winterspring. Let's make it start at the flightpath outside Everlook, then down to Darkwhisper Gorge, ending in the tunnel at the end into hyjal. Add it at the top of Joruney to hyjal in the map selection. Stick to the theme as well." ([the course](docs/art/tracks/winterspring.md))
 - **The course:** one run of 11,206 units along Winterspring's own road at its real length, from the wind riders' nests outside Everlook to the inside of the tunnel to Hyjal; eight gates, a bridge of rock over Frostwhisper Gorge, five tunnels. In `Zones.lua`; `Assets/Tracks/Winterspring/` (twenty-one pictures, the canopy's and a preview); a cell in `TrackThumbs.tga`. Listed first in its cup.
 - **Tunnels:** the rock over each is a piece of the canopy that hides the way under it and fades as the player's kart goes in; the way inside is in the ground's picture. No addon code was needed for it.
@@ -8,7 +8,7 @@ The owner, with his line drawn on the zone's map: "get started on Winterspring. 
 - **Measured from his client:** `scripts/winterspring_survey.json` (map `kalimdor`): ground, heights and water over 3840 × 8192 units and 4,383 placements; numbers only.
 - **Generators:** `zone_paint.py`: ways through the rock and over a gulf with its haze and mist, snow drifting over the road, lights that stay inside a tunnel, a canopy sheet packed by trying orders until one fits. `battleground_paint.py`: packed snow and a burnt road by the share a stretch gives them. `battleground_sprint.py`: gates passed southwards, each where the road crosses its line the gate's own way. `city_meshes.py`: a serpent's spine. All off unless a layout asks; every other course's files are unchanged.
 - **Scores and multiplayer:** as the other two: its times stay on the player's own board, and its codes (`H`, the seventeenth track) are appended.
-- **Menus and readme:** the track, its preview and copy; the players' readme counts seventeen tracks and names the Road to Hyjal's three. `README.md` and the page text still describe 1.1.0, the version players can download, and wait for the next one.
+- **Menus and readme:** the track, its preview and copy; the players' readme counts seventeen tracks and names the Road to Hyjal's three. So do `README.md` and the page text.
 - **Tests:** `test_winterspring` (new) on `tests/zone_checks.lua`, which gained tunnels and bridges of rock; `test_ui` asks that the trees in view take the pool's textures from the north down, on all three; the catalogue's counts. Not installed; nothing of it run in the client.
 
 ## 1.1.0 — the minimap button and the Road to Hyjal, ready to tag (2026-12-22, `claude/front-page`)

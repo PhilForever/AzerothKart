@@ -1,14 +1,15 @@
 # Azeroth Kart: release notes
 
-What changed for players, newest first. This is the text for the changelog
-field of each uploaded file. The repository's [CHANGELOG.md](../../CHANGELOG.md)
-is the development log behind it.
+What changed for players, newest first. Each version's part goes out with it,
+as "What's new" on the CurseForge file and as the text of the GitHub release.
+The repository's [CHANGELOG.md](../../CHANGELOG.md) is the development log
+behind it.
 
-## Unreleased
+## 1.2.0
 
-- A new track, first in Road to Hyjal: **Winterspring**. From the flight path outside Everlook down the snow road, over Frostwhisper Gorge on a narrow bridge of rock, and through Darkwhisper Gorge's canyons and tunnels; the finish is inside the tunnel to Hyjal.
-  - Its times stay on your own board for now, and everyone in a race on it needs this version.
-- Felwood and Mount Hyjal: trees, arches and roots now overlap the right way round wherever the road turns.
+- New track: **Winterspring**, first in the Road to Hyjal cup. Start at the flight path outside Everlook, race down the snow road, cross Frostwhisper Gorge on a narrow bridge of rock, and dive through Darkwhisper Gorge's tunnels to a finish inside the tunnel to Hyjal.
+  - Times stay on your own board for now, and everyone in a race on it needs this version.
+- Felwood and Mount Hyjal: trees, arches and roots now overlap the right way round.
 - This version adds files, so restart the game completely after updating.
 
 ## 1.1.0
