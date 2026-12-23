@@ -2,6 +2,34 @@
 
 > **2026-12-20:** the central leaderboard store left `main` with its test and its catalogue export (`services/`, `tests/test_leaderboard_store.py`, `scripts/export_score_catalog.py`; the owner's clean-up of the public repository, [where they are now](DEVELOPMENT.md#agent-instruction-files)). Commands below that name them are of their time and no longer run on `main`. `python scripts/validate_project.py` now passes without exceptions: the two dead links it used to report are gone.
 
+## Release 1.2.1 (`claude/front-page`, 2026-12-23)
+
+Focused: `python scripts/test_lua.py --runtime lua51 --tests score_sharing score_sync score_discovery winterspring felwood hyjal ui`.
+
+**Whispers to partners who have logged off** ([what it is about](AUTOMATIC_SCORES.md#when-a-partner-logs-off)):
+
+- **The report reproduced** with the released files of 1.0.0 and 1.2.0 and the test's pretend server (scratch): after a partner logs off, 29 failed whispers in half an hour among guildmates or race partners, 60 in an hour and 120 in two in a party that stays; one a minute. With this version: one or none, and no line in the chat.
+- `tests/test_score_sharing.lua`: its server now answers a whisper to someone who is gone, and its three chat windows ask the addon's filters about every system line. One whisper and no line in ten minutes, in an hour and in two; none where "... has gone offline" or the party's list says it first; the player's own whisper to the same person answered to him, in the same moment and later, with and without line numbers; lines about others, other lines and a protected line untouched; a text that numbers the name; the return: by his notice, by his own greeting, by the party's list, by a try after ten minutes; a refused send (`TargetOffline`); an answer that comes within the call, late, or too late to be told from the player's own; no filter to be had; a client that is told nothing (at most six whispers an hour); the older name of the filter list.
+- `tests/test_score_sync.lua`: a silent partner gets nothing but the greeting, at pauses that double; his first word brings back what waited for him. `tests/test_score_discovery.lua`: who of a group is connected, who is not, and what cannot be read.
+- **Deliberate faults:** thirty-eight in the three modules, each caught. Eight were missed at first; the tests were sharpened until none was.
+- **Old and new together** (scratch, the released files of 1.0.0 and 1.2.0 beside this version): boards and new bests cross both ways, in a guild and in a party, before and after either logs off.
+- **What the client does with a chat filter,** read from the live client's own files (1.60.1, build 71619; nothing of them is kept): added through `ChatFrameUtil.AddMessageEventFilter`, kept in a secure array, called through `securecallfunction`, skipped for protected values; `CHAT_MSG_SYSTEM` carries a line number that is never protected.
+
+**Everlook** ([the course](art/tracks/winterspring.md)):
+
+- `tests/test_winterspring.lua`: the wall shuts the town on every side the road passes, the street stays open beside it, the first gate ends at the wall; the rest as for 1.2.0.
+- **Rebuilt byte for byte:** `Zones.lua` and the three zones' ninety-nine pictures (`build_zone_tracks.py --course <zone> --check`, one zone a run, from only the 1,441 Warcraft III files the three sheets' commands name; the models drawn for 1.2.0's check were kept, the new ones drawn afresh), so Felwood and Mount Hyjal are unchanged under the changed generators; `Battlegrounds.lua` and the three battlegrounds' eleven pictures likewise. One zone a run, no painter was killed for memory.
+- **Winterspring's commands were run on the owner's install:** 355 files, every one the same as the build read here (of a texture, the stored copy the build reads).
+- The test driver (scratch): 54.1 seconds, no wall touched, never off the road, the eight gates in order.
+
+**The version:**
+
+- `python scripts/publish_release.py check v1.2.1`: taken. `notes 1.2.1`: the players' notes. **The one push** on a throwaway bare copy at GitHub's state (`main` and `v1.2.0` at `7b09834`): `main` and `v1.2.1` land together.
+- `validate_project.py` STATIC PASS (314 paths); the Python tests (60) OK; the Lua 5.1 suite PASS (64 test files); `preview_ui.py --check` 0 faults; the thumbnails rebuilt byte for byte.
+- **On the developer machine** (`02b4479`): the validator, the tag check, the Python tests (60), the thumbnails, the layout check with the client's fonts (0 faults) and the Lua 5.1 suite (64 files, in four parts), all PASS.
+- Package built there and here from `02b4479`: 212 files, 194.9 MB installed, the same files byte for byte; ZIP 69.9 MB there (69,863,973 bytes, SHA-256 `02ee111b…`).
+- **NOT RUN:** anything of it in the client; the release job for this version; the push against GitHub.
+
 ## Release 1.2.0 (`claude/front-page`, 2026-12-22)
 
 - `python scripts/publish_release.py check v1.2.0`: taken; `v1.1.0`: refused, the addon says 1.2.0. `notes 1.2.0 --github`: that version's notes and the install steps.
@@ -9,7 +37,7 @@
 - `validate_project.py` STATIC PASS (314 paths); the Python tests (60) OK; the Lua 5.1 suite PASS (64 test files); `preview_ui.py --check` 0 faults.
 - Package built from `9b45439`: 212 files, 194.9 MB installed, ZIP 69.4 MB (69,363,162 bytes, SHA-256 `45098a7f…`). Against the build Winterspring was checked on, three files differ: both TOCs and `Core.lua`, by the number.
 - On the developer machine (`9b45439`): the validator, the tag check, the Python tests (60), the layout check with the client's fonts (0 faults) and nine Lua files the change can touch, all PASS; the full suite ran there on `a830d3d`.
-- **NOT RUN:** the release job for this version; the one push against GitHub; anything of Winterspring in the client.
+- **NOT RUN** when this was written: the release job for this version; the one push against GitHub; anything of Winterspring in the client. *(Since: he made the push, the job ran and both sites have the version; he has driven Winterspring to its finish. [The record](RELEASE.md#release-120-prepared-2026-12-22).)*
 
 ## Winterspring (`claude/front-page`, 2026-12-22)
 

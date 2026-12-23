@@ -1,5 +1,22 @@
 # Packaging, deployment and release policy
 
+## Release 1.2.1 (prepared 2026-12-23)
+
+Two things the owner asked for the night 1.2.0 came out: [Everlook as it is](art/tracks/winterspring.md#what-the-owner-asked), and an answer to why the one other player with the addon was "getting a lot of "No player named '...' is currently playing"" ([the cause and what is changed](AUTOMATIC_SCORES.md#when-a-partner-logs-off)). It is published as 1.2.0 was, by [one push](#release-120-prepared-2026-12-22), from the repository's folder:
+
+```
+git push --atomic origin <commit>:refs/heads/main <commit>:refs/tags/v1.2.1
+```
+
+- **What is in it:** [the players' notes](release/CHANGELOG.md): the chat no longer fills with those lines, and Everlook is the walled town at the right of Winterspring's start.
+- **Who needs it for what:** the chat lines come up at the client that whispers, so it is **the other player** who has to update to be rid of them; the owner's own version changes nothing for him. The two versions exchange scores and race each other on every track, Winterspring included.
+- **Version and interface:** `## Version: 1.2.1` in both TOCs and `AK.version`; `## Interface: 16001, 16002` as before. (His live client is now build 71619 of 1.60.1; its interface number is the same.)
+- **Texts:** nothing that `README.md` or [the page text](release/DESCRIPTION.md) says changes. The page on CurseForge still counts what it counted; its text is changed there by hand.
+- **Not run in the client: anything of it.** He looked at Everlook's picture and wrote "Image looks good, approved."; how the town looks in the game, and that the chat stays quiet there, is [still to be seen](../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-check-of-the-chat-after-a-friend-logs-off-121-proposed).
+- **Checked:** [the test plan](TEST_PLAN.md#release-121-claudefront-page-2026-12-23).
+- **Package,** built from `02b4479` on his computer: 212 files, 194.9 MB installed, ZIP 69.9 MB (69,863,973 bytes, SHA-256 `02ee111b…`). Against 1.2.0's, 29 files differ: Winterspring's pictures and data, the thumbnails, the three score modules, and the number in three. The same build elsewhere has the same 212 files, byte for byte, in a ZIP half a megabyte smaller (another zlib). It lies in Claude's worktree (`release/AzerothKart-1.2.1.zip`) for an install at his word.
+- **Preparing it published and pushed nothing.**
+
 ## Release 1.2.0 (prepared 2026-12-22)
 
 The owner, the same evening, given Winterspring and a push that publishes nothing: "Isn't it possible to push to github and publish to curseforge at the same time ish?" It is: **one push carries `main` and the version's tag together.** GitHub has the code and the tag at once; the tag starts the release job, which makes the GitHub release and the CurseForge upload about half an hour later, and CurseForge then approves the file (1.1.0's took fourteen minutes). From the repository's folder:
@@ -19,6 +36,8 @@ git push --atomic origin <commit>:refs/heads/main <commit>:refs/tags/v1.2.0
 - **Checked:** the job's steps that need no CurseForge, on this version: the tag check (`v1.2.0` taken, `v1.1.0` refused), the validator, the Python tests, the Lua 5.1 suite, the notes and the package. The whole job was not rehearsed again: its file and its script are the ones 1.1.0 was published with, and it has 45 minutes for what took 1.1.0 twenty-seven and should take this thirty.
 - **Package,** built from `9b45439`: 212 files, 194.9 MB installed, ZIP 69.4 MB (69,363,162 bytes, SHA-256 `45098a7f…`). Against the build Winterspring was checked on, three files differ: both TOCs and `Core.lua`, by the number. It lies in Claude's worktree on his computer (`release/AzerothKart-1.2.0.zip`) for an install at his word.
 - **Preparing it published and pushed nothing.**
+- **Published (2026-12-22):** he ran that one command the same evening, at `7b09834`. `main` and the tag landed together; the GitHub release "Azeroth Kart 1.2.0" was made at 22:58, and CurseForge lists the file first, 66.6 MB by its own count, for 1.60.1 and 1.60.2, with these notes (read 2026-12-23, 00:38). One push for both sites works.
+- **Run in the client since:** the owner drove Winterspring to its finish at 00:03 that night ([what is known of it](evidence/2026-12-23-release-1.2.0-in-the-client.md)) and had Everlook rebuilt: 1.2.1, above.
 
 ## Release 1.1.0 (prepared 2026-12-22)
 

@@ -1,6 +1,8 @@
 # Documentation index / reading order
 
-**Version 1.2.0 (prepared 2026-12-22, not published yet):** [what it holds and the one push that puts it on GitHub and CurseForge](RELEASE.md#release-120-prepared-2026-12-22). [Winterspring](art/tracks/winterspring.md), first in the Road to Hyjal; nothing of it is run in the client.
+**Version 1.2.1 (prepared 2026-12-23, not published yet):** [what it holds and the one push that publishes it](RELEASE.md#release-121-prepared-2026-12-23). [Everlook as it is](art/tracks/winterspring.md#what-the-owner-asked), and [no more whispers to friends who have logged off](AUTOMATIC_SCORES.md#when-a-partner-logs-off), which filled their chat with "No player named ... is currently playing". Nothing of it is run in the client.
+
+**Version 1.2.0 (tagged by the owner; published on GitHub and CurseForge on 2026-12-22 by one push):** [what it holds and how](RELEASE.md#release-120-prepared-2026-12-22). [Winterspring](art/tracks/winterspring.md), first in the Road to Hyjal. [In the live client](evidence/2026-12-23-release-1.2.0-in-the-client.md): the owner has driven all three of the cup's runs to their finish.
 
 **Version 1.1.0 (tagged by the owner; published on GitHub and CurseForge on 2026-12-22):** [what it holds, what was found on CurseForge and how it was published](RELEASE.md#release-110-prepared-2026-12-22), [the players' release notes](release/CHANGELOG.md), [the page text](release/DESCRIPTION.md). The minimap button, the AddOn list's icon and the Road to Hyjal's two courses. [In the live client](evidence/2026-12-22-release-1.1.0-in-the-client.md): the owner looked at both maps, "Maps look good, lets go."
 
