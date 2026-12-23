@@ -25,7 +25,7 @@ local function folded(value)
     return (value:gsub("[A-Z]",function(char) return string.char(char:byte()+32) end))
 end
 local function bus()
-    local network={now=0,clients={},ordered={},queue={}}
+    local network={now=0,clients={},ordered={},queue={},late={}} -- lag: seconds until an answer is back
     function network:roster()
         local names={}
         for _,client in ipairs(self.ordered) do
@@ -227,7 +227,8 @@ local function bus()
                 end
             elseif item.route=="WHISPER" then
                 item.from.unanswered=item.from.unanswered+1
-                item.from:system(NOT_FOUND:format(item.target))
+                local answer={at=self.now+(self.lag or 0),to=item.from,text=NOT_FOUND:format(item.target)}
+                if self.lag then self.late[#self.late+1]=answer else answer.to:system(answer.text) end
             end
         end
     end
@@ -242,6 +243,10 @@ local function bus()
                 end
             end
             self:flush()
+            while self.late[1] and self.late[1].at<=self.now do
+                local answer=table.remove(self.late,1)
+                answer.to:system(answer.text)
+            end
         end
     end
     function network:untilTrue(test,seconds)
@@ -890,8 +895,18 @@ do
     assert(#here.sends==sent and here.unanswered==0 and #here.shown==1
         and here.shown[1]==GONE_OFFLINE:format(leaver.name))
 
-    -- What the player wrote himself is answered to him: only as many lines
-    -- are held back as this addon sent whispers.
+    -- The answer may take a second or two. One that takes longer is shown;
+    -- the whispers stop all the same.
+    for lag,shown in pairs({[1.75]=0,[2.25]=1}) do
+        n,here,leaver=partners(guild)
+        n.lag=lag
+        leaver.enabled=false
+        n:step(1800)
+        assert(here.unanswered==1 and #here.shown==shown,"an answer after "..lag.." s")
+    end
+
+    -- What the player wrote himself is answered to him: one line is held
+    -- back, the first after a whisper of the addon's own.
     n,here,leaver=partners(guild)
     leaver.enabled=false
     n:untilTrue(function() return here.unanswered==1 end,61)
@@ -911,11 +926,13 @@ do
 
     -- The player finds out first: this addon takes the hint.
     n,here,leaver=partners(guild)
+    sent=#here.sends
+    n:untilTrue(function() return #here.sends>sent end,61)
     leaver.enabled=false
-    n:step(5.25)
+    n:step(2.25)
     here:system(away)
     sent=#here.sends
-    assert(#here.shown==1,"no whisper of the addon's in the last seconds: the line is his")
+    assert(#here.shown==1,"the addon's last whisper reached him seconds ago: the line is the player's")
     n:step(1800)
     assert(#here.sends==sent and here.unanswered==0)
 

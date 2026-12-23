@@ -23,7 +23,7 @@ Measured by running the released files of 1.0.0 and 1.2.0 against a pretend serv
 
 1. **Whom the client knows to be gone is not whispered:** a party or raid member the group's list shows as disconnected; anyone the chat has just said "has gone offline" about; anyone a whisper is refused for because the target is offline.
 2. **The server's line is taken at its word.** After one "No player named ..." about a partner he gets nothing more until something is heard from him: his guild notice after logging in, a race together, or his own greeting. If the party's list shows him as connected all the same, he is tried again after ten minutes.
-3. **That one line is kept out of the chat windows,** because the player whispered nobody. Only a line that answers a whisper of the addon's own from the last five seconds is hidden, one line for each whisper. If the player himself whispers someone who has logged off, he is told so as ever.
+3. **That one line is kept out of the chat windows,** because the player whispered nobody. Hidden is only the first such line within two seconds of a whisper of the addon's own (the server answers in far less), so at most one for each parting. If the player himself whispers someone who has logged off, he is told so as ever, unless he does it in just those two seconds.
 4. **Silence counts too,** in case none of the above works on some client: a partner who has said nothing for two and a half minutes gets only the greeting, at pauses that double.
 
 He comes back as he always did, only faster: his notice to the guild is answered like a newcomer's, and he learns whatever was driven while he was away.

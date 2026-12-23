@@ -37,9 +37,11 @@ local CHANNEL_LEASE,GROUP_LEASE,PEER_LEASE = 30,15,1800
 -- target is offline) or by the group's list, which shows him disconnected.
 -- He gets nothing until something is heard from him; one whom the group's
 -- list shows as connected is tried again after AWAY_RETRY seconds.
--- whispered[key]={times}: this module's whispers of the last ANSWER_WAIT
--- seconds, the only ones whose "No player named" line it may keep from the chat.
-local AWAY_RETRY,ANSWER_WAIT = 600,5
+-- whispered[key]=time: this module's last whisper to him. If it is no more
+-- than ANSWER_WAIT seconds old, the next "No player named" line about him is
+-- its answer and is kept out of the chat; the server answers in far less. Kept
+-- short, because the player may whisper him too and must see his own answer.
+local AWAY_RETRY,ANSWER_WAIT = 600,2
 local away,whispered,lastLine = {},{},nil
 local nextBeacon,lastBeacon,beaconRegistered,leaveChecks,nextLeaveCheck = nil,nil,false,0,0
 
@@ -273,9 +275,7 @@ local function discover(now)
     for id in pairs(away) do
         if present[id] then discovery.away=discovery.away+1 else away[id]=nil end
     end
-    for id,times in pairs(whispered) do
-        if not times[1] or now-times[#times]>ANSWER_WAIT then whispered[id]=nil end
-    end
+    for id,at in pairs(whispered) do if now-at>ANSWER_WAIT then whispered[id]=nil end end
     table.sort(peers,function(a,b) return key(a)<key(b) end)
     if #peers>Sync.MAX_PEERS then
         clearAdmission(now,"Sharing capacity reached (32-peer test limit)")
@@ -372,13 +372,6 @@ local function markAway(id,now)
     away[id]={at=now,group=false}
     nextScan=0
 end
--- This module's whispers to him that the server may still answer, oldest first.
-local function unanswered(id,now)
-    local times=whispered[id]
-    while times and times[1] and now-times[1]>ANSWER_WAIT do table.remove(times,1) end
-    if times and not times[1] then whispered[id],times=nil,nil end
-    return times
-end
 -- The name in a line of the server's, by the client's own text for it, or nil.
 local patterns={}
 local function named(line,global)
@@ -396,8 +389,8 @@ local function named(line,global)
 end
 -- What the server says about someone who is not there: a partner named in it
 -- is left alone from then on. -> true when the line is the answer to a
--- whisper of this module's own, which the player never wrote and need not see.
--- A line the player's own whisper brought back is his: it stays.
+-- whisper of this module's own (`whispered`), which the player never wrote and
+-- need not see. What his own whisper brings back is his: it stays.
 function Sharing.SystemLine(line,lineID)
     if not plain(line) or type(line)~="string" then return false end
     local now=read(GetTime)
@@ -412,9 +405,8 @@ function Sharing.SystemLine(line,lineID)
     local name=missing or named(line,"ERR_FRIEND_OFFLINE_S")
     if not name then return false end
     local id=key(name)
-    local times=missing and unanswered(id,now)
-    local own=times~=nil
-    if own then table.remove(times,1) end -- each whisper brings back one line
+    local own=missing~=nil and whispered[id]~=nil and now-whispered[id]<=ANSWER_WAIT
+    if own then whispered[id]=nil end -- answered: the next line is not its
     if own or partner(id,now) then markAway(id,now) end
     lastLine={line=line,lineID=lineID,at=now,own=own}
     return own
@@ -433,8 +425,8 @@ local function nativeSend(peer,payload)
     if type(success)~="number" then return false end
     -- Noted before the call: the answer could come within it.
     local id=key(peer)
-    local times=unanswered(id,lastNow) or {}
-    times[#times+1],whispered[id]=lastNow,times
+    local before=whispered[id]
+    whispered[id]=lastNow
     -- These transient markers prevent a reentrant race/probe arm during Send.
     core.akNetworkOwner,core.akNetworkSending=Sharing,Sharing
     local ok,result=pcall(C_ChatInfo.SendAddonMessageLogged,Sharing.PREFIX,payload,"WHISPER",peer)
@@ -442,7 +434,7 @@ local function nativeSend(peer,payload)
     if core.akNetworkOwner==Sharing then core.akNetworkOwner=nil end
     result=ok and plain(result) and type(result)=="number" and result or nil
     if result==success then return true end
-    times[#times]=nil -- nothing was sent, so nothing is answered
+    whispered[id]=before -- nothing was sent, so nothing is answered
     -- The client can know by itself that he is not there.
     if result and result==read(function() return resultEnums.TargetOffline end) then markAway(id,lastNow) end
     return false
