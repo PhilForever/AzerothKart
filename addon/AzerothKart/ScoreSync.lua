@@ -2,8 +2,12 @@
 -- Native identity/lease checks, persistence and UI notifications belong to ScoreSharing.
 local _, AK = ...
 local H = assert(AK and AK.Highscores, "Highscores required")
+-- QUIET_AFTER: two clients that share greet each other every HELLO_INTERVAL,
+-- so a partner who has said nothing for this long is most likely gone. Until
+-- he is heard from again he gets nothing but the greeting, and that at
+-- intervals as long as his silence (60, 120, 240 ... seconds).
 local Sync = {PREFIX="AZKSCR2", MAX_BYTES=151, MAX_PEERS=32, SEND_INTERVAL=1,
-    HELLO_INTERVAL=60, REQUEST_TIMEOUT=120, MAX_ROWS=50}
+    HELLO_INTERVAL=60, REQUEST_TIMEOUT=120, MAX_ROWS=50, QUIET_AFTER=150}
 AK.ScoreSync = Sync
 local courseIds={"mirage_raceway","stormwind_city","ironforge_gp",
     "darnassus_canopy","orgrimmar_canyon","undercity_slime","thunder_bluff_skyway","scarlet_graveyard",
@@ -196,7 +200,7 @@ function Sync.discover(token,names,now)
         if key~=s.key and not admitted[key] then
             if #order>=Sync.MAX_PEERS then return false,"capacity" end
             admitted[key]=s.peers[key] or {name=normalized,hello=true,nextHello=now,want={},reply={},urgent={},
-                nextTry=now,failures=0,rxAt=now,rxCount=0}
+                nextTry=now,failures=0,rxAt=now,rxCount=0,heardAt=now}
             order[#order+1]=key
         end
     end
@@ -236,6 +240,8 @@ function Sync.receive(token,name,payload,now)
     s.rxCount,peer.rxCount=s.rxCount+1,peer.rxCount+1
     if s.rxCount>128 or peer.rxCount>8 then return false,"rate" end
     local m,problem=Sync.decode(payload);if not m then return false,problem end
+    if now-peer.heardAt>Sync.QUIET_AFTER then peer.hello=true end -- back: greeted at once
+    peer.heardAt,peer.nextHello=now,math.min(peer.nextHello,now+Sync.HELLO_INTERVAL)
     if m.kind=="HELLO" then
         if m.catalogHash~=s.catalogHash then
             peer.compatible=false;return false,"incompatible"
@@ -278,6 +284,7 @@ local function nextCode(t)
 end
 local function candidate(s,peer,priority,now)
     if now<peer.nextTry then return nil end
+    if now-peer.heardAt>Sync.QUIET_AFTER and (priority~=2 or now<peer.nextHello) then return nil end
     if priority==1 and peer.compatible then
         local code=nextCode(peer.urgent)
         if code then return {kind="NEW",code=code,record=peer.urgent[code]} end
@@ -322,7 +329,8 @@ function Sync.update(token,now,sendFn)
                 if called and accepted==true then
                     s.sent,peer.failures=s.sent+1,0
                     if m.kind=="NEW" then if peer.urgent[m.code]==m.record then peer.urgent[m.code]=nil end
-                    elseif m.kind=="HELLO" then peer.hello,peer.nextHello=false,now+Sync.HELLO_INTERVAL
+                    elseif m.kind=="HELLO" then
+                        peer.hello,peer.nextHello=false,now+math.max(Sync.HELLO_INTERVAL,now-peer.heardAt)
                     elseif m.kind=="REQUEST" then
                         peer.want[m.code]=nil
                         peer.waiting={code=m.code,deadline=now+Sync.REQUEST_TIMEOUT,received=0,seen={}}

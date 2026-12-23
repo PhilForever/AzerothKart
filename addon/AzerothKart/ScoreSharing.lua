@@ -7,6 +7,11 @@
 -- its own), the player's party or raid, and the racers of a multiplayer
 -- session. The exchange itself stays a paced whisper between two clients.
 --
+-- A whisper to someone who has logged off makes the server write "No player
+-- named '...' is currently playing." into the player's chat. So nobody who is
+-- known to be gone is whispered (see `away` below), and the one line that a
+-- whisper of this module can still cause is kept out of the chat windows.
+--
 -- The custom channel this module once joined for its member list is no
 -- longer joined (CHANNEL_DISCOVERY is off): on the live realms addons cannot
 -- use custom channels, and a hidden channel outlives the addon. A client
@@ -25,8 +30,17 @@ local allowed, status, statusKey = {}, "Waiting for world", nil
 local notified, announcing = {}, false
 local channelPeers,groupPeers,remembered = {},{},{}
 local channelUntil,groupUntil = 0,0
-local discovery = {channel="pending",group="unsupported",remembered=0,guild="pending"}
+local discovery = {channel="pending",group="unsupported",remembered=0,away=0,guild="pending"}
 local CHANNEL_LEASE,GROUP_LEASE,PEER_LEASE = 30,15,1800
+-- away[key]={at=time,group=boolean}: a partner who is not there. Set by the
+-- server's own words (SystemLine), by the client's (a send refused because the
+-- target is offline) or by the group's list, which shows him disconnected.
+-- He gets nothing until something is heard from him; one whom the group's
+-- list shows as connected is tried again after AWAY_RETRY seconds.
+-- whispered[key]={times}: this module's whispers of the last ANSWER_WAIT
+-- seconds, the only ones whose "No player named" line it may keep from the chat.
+local AWAY_RETRY,ANSWER_WAIT = 600,5
+local away,whispered,lastLine = {},{},nil
 local nextBeacon,lastBeacon,beaconRegistered,leaveChecks,nextLeaveCheck = nil,nil,false,0,0
 
 local function plain(value)
@@ -177,9 +191,15 @@ end
 local function refreshGroup(now,name)
     local group,reason=AK.ScoreDiscovery.ReadGroup({
         GetNumGroupMembers=GetNumGroupMembers,IsInRaid=IsInRaid,NameUtil=NameUtil,
-        issecretvalue=issecretvalue},name)
+        UnitIsConnected=UnitIsConnected,issecretvalue=issecretvalue},name)
     discovery.group=group and "ready" or reason or "pending"
-    if group then groupPeers,groupUntil=group.peers,now+GROUP_LEASE
+    if group then
+        groupPeers,groupUntil=group.peers,now+GROUP_LEASE
+        for _,peer in ipairs(group.offline) do away[key(peer)]={at=now,group=true} end
+        for _,peer in ipairs(group.peers) do
+            local mark=away[key(peer)]
+            if mark and mark.group then away[key(peer)]=nil end
+        end
     elseif now>=groupUntil then groupPeers={} end
     return group
 end
@@ -224,14 +244,23 @@ local function discover(now)
     local group=refreshGroup(now,name)
     if not group and now<groupUntil then nextScan=math.min(nextScan,groupUntil) end
 
-    local peers,names={},{}
+    local peers,names,present={},{},{}
     local own=name and key(name)
-    local function add(peer)
+    -- listed: a list the client keeps says he is there, so a mark older than
+    -- AWAY_RETRY is given another try. A remembered one waits to be heard.
+    local function add(peer,listed)
         local id=key(peer)
-        if id~=own and not names[id] then names[id]=true;peers[#peers+1]=peer end
+        present[id]=true
+        if id==own or names[id] then return end
+        local mark=away[id]
+        if mark then
+            if not listed or mark.group or now-mark.at<AWAY_RETRY then return end
+            away[id]=nil
+        end
+        names[id]=true;peers[#peers+1]=peer
     end
-    for _,peer in ipairs(channelPeers) do add(peer) end
-    for _,peer in ipairs(groupPeers) do add(peer) end
+    for _,peer in ipairs(channelPeers) do add(peer,true) end
+    for _,peer in ipairs(groupPeers) do add(peer,true) end
     discovery.remembered=0
     for id,peer in pairs(remembered) do
         if now>=peer.untilTime then remembered[id]=nil
@@ -239,6 +268,13 @@ local function discover(now)
             discovery.remembered=discovery.remembered+1;add(peer.name)
             nextScan=math.min(nextScan,peer.untilTime)
         end
+    end
+    discovery.away=0
+    for id in pairs(away) do
+        if present[id] then discovery.away=discovery.away+1 else away[id]=nil end
+    end
+    for id,times in pairs(whispered) do
+        if not times[1] or now-times[#times]>ANSWER_WAIT then whispered[id]=nil end
     end
     table.sort(peers,function(a,b) return key(a)<key(b) end)
     if #peers>Sync.MAX_PEERS then
@@ -272,6 +308,7 @@ function Sharing.RememberPeer(name)
         if count>=Sync.MAX_PEERS then return false end
     end
     remembered[id]={name=name,untilTime=now+PEER_LEASE}
+    away[id]=nil -- heard from, so there
     nextScan=0
     return true
 end
@@ -302,7 +339,8 @@ end
 local function heardBeacon(sender,now)
     local name=H.NormalizeName(sender)
     local known=name and remembered[key(name)]
-    known=known~=nil and now<known.untilTime
+    -- One who had left starts afresh, so he is answered like a newcomer.
+    known=known~=nil and now<known.untilTime and not away[key(name)]
     if not Sharing.RememberPeer(sender) then return end
     discovery.guild="heard"
     -- A newcomer is answered, so it learns who is here without waiting for
@@ -314,9 +352,8 @@ local function heardBeacon(sender,now)
         if not nextBeacon or nextBeacon>soon then nextBeacon=soon end
     end
 end
-local function admitted(name,now)
-    local id=key(name)
-    if not allowed[id] then return false end
+-- In one of the sources, whether or not he is there just now.
+local function partner(id,now)
     local known=remembered[id]
     if known and now<known.untilTime then return true end
     if now<channelUntil then
@@ -326,6 +363,61 @@ local function admitted(name,now)
         for _,peer in ipairs(groupPeers) do if key(peer)==id then return true end end
     end
     return false
+end
+local function admitted(name,now)
+    local id=key(name)
+    return allowed[id]==true and not away[id] and partner(id,now)
+end
+local function markAway(id,now)
+    away[id]={at=now,group=false}
+    nextScan=0
+end
+-- This module's whispers to him that the server may still answer, oldest first.
+local function unanswered(id,now)
+    local times=whispered[id]
+    while times and times[1] and now-times[1]>ANSWER_WAIT do table.remove(times,1) end
+    if times and not times[1] then whispered[id],times=nil,nil end
+    return times
+end
+-- The name in a line of the server's, by the client's own text for it, or nil.
+local patterns={}
+local function named(line,global)
+    local text=_G[global]
+    if not plain(text) or type(text)~="string" then return nil end
+    if not patterns[text] then
+        local found
+        local pattern=text:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]","%%%0")
+        pattern,found=pattern:gsub("%%%%s","(.+)")
+        if found==0 then pattern,found=pattern:gsub("%%%%1%%%$s","(.+)") end
+        patterns[text]=found==1 and "^"..pattern.."$" or false
+    end
+    local name=patterns[text] and line:match(patterns[text])
+    return name and H.NormalizeName(name:match("%[(.-)%]") or name) or nil
+end
+-- What the server says about someone who is not there: a partner named in it
+-- is left alone from then on. -> true when the line is the answer to a
+-- whisper of this module's own, which the player never wrote and need not see.
+-- A line the player's own whisper brought back is his: it stays.
+function Sharing.SystemLine(line,lineID)
+    if not plain(line) or type(line)~="string" then return false end
+    local now=read(GetTime)
+    if type(now)~="number" then return false end
+    if not plain(lineID) then lineID=nil end
+    -- One line comes here from every chat window and from this module's own
+    -- frame, all within one frame of the game: it is judged once.
+    if lastLine and lastLine.line==line and lastLine.lineID==lineID and lastLine.at==now then
+        return lastLine.own
+    end
+    local missing=named(line,"ERR_CHAT_PLAYER_NOT_FOUND_S")
+    local name=missing or named(line,"ERR_FRIEND_OFFLINE_S")
+    if not name then return false end
+    local id=key(name)
+    local times=missing and unanswered(id,now)
+    local own=times~=nil
+    if own then table.remove(times,1) end -- each whisper brings back one line
+    if own or partner(id,now) then markAway(id,now) end
+    lastLine={line=line,lineID=lineID,at=now,own=own}
+    return own
 end
 local function nativeSend(peer,payload)
     if not unblocked() then return false end
@@ -339,12 +431,21 @@ local function nativeSend(peer,payload)
     local resultEnums=type(Enum)=="table" and Enum.SendAddonMessageResult
     local success=type(resultEnums)=="table" and read(function() return resultEnums.Success end)
     if type(success)~="number" then return false end
+    -- Noted before the call: the answer could come within it.
+    local id=key(peer)
+    local times=unanswered(id,lastNow) or {}
+    times[#times+1],whispered[id]=lastNow,times
     -- These transient markers prevent a reentrant race/probe arm during Send.
     core.akNetworkOwner,core.akNetworkSending=Sharing,Sharing
     local ok,result=pcall(C_ChatInfo.SendAddonMessageLogged,Sharing.PREFIX,payload,"WHISPER",peer)
     if core.akNetworkSending==Sharing then core.akNetworkSending=nil end
     if core.akNetworkOwner==Sharing then core.akNetworkOwner=nil end
-    return ok and plain(result) and type(result)=="number" and result==success
+    result=ok and plain(result) and type(result)=="number" and result or nil
+    if result==success then return true end
+    times[#times]=nil -- nothing was sent, so nothing is answered
+    -- The client can know by itself that he is not there.
+    if result and result==read(function() return resultEnums.TargetOffline end) then markAway(id,lastNow) end
+    return false
 end
 function Sharing.Update()
     local now=clock()
@@ -377,19 +478,25 @@ function Sharing.Message(prefix,payload,route,sender)
     end
     if prefix~=Sharing.PREFIX or route~="WHISPER" or type(payload)~="string" or #payload>Sync.MAX_BYTES then return end
     local name=H.NormalizeName(sender)
-    if not name or not allowed[key(name)] then return end
+    local id=name and key(name)
+    if not id or not (allowed[id] or away[id]) then return end
     if not unchanged(true) then
         writable,problem=false,"Saved community scores changed; reload to continue"
         changed();return
     end
     local now=clock()
     if not now then return end
+    -- A partner who was away and speaks is back: taken up again at once.
+    if away[id] and partner(id,now) then
+        away[id]=nil;nextScan=0
+        discover(now)
+    end
     if not admitted(name,now) then return end
     local handled=Sync.receive(engine,name,payload,now)
     if handled then
         -- Renew only an already confirmed racing partner. A score packet can
         -- never introduce an arbitrary sender or extend a different source.
-        local known=remembered[key(name)]
+        local known=remembered[id]
         if known then known.untilTime=now+PEER_LEASE end
         persist()
         local view=Sync.view(engine)
@@ -450,15 +557,16 @@ function Sharing.GetView(trackId)
         peers=view.peers or 0,connected=view.connected or 0,queued=view.queued or 0,
         received=view.received or 0,lastReceived=view.lastReceived,
         discovery={channel=discovery.channel,group=discovery.group,remembered=discovery.remembered,
-            guild=discovery.guild}}
+            guild=discovery.guild,away=discovery.away}}
 end
 function Sharing.Report()
     local view=engine and Sync.view(engine) or {}
     local message=("Azeroth Kart scores: %s | discovered=%d connected=%d queued=%d received=%d")
         :format(status,view.peers or 0,view.connected or 0,view.queued or 0,view.received or 0)
     if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage(message) else print(message) end
-    local details=("Azeroth Kart scores: discovery guild=%s group=%s remembered=%d channel=%s")
-        :format(tostring(discovery.guild),tostring(discovery.group),discovery.remembered,tostring(discovery.channel))
+    local details=("Azeroth Kart scores: discovery guild=%s group=%s remembered=%d away=%d channel=%s")
+        :format(tostring(discovery.guild),tostring(discovery.group),discovery.remembered,discovery.away,
+            tostring(discovery.channel))
     if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage(details) else print(details) end
 end
 function Sharing.Init(coreFrame)
@@ -479,6 +587,17 @@ function Sharing.Init(coreFrame)
             writable=false;problem="Score events unavailable"
         end
     end
+    -- The server's lines about people who have left. Without them the
+    -- partners' own silence still slows the whispers down (ScoreSync).
+    pcall(frame.RegisterEvent,frame,"CHAT_MSG_SYSTEM")
+    local add=type(ChatFrameUtil)=="table" and ChatFrameUtil.AddMessageEventFilter
+        or ChatFrame_AddMessageEventFilter
+    if type(add)=="function" then
+        pcall(add,"CHAT_MSG_SYSTEM",function(_,_,line,...)
+            local ok,own=pcall(Sharing.SystemLine,line,(select(10,...)))
+            return ok and own==true
+        end)
+    end
     frame:SetScript("OnEvent",function(_,event,...)
         if event=="PLAYER_ENTERING_WORLD" then
             world=true;nextScan,nextJoin=0,0;idleSince=nil
@@ -488,6 +607,9 @@ function Sharing.Init(coreFrame)
             world=false;idleSince=nil;allowed={};channelPeers,groupPeers={},{};channelUntil,groupUntil=0,0
             status="Sharing paused outside world";changed()
         elseif event=="CHAT_MSG_ADDON_LOGGED" then Sharing.Message(...)
+        elseif event=="CHAT_MSG_SYSTEM" then
+            local line=...
+            Sharing.SystemLine(line,(select(11,...)))
         elseif event=="GROUP_ROSTER_UPDATE" then
             -- An event can arrive before its rows. Only a complete snapshot
             -- replaces membership; pending data retains the bounded lease.

@@ -4,7 +4,12 @@ local GLOBALS={"AzerothKartDB","C_ChatInfo","Enum","GetTime","GetServerTime",
     "InCombatLockdown","NameUtil","UnitNameUnmodified","Constants","issecretvalue",
     "CreateFrame","JoinPermanentChannel","GetChannelName","GetNumDisplayChannels","GetChannelDisplayInfo",
     "DEFAULT_CHAT_FRAME","SetSelectedDisplayChannel","GetSelectedDisplayChannel",
-    "ListChannelByName","date","GetNumGroupMembers","IsInRaid","IsInGuild","LeaveChannelByName"}
+    "ListChannelByName","date","GetNumGroupMembers","IsInRaid","IsInGuild","LeaveChannelByName",
+    "UnitIsConnected","ChatFrameUtil","ChatFrame_AddMessageEventFilter",
+    "ERR_CHAT_PLAYER_NOT_FOUND_S","ERR_FRIEND_OFFLINE_S"}
+-- What the server writes to someone whose whisper finds nobody, and to his
+-- friends and guildmates when a player logs off.
+local NOT_FOUND,GONE_OFFLINE="No player named '%s' is currently playing.","%s has gone offline."
 local function pack(...) return {n=select("#",...),...} end
 local unpack=unpack or table.unpack -- the client's Lua 5.1 has the first; the suite's Lua 5.4 run the second
 local function using(client,fn,...)
@@ -38,7 +43,7 @@ local function bus()
     function network:client(name,db)
         local client={name=name,db=db or {schemaVersion=1},namespace={},frames={},messages={},
             sends={},refreshes=0,joins=0,registered={},enabled=true,joined=false,
-            combat=false,chatLocked=false,core={},globals={}}
+            combat=false,chatLocked=false,core={},globals={},unanswered=0,shown={},filters={}}
         self.clients[folded(name)]=client;self.ordered[#self.ordered+1]=client
         local g=client.globals
         g.GetTime=function() return network.now end
@@ -56,6 +61,36 @@ local function bus()
             end
             return peers[index]
         end}
+        g.UnitIsConnected=function(unit)
+            local member=network.clients[folded(g.NameUtil.GetUnmodifiedUnitFullName(unit) or "")]
+            return member~=nil and member.enabled
+        end
+        g.ERR_CHAT_PLAYER_NOT_FOUND_S,g.ERR_FRIEND_OFFLINE_S=NOT_FOUND,GONE_OFFLINE
+        g.ChatFrameUtil={AddMessageEventFilter=function(event,filter)
+            assert(event=="CHAT_MSG_SYSTEM","the chat windows' other lines are left alone")
+            client.filters[#client.filters+1]=filter
+        end}
+        -- A line of the server's: every chat window asks the filters about it,
+        -- and the module's own frame hears it in between.
+        function client:system(text,lineID)
+            network.lines=(network.lines or 0)+1
+            lineID=lineID or (network.unnumbered and 0 or network.lines)
+            local shown=0
+            for window=1,3 do
+                local hidden=false
+                using(self,function()
+                    for _,filter in ipairs(self.filters) do
+                        hidden=hidden or filter({},"CHAT_MSG_SYSTEM",text,"","","","","",0,0,"",0,lineID,"",0,false)
+                    end
+                end)
+                if not hidden then shown=shown+1 end
+                if window==2 and self.frame.events.CHAT_MSG_SYSTEM then
+                    self:fire("CHAT_MSG_SYSTEM",text,"","","","","",0,0,"",0,lineID,"",0,false)
+                end
+            end
+            assert(shown==0 or shown==3,"every chat window shows a line or none does")
+            if shown>0 then self.shown[#self.shown+1]=text end
+        end
         g.GetNumGroupMembers=function() return client.group and #client.group or 0 end
         g.IsInRaid=function() return client.raid==true end
         g.InCombatLockdown=function() return client.combat end
@@ -121,9 +156,18 @@ local function bus()
                     and client.core.akNetworkSending==client.namespace.ScoreSharing,
                     "native call has transient ownership and reentry markers")
                 local packet={from=client,to=network.clients[folded(target)],prefix=prefix,
-                    payload=payload,route=route,sender=name,at=network.now}
+                    payload=payload,route=route,sender=name,target=target,at=network.now}
                 client.sends[#client.sends+1]=packet
                 if client.onSend then client.onSend(packet) end
+                -- A client can know by itself that he is not there.
+                if client.knowsWhoIsOffline and not (packet.to and packet.to.enabled) then
+                    client.refusals=(client.refusals or 0)+1;return 12
+                end
+                if client.answeredAtOnce and not (packet.to and packet.to.enabled) then
+                    client.unanswered=client.unanswered+1
+                    client:system(NOT_FOUND:format(target)) -- within the very call
+                    return 0
+                end
                 network.queue[#network.queue+1]=packet
                 return 0
             end,
@@ -181,6 +225,9 @@ local function bus()
                 elseif target.registered[item.prefix] then
                     target:fire("CHAT_MSG_ADDON_LOGGED",item.prefix,item.payload,item.route,item.sender)
                 end
+            elseif item.route=="WHISPER" then
+                item.from.unanswered=item.from.unanswered+1
+                item.from:system(NOT_FOUND:format(item.target))
             end
         end
     end
@@ -768,4 +815,232 @@ do
     assert(d.joins==0 and e.joins==0,"party discovery needs no channel either")
 end
 
-originalPrint("score sharing: automatic native-roster whispers, finish notices, quiet catch-up/reload, bounded pacing and preserved saves (mock APIs)")
+-- Someone logs off (reported 2026-12-23). His partners' clients went on
+-- whispering to him, for half an hour after they last heard from him and in a
+-- party without end, and each whisper brought "No player named ..." into the
+-- player's chat: one a minute.
+do
+    local function guild(here,leaver) here.guild,leaver.guild="Kart Club","Kart Club" end
+    local function party(here,leaver) group({here,leaver},{here.name,leaver.name}) end
+    local function partners(setup,prepare)
+        local n=bus();n.channelDiscovery=false
+        local here,leaver=n:client("Pilot Friend"),n:client("Fizzle Gearspark")
+        if prepare then prepare(here) end
+        setup(here,leaver)
+        assert(here:finish(650).saved and leaver:finish(700).saved)
+        here:fire("PLAYER_ENTERING_WORLD");leaver:fire("PLAYER_ENTERING_WORLD");n:flush()
+        n:untilTrue(function() return #here:view().rows==2 and #leaver:view().rows==2 end,180)
+        n:step(200)
+        assert(here.unanswered==0 and #here.shown==0 and here:view().discovery.away==0 and here:view().connected==1,
+            "nothing goes unanswered while both are there")
+        return n,here,leaver
+    end
+    local function returns(n,leaver) -- a fresh login with what he had saved
+        local again=n:client(leaver.name,leaver.db)
+        again.guild,again.group,again.raid=leaver.guild,leaver.group,leaver.raid
+        again:fire("PLAYER_ENTERING_WORLD");n:flush()
+        return again
+    end
+    local function both(n,here,again,ticks)
+        n:untilTrue(function() return here:view().connected==1 and again:view().connected==1 end,120)
+        n:untilTrue(function() return again:view().rows[1].totalTicks==ticks end,60)
+        assert(here:view().discovery.away==0)
+    end
+    local away=NOT_FOUND:format("Fizzle Gearspark")
+
+    -- One whisper finds nobody. Its line stays out of every chat window, and
+    -- there is no second, although a new best is driven meanwhile.
+    local n,here,leaver=partners(guild)
+    leaver.enabled=false
+    n:untilTrue(function() return here.unanswered==1 end,61)
+    n:step(0.25)
+    assert(#here.shown==0 and here:view().discovery.away==1 and here:view().peers==0)
+    local sent=#here.sends
+    n:step(300)
+    assert(here:finish(640).saved)
+    n:step(300)
+    assert(#here.sends==sent and here.unanswered==1 and #here.shown==0,"he is left alone")
+    -- He is back within the half hour: his notice is answered like a
+    -- newcomer's, and he learns the best he missed.
+    local again=returns(n,leaver)
+    n:untilTrue(function() return again.beacons~=nil end,30)
+    n:step(0.25)
+    assert(here:view().discovery.away==0 and here:view().peers==1,"his notice alone takes him up again")
+    both(n,here,again,640)
+    assert(here.unanswered==1)
+
+    -- Away for longer than anyone is remembered: the same.
+    n,here,leaver=partners(guild)
+    leaver.enabled=false
+    n:step(7200)
+    assert(here.unanswered==1 and #here.shown==0 and here:view().discovery.away==0
+        and here:view().discovery.remembered==0,"two hours: one whisper, no line, nothing kept")
+    assert(here:finish(630).saved)
+    both(n,here,returns(n,leaver),630)
+
+    -- "... has gone offline" comes first: not even one whisper. That line is
+    -- the game's own and is shown, a moment after a whisper that reached him too.
+    n,here,leaver=partners(guild)
+    sent=#here.sends
+    n:untilTrue(function() return #here.sends>sent end,61)
+    leaver.enabled=false
+    here:system(GONE_OFFLINE:format(leaver.name))
+    sent=#here.sends
+    n:step(3600)
+    assert(#here.sends==sent and here.unanswered==0 and #here.shown==1
+        and here.shown[1]==GONE_OFFLINE:format(leaver.name))
+
+    -- What the player wrote himself is answered to him: only as many lines
+    -- are held back as this addon sent whispers.
+    n,here,leaver=partners(guild)
+    leaver.enabled=false
+    n:untilTrue(function() return here.unanswered==1 end,61)
+    here:system(away)
+    assert(#here.shown==1,"his own whisper of the same moment")
+    for _=1,3 do n:step(1);here:system(away) end
+    assert(#here.shown==4,"and every later one")
+    n:step(1800)
+    assert(here.unanswered==1)
+    -- The same where the lines bear no number of their own.
+    n,here,leaver=partners(guild)
+    n.unnumbered=true
+    leaver.enabled=false
+    n:untilTrue(function() return here.unanswered==1 end,61)
+    for _=1,3 do n:step(1);here:system(away) end
+    assert(#here.shown==3)
+
+    -- The player finds out first: this addon takes the hint.
+    n,here,leaver=partners(guild)
+    leaver.enabled=false
+    n:step(5.25)
+    here:system(away)
+    sent=#here.sends
+    assert(#here.shown==1,"no whisper of the addon's in the last seconds: the line is his")
+    n:step(1800)
+    assert(#here.sends==sent and here.unanswered==0)
+
+    -- Lines about others and about other things change nothing.
+    n,here,leaver=partners(guild)
+    for _,text in ipairs({NOT_FOUND:format("Somebody Else"),GONE_OFFLINE:format("Somebody Else"),
+            "You have learned a new ability: Frostbolt.","",NOT_FOUND:format("")}) do here:system(text) end
+    here.globals.issecretvalue=function(value) return value==away end
+    here:system(away)
+    here.globals.issecretvalue=function() return false end
+    n:step(0.25)
+    assert(#here.shown==6 and here:view().discovery.away==0 and here:view().connected==1)
+    -- Some languages number the name in the text.
+    here.globals.ERR_CHAT_PLAYER_NOT_FOUND_S="Es ist kein Spieler namens \"%1$s\" online (%)."
+    here:system("Es ist kein Spieler namens \""..leaver.name.."\" online (%).")
+    n:step(0.25)
+    assert(here:view().discovery.away==1 and #here.shown==7)
+    -- He was there all the time: his next greeting takes him up again.
+    n:untilTrue(function() return here:view().connected==1 and here:view().discovery.away==0 end,65)
+
+    -- In a party: the client's list says who is connected.
+    n,here,leaver=partners(party)
+    leaver.enabled=false
+    here:fire("GROUP_ROSTER_UPDATE")
+    sent=#here.sends
+    n:step(3600)
+    assert(#here.sends==sent and here.unanswered==0 and #here.shown==0 and here:view().peers==0)
+    assert(here:finish(620).saved)
+    again=returns(n,leaver)
+    here:fire("GROUP_ROSTER_UPDATE")
+    both(n,here,again,620)
+
+    -- One who is remembered as well: not whispered while the list shows him
+    -- gone, and taken up again as soon as it shows him back.
+    n,here,leaver=partners(party)
+    using(here,function() assert(here.namespace.ScoreSharing.RememberPeer(leaver.name)) end)
+    n:step(1)
+    leaver.enabled=false
+    here:fire("GROUP_ROSTER_UPDATE")
+    sent=#here.sends
+    n:step(300)
+    assert(#here.sends==sent and here.unanswered==0 and here:view().peers==0
+        and here:view().discovery.away==1 and here:view().discovery.remembered==1)
+    leaver.enabled,leaver.combat=true,true -- back, and too busy to greet
+    here:fire("GROUP_ROSTER_UPDATE")
+    n:step(1.25)
+    assert(here:view().peers==1 and here:view().discovery.away==0 and #here.sends>sent)
+
+    -- The server missed him once although he is there (say, on his way
+    -- through a portal), and he is too busy to greet: tried again after ten
+    -- minutes, because the party's list has him.
+    n,here,leaver=partners(party)
+    leaver.combat=true
+    here:system(away)
+    sent=#here.sends
+    n:step(590)
+    assert(#here.sends==sent and here:view().peers==0)
+    n:step(20)
+    assert(#here.sends>sent and here:view().peers==1 and here.unanswered==0)
+
+    -- The same where the list does not say: a try every ten minutes, unseen.
+    n,here,leaver=partners(party,function(client) client.globals.UnitIsConnected=nil end)
+    leaver.enabled=false
+    n:step(3600)
+    assert(here.unanswered>=1 and here.unanswered<=7 and #here.shown==0,"tries: "..here.unanswered)
+    assert(here:finish(610).saved)
+    both(n,here,returns(n,leaver),610)
+
+    -- The client refuses by itself (TargetOffline): asked once.
+    n,here,leaver=partners(guild,function(client)
+        client.globals.Enum.SendAddonMessageResult.TargetOffline=12;client.knowsWhoIsOffline=true
+    end)
+    leaver.enabled=false
+    n:untilTrue(function() return here.refusals==1 end,61)
+    n:step(1)
+    here:system(away)
+    assert(#here.shown==1,"nothing was sent, so the line is an answer to the player")
+    n,here,leaver=partners(guild,function(client)
+        client.globals.Enum.SendAddonMessageResult.TargetOffline=12;client.knowsWhoIsOffline=true
+    end)
+    leaver.enabled=false
+    n:step(3600)
+    assert(here.refusals==1 and here.unanswered==0 and #here.shown==0,"refused: "..tostring(here.refusals))
+
+    -- The line may even come while the whisper is being sent.
+    n,here,leaver=partners(guild,function(client) client.answeredAtOnce=true end)
+    leaver.enabled=false
+    n:step(3600)
+    assert(here.unanswered==1 and #here.shown==0)
+
+    -- No filter to be had: the line shows, once, and the whispers stop.
+    n,here,leaver=partners(guild,function(client) client.filters={} end)
+    leaver.enabled=false
+    n:step(3600)
+    assert(here.unanswered==1 and #here.shown==1)
+
+    -- Nothing tells the addon anything (no texts, no filter): his silence
+    -- alone still makes five whispers out of the thirty.
+    local function deaf(client)
+        client.globals.ERR_CHAT_PLAYER_NOT_FOUND_S,client.globals.ERR_FRIEND_OFFLINE_S=nil,nil
+        client.globals.UnitIsConnected=nil
+        client.filters={}
+    end
+    for name,setup in pairs({guild=guild,party=party}) do
+        n,here,leaver=partners(setup,deaf)
+        leaver.enabled=false
+        n:step(3600)
+        assert(here.unanswered>=3 and here.unanswered<=6 and #here.shown==here.unanswered,
+            name..": "..here.unanswered.." whispers in an hour")
+        assert(here:finish(600).saved)
+        both(n,here,returns(n,leaver),600)
+    end
+
+    -- The older name of the filter list, and none at all.
+    local old=bus();old.channelDiscovery=false
+    local plainClient=old:client("Plain Client")
+    assert(#plainClient.filters==1 and #plainClient.frames==1,"one filter, no further frame")
+    local kept={}
+    plainClient.globals.ChatFrameUtil=nil
+    plainClient.globals.ChatFrame_AddMessageEventFilter=function(event,filter) kept[#kept+1]=event..type(filter) end
+    using(plainClient,function() plainClient.namespace.ScoreSharing.Init(plainClient.core) end)
+    assert(#kept==1 and kept[1]=="CHAT_MSG_SYSTEMfunction")
+    plainClient.globals.ChatFrame_AddMessageEventFilter=nil
+    using(plainClient,function() plainClient.namespace.ScoreSharing.Init(plainClient.core) end)
+    assert(#kept==1)
+end
+
+originalPrint("score sharing: automatic native-roster whispers, finish notices, quiet catch-up/reload, bounded pacing, nobody whispered who has left and preserved saves (mock APIs)")

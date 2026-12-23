@@ -112,6 +112,8 @@ end
 
 -- Independent native group discovery, not a multiplayer participant limit.
 -- A missing/partial roster is pending, never evidence that known peers left.
+-- A member the client shows as disconnected is listed apart (offline): he is
+-- still in the group, but a whisper to him only brings back a chat line.
 -- No joins, selection changes or packets are performed by this reader.
 function Discovery.ReadGroup(api, selfName)
     if type(api)~="table" or type(api.GetNumGroupMembers)~="function"
@@ -150,8 +152,14 @@ function Discovery.ReadGroup(api, selfName)
     end
     local group,reason=shape()
     if not group then return nil,reason end
+    -- Only a plain false says so; anything unreadable counts as connected.
+    local function disconnected(unit)
+        if type(api.UnitIsConnected)~="function" then return false end
+        local ok,connected=pcall(api.UnitIsConnected,unit)
+        return ok and visible(connected) and connected==false
+    end
     local function members()
-        local players,keys,ownPresent={},{},false
+        local players,keys,ownPresent,gone={},{},false,{}
         for index=1,group.members do
             local unit=group.raid and "raid"..index or (index==1 and "player" or "party"..(index-1))
             local ok,name=pcall(api.NameUtil.GetUnmodifiedUnitFullName,unit)
@@ -166,16 +174,25 @@ function Discovery.ReadGroup(api, selfName)
                 local previous=players[id]
                 if not previous then keys[#keys+1]=id end
                 if not previous or bytesBefore(normalized,previous) then players[id]=normalized end
+                gone[id]=disconnected(unit) and (not previous or gone[id]) or false
             end
         end
         if group.members>0 and not ownPresent then return nil,"pending" end
         table.sort(keys,bytesBefore)
-        local peers={}
-        for index,id in ipairs(keys) do peers[index]=players[id] end
-        return peers
+        local peers,offline={},{}
+        for _,id in ipairs(keys) do
+            local list=gone[id] and offline or peers
+            list[#list+1]=players[id]
+        end
+        return {peers=peers,offline=offline}
     end
-    local peers,why=members()
-    if not peers then return nil,why end
+    local function same(a,b)
+        if #a~=#b then return false end
+        for index,name in ipairs(a) do if b[index]~=name then return false end end
+        return true
+    end
+    local roster,why=members()
+    if not roster then return nil,why end
     -- A callback can replace membership without changing its count. Read the
     -- bounded identities again as well as the shape before admitting a list.
     local current,changed=shape()
@@ -183,12 +200,13 @@ function Discovery.ReadGroup(api, selfName)
     if current.members~=group.members or current.raid~=group.raid then return nil,"pending" end
     local verified,problem=members()
     if not verified then return nil,problem end
-    if #peers~=#verified then return nil,"pending" end
-    for index,name in ipairs(peers) do if verified[index]~=name then return nil,"pending" end end
+    if not same(roster.peers,verified.peers) or not same(roster.offline,verified.offline) then
+        return nil,"pending"
+    end
     current,changed=shape()
     if not current then return nil,changed end
     if current.members~=group.members or current.raid~=group.raid then return nil,"pending" end
-    return {peers=peers,ready=true,members=group.members,raid=group.raid}
+    return {peers=roster.peers,offline=roster.offline,ready=true,members=group.members,raid=group.raid}
 end
 
 return Discovery

@@ -423,4 +423,57 @@ for i=1,8 do assert(S.receive(rx,"Birch Vale",hello,0)) end
 local allowed,rate=S.receive(rx,"Birch Vale",hello,0)
 assert(not allowed and rate=="rate" and S.view(rx).queued<=8)
 assert(S.receive(rx,"Birch Vale",hello,1),"incoming allowance refills with explicit time")
-print("score sync: bounded readable packets, automatic catchup/convergence, priority PB publication, tier notices, retries and roster/identity guards")
+
+-- A partner who has gone silent is most likely gone: he gets the greeting and
+-- nothing else, each time after a pause as long as his silence. The first
+-- word from him brings everything back at once.
+do
+    local host,guest=pair({},{})
+    drive(host,guest,0,300)
+    assert(S.view(host).connected==1 and signature(host)==signature(guest))
+    local kinds={}
+    local function count(first,last,hears)
+        local sent={}
+        for now=first,last do
+            S.update(host,now,function(_,payload)
+                sent[#sent+1]=now;kinds[payload:sub(3,3)]=(kinds[payload:sub(3,3)] or 0)+1
+                return true
+            end)
+            if hears then hears(now) end
+        end
+        return sent
+    end
+    local fast=record("Amber Stone",400)
+    count(301,301+S.QUIET_AFTER) -- silent for a little longer than any partner who is there
+    kinds={}
+    local _,changed=S.publish(host,fast,301+S.QUIET_AFTER)
+    assert(changed)
+    local sent=count(302+S.QUIET_AFTER,4000)
+    assert(kinds.H==#sent and #sent<=5,"nothing but a few greetings in an hour: "..#sent)
+    for index=2,#sent do
+        assert(sent[index]-sent[index-1]>=S.HELLO_INTERVAL*2^(index-1),"each pause is longer than the last")
+    end
+    local greeting
+    local returned=new("Birch Vale")
+    assert(S.discover(returned,{"Amber Stone"},4000))
+    S.update(returned,4000,function(_,payload) greeting=payload;return true end)
+    assert(S.receive(host,"Birch Vale",greeting,4001))
+    kinds={}
+    sent=count(4001,4004)
+    assert(kinds.N==1 and kinds.H==1,"the best that waited for him and a greeting go out at once")
+    -- A partner who is there is greeted as often as before.
+    kinds={}
+    sent=count(4005,4005+600,function(now)
+        if now%60==0 then assert(S.receive(host,"Birch Vale",greeting,now)) end
+    end)
+    assert(kinds.H>=9 and kinds.H<=11,"once a minute while he answers: "..kinds.H)
+    -- Two minutes without a word are no absence yet, but the pause has grown:
+    -- his next word brings the minute back.
+    local last=4605
+    repeat last=last+1;sent=count(last,last) until #sent==1 and last-4560>=100
+    assert(last-4560<S.QUIET_AFTER and S.receive(host,"Birch Vale",greeting,last+1))
+    kinds={}
+    count(last+1,last+1+S.HELLO_INTERVAL)
+    assert(kinds.H==1,"greeted within a minute of his word")
+end
+print("score sync: bounded readable packets, automatic catchup/convergence, priority PB publication, tier notices, retries, fewer greetings to the silent and roster/identity guards")

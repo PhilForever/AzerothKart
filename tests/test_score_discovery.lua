@@ -238,4 +238,39 @@ for _,change in ipairs({"count","kind","member"}) do
     rejectGroup(groupApi,"pending")
 end
 
-print("score discovery: bounded cached channels and independent native groups; full names, stable copies, partial/protected refusal and no UI mutations")
+-- A member who has logged off is still in the group. He is listed apart, so
+-- that nobody whispers him; what cannot be read counts as connected.
+do
+    local gone={party1=false}
+    g,groupApi=groupFixture()
+    groupApi.UnitIsConnected=function(unit) return gone[unit]~=false end
+    local left=assert(D.ReadGroup(groupApi,GROUP_SELF))
+    assert(#left.peers==0 and #left.offline==1 and left.offline[1]==GROUP_FRIEND and left.members==2,
+        "a disconnected member is not a peer")
+    gone.party1=true
+    left=assert(D.ReadGroup(groupApi,GROUP_SELF))
+    assert(#left.offline==0 and left.peers[1]==GROUP_FRIEND,"and is one again when he is back")
+    for _,unreadable in ipairs({function() return nil end,function() error("native refusal") end,
+            function() return 0 end,false}) do
+        groupApi.UnitIsConnected=unreadable
+        left=assert(D.ReadGroup(groupApi,GROUP_SELF))
+        assert(#left.offline==0 and left.peers[1]==GROUP_FRIEND,"no plain answer: he counts as connected")
+    end
+    local hidden={}
+    groupApi.issecretvalue=function(value) return value==hidden end
+    groupApi.UnitIsConnected=function() return hidden end
+    assert(#D.ReadGroup(groupApi,GROUP_SELF).offline==0,"a protected answer is none")
+    g,groupApi=groupFixture()
+    local asked=0
+    groupApi.UnitIsConnected=function() asked=asked+1;return asked>1 end
+    rejectGroup(groupApi,"pending") -- the two readings of the list must agree
+    g,groupApi=groupFixture()
+    g.count,g.raid=4,true
+    g.names={raid1=GROUP_FRIEND,raid2="Zebra Stone",raid3=GROUP_SELF,raid4="Amber Stone"}
+    groupApi.UnitIsConnected=function(unit) return unit~="raid2" and unit~="raid4" end
+    left=assert(D.ReadGroup(groupApi,GROUP_SELF))
+    assert(#left.peers==1 and left.peers[1]==GROUP_FRIEND and #left.offline==2
+        and left.offline[1]=="Amber Stone" and left.offline[2]=="Zebra Stone","a raid's lists are both sorted")
+end
+
+print("score discovery: bounded cached channels and independent native groups; full names, stable copies, partial/protected refusal, members who are gone and no UI mutations")

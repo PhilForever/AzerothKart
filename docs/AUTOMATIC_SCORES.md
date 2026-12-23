@@ -2,6 +2,38 @@
 
 > **2026-12-20, added by Claude; the text below is otherwise as Codex wrote it.** Partners are no longer found through a chat channel. Since 2026-12-05 they are guildmates (a one-character notice on the guild's addon channel), the members of the party or raid, and race partners ([ADR 0024](adr/0024-party-races-over-the-group-channel.md), item 8); the exchange described below is unchanged. **First evidence in the live game that it delivers:** [a solo time crossed between two clients in a party](evidence/2026-12-20-party-races-and-score-exchange.md). Two things to know: the exchange carries a client's whole board, so times are passed on beyond the players who met; and with more than 32 possible partners in total (group members plus remembered guildmates and race partners) this build stops sharing altogether until there are fewer.
 
+## When a partner logs off
+
+*Added by Claude, 2026-12-23, for version 1.2.1. Offline tests; not run in the client.*
+
+**The report.** The one other player with the addon was "getting a lot of" the server's line "No player named '...' is currently playing.", with the owner's character in it, since 1.0.0.
+
+**The cause.** The exchange is a whisper from one client to another, and the server answers a whisper to someone who is not there with that line in the sender's chat. Up to 1.2.0 nothing in the addon noticed. A partner stayed a partner for thirty minutes after he was last heard from (a guild notice, a race together, a score message), or for as long as he was listed in the party or raid, where a member who has logged off stays; and each partner is greeted once a minute. So the *other* player, the one who stayed, got a line a minute. The one who left never sees it, and an addon that hides such lines (EverAuras' library Chomp does, for every addon's whispers) covers it up. It is not a fault of the exchange itself: nothing was lost.
+
+Measured by running the released files of 1.0.0 and 1.2.0 against a pretend server, two clients that had exchanged their boards, one logging off:
+
+| Lines in the chat of the one who stays | 1.0.0 and 1.2.0 | 1.2.1 | 1.2.1, if it is told nothing |
+|---|---|---|---|
+| guildmates, or partners of a race: half an hour, then no more | 29 | 0 (one whisper finds nobody, its line is hidden) | 5 |
+| the same, when the chat says "... has gone offline" | 29 | 0 (no whisper) | 5 |
+| a party that stays together, an hour | 60 | 0 | 6 |
+| a party that stays together, two hours | 120 | 0 | 7 |
+
+**What 1.2.1 does,** in this order:
+
+1. **Whom the client knows to be gone is not whispered:** a party or raid member the group's list shows as disconnected; anyone the chat has just said "has gone offline" about; anyone a whisper is refused for because the target is offline.
+2. **The server's line is taken at its word.** After one "No player named ..." about a partner he gets nothing more until something is heard from him: his guild notice after logging in, a race together, or his own greeting. If the party's list shows him as connected all the same, he is tried again after ten minutes.
+3. **That one line is kept out of the chat windows,** because the player whispered nobody. Only a line that answers a whisper of the addon's own from the last five seconds is hidden, one line for each whisper. If the player himself whispers someone who has logged off, he is told so as ever.
+4. **Silence counts too,** in case none of the above works on some client: a partner who has said nothing for two and a half minutes gets only the greeting, at pauses that double.
+
+He comes back as he always did, only faster: his notice to the guild is answered like a newcomer's, and he learns whatever was driven while he was away.
+
+**Both players' versions matter separately.** The lines appear at the client that whispers. A player on 1.0.0 to 1.2.0 goes on getting them until he updates, whatever his friends run. Until then, `/reload` after the friend has logged off (and leaving the party) ends them: partners are remembered in memory only.
+
+**The two-player duel** whispers as well, but only to the name its player typed, three times for an invitation and for at most five seconds once a race runs. There the line is an answer to something the player did, and it is left alone.
+
+## How it was built
+
 Implemented on `codex/automatic-score-sync`, from `1c029f8`. This connects the
 existing saved solo results, pure community ranking and menu. No manual result
 exchange, desktop uploader or continuously logged-in scorekeeper is required.
@@ -115,7 +147,8 @@ own that 1.0.0 ignores; that is not designed.
   Confirmed racing peers live30minutes in memory; accepted score traffic can
   renew an already admitted remembered peer. Receive/send check expiry before
   use, even if a race/combat has prevented the next idle scan. Remembered names
-  are not persisted and do not alter score save schemas.
+  are not persisted and do not alter score save schemas. Since 1.2.1 a partner
+  who is known to have left is skipped by all of them ([above](#when-a-partner-logs-off)).
 - `ScoreSync` owns readable versioned HELLO/digest, request, row, end and new-best
   packets. Full Forever names are preserved. Current contexts and registered
   kart IDs are validated. Canonical merges converge after duplicates/reordering.
