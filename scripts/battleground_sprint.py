@@ -68,7 +68,7 @@ def sprint_heights(d, g):
     bridge's deck)."""
     from pathlib import Path
     from battleground_paint import Survey
-    sv = Survey(Path(__file__).resolve().parent / d["survey"])
+    sv = Survey(Path(__file__).resolve().parent / d["survey"], d.get("mounds", ()))
     grid, cols, rows = sv.grid, sv.cols, sv.rows
     height = g["height"]
 
@@ -136,7 +136,7 @@ def sprint_props(d, g, wc3, cache, log=print):
     from battleground_paint import Survey
     from city_paint import body_clear, sprite_for
     from wc3render import forget_textures
-    sv = Survey(Path(__file__).resolve().parent / d["survey"])
+    sv = Survey(Path(__file__).resolve().parent / d["survey"], d.get("mounds", ()))
     street = sprint_street(d, g)
     height = g["height"]
     kept, near, wet = [], 0, 0
@@ -183,7 +183,7 @@ def sprint_maps(d, g, wc3, cache, log=print, plan_of=None):
     cell, inset = spec["cell"], WALL_INSET
     width, height = g["width"], g["height"]
     cols, rows = width // cell, height // cell
-    sv = Survey(Path(__file__).resolve().parent / d["survey"])
+    sv = Survey(Path(__file__).resolve().parent / d["survey"], d.get("mounds", ()))
     scols, srows, gs = sv.cols, sv.rows, sv.grid
     hts = survey_heights(sv, spec["smooth"])
 

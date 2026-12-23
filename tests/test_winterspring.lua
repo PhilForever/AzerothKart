@@ -1,6 +1,6 @@
 -- Winterspring, the first of the Road to Hyjal: one run (a sprint) from the
--- wind riders' roost outside Everlook round the town and south down the snow
--- road, past Ice Thistle Hills and Owl Wing Thicket, over the bridge of rock
+-- wind riders' roost outside Everlook along the town's wall and south down the
+-- snow road, past Ice Thistle Hills and Owl Wing Thicket, over the bridge of rock
 -- that spans Frostwhisper Gorge, and through Darkwhisper Gorge's canyons and
 -- the tunnels between them into the last tunnel, the one Mount Hyjal's run
 -- comes out of: the finish is inside it. Its generated definition (Zones.lua,
@@ -42,8 +42,8 @@ for index,gate in ipairs(data.gates) do
     local nx, ny = index > 5 and -1 or 0, index < 6 and -1 or 0
     assert(gate.nx == nx and gate.ny == ny, gate.name .. " is passed the way the road goes")
 end
--- The grid: at the flight path, between the wind riders' two nests, on the
--- road and facing down it (south, a little west), the start's banner ahead.
+-- The grid: at the flight path, on the road and facing down it (south, a
+-- little west), the start's banner ahead.
 assert(track.surfaceAt(spawn.x, spawn.y) == "road" and math.abs(spawn.heading + 1.813588) < 1e-9
     and math.sin(spawn.heading) < -0.9 and spawn.y > 7900, "the grid faces down the road")
 
@@ -62,6 +62,38 @@ assert(ways > 40, "the bridge and the tunnels, looked at in " .. ways .. " place
 Zone.gates(track, data, 420, 130)
 local steps = Zone.route(AK, track, data, spawn)
 assert(steps > 2600, "the run walked in " .. steps .. " steps")
+
+-- Everlook is walled, in the bend on the right of the start (the owner's
+-- picture): down its west wall and along its south wall the street is open
+-- 86 units from its middle, and the wall shuts all from 128 on; nothing is
+-- open at the gate or anywhere in the town. Across the road from it the
+-- ground is open farther out.
+do
+    local function isOpen(x, y) return open(math.floor(x / 8), math.floor(y / 8)) end
+    for _,place in ipairs({{2500, 7537}, {2542, 7580}, {2600, 7600}, {2704, 7700}, {2704, 7830}, {2810, 7580}, {2880, 7760},
+        {2900, 7480}, {2520, 7690}}) do
+        assert(not isOpen(place[1], place[2]), ("the town is shut at %d, %d"):format(place[1], place[2]))
+    end
+    local looked, across = 0, 0
+    for index=1,#data.centerline - 1 do
+        local a, b = data.centerline[index], data.centerline[index + 1]
+        local length = Zone.distance(a.x, a.y, b.x, b.y)
+        if length > 0 and (a.x < 2400 and a.y > 7505 and a.y < 7760 or a.x > 2500 and a.x < 2660 and a.y > 7250) then
+            local nx, ny = -(b.y - a.y) / length, (b.x - a.x) / length         -- to the left of the way: the town's side
+            assert(isOpen(a.x + 86 * nx, a.y + 86 * ny), ("the street is open by the wall at %.0f, %.0f"):format(a.x, a.y))
+            for out=128,176,8 do
+                assert(not isOpen(a.x + out * nx, a.y + out * ny),
+                    ("the wall shuts the ground %d out at %.0f, %.0f"):format(out, a.x, a.y))
+            end
+            if isOpen(a.x - 128 * nx, a.y - 128 * ny) then across = across + 1 end
+            looked = looked + 1
+        end
+    end
+    assert(looked > 25 and across > looked / 2, ("the wall, looked at in %d places, the ground open across the road in %d")
+        :format(looked, across))
+    local first = data.gates[1]
+    assert(math.max(first.ax, first.bx) < 2456 and math.min(first.ax, first.bx) < 2160, "the first gate ends at the wall")
+end
 
 -- The run ends in the tunnel to Mount Hyjal: the finish is crossed inside
 -- the last narrows, well in from its mouth, and there is road enough beyond

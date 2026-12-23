@@ -995,7 +995,7 @@ WS_TUNNELS = [("First tunnel", (2497, 1628), (2510, 1388)), ("Second tunnel", (1
 WS_BRIDGE_REACH, WS_TUNNEL_REACH, WS_APPROACH = 66, 72, 40
 WINTER_LINE = _line(WS_ROUTE, [WS_BRIDGE] + WS_TUNNELS, WS_APPROACH)
 WS_GATES = [
-    ("Everlook", "y-", 7528),
+    ("Everlook", "y-", 7640),
     ("Ice Thistle Hills", "y-", 6060),
     ("Owl Wing Thicket", "y-", 4700),
     ("Frostwhisper Gorge", "y-", 3230),
@@ -1115,8 +1115,8 @@ WINTER.update({
 WINTER.update({
     "blend": 420,
     "moods": {
-        "town": {"light": ((0, 1.0), (46, 0.99), (84, 0.94), (130, 0.86), (220, 0.72), (420, 0.54)),
-                 "flecks": (0.92, 1.05), "tint": (0.94, 0.96, 1.08), "tone": (0.66, 0.76, 1.10), "air": (14, 16, 38),
+        "town": {"light": ((0, 1.0), (46, 0.99), (84, 0.94), (130, 0.88), (220, 0.78), (420, 0.62)),
+                 "flecks": (0.92, 1.05), "tint": (0.98, 0.94, 1.08), "tone": (0.78, 0.72, 1.08), "air": (20, 14, 38),
                  "under": 0.0, "packed": 1.0},
         "snow": {"light": ((0, 1.0), (46, 0.98), (84, 0.88), (130, 0.72), (220, 0.56), (420, 0.42)),
                  "flecks": (0.86, 1.07), "tint": (0.88, 0.94, 1.10), "tone": (0.54, 0.68, 1.10), "air": (10, 14, 40),
@@ -1226,7 +1226,7 @@ WS_TREES = [
     dict(prop(_SPIRE % 6, 0, 0, yaw=270, scale=0.5, tint=(1.0, 0.92, 0.84)), kin="spire", mood="ember", lit=0.96),
     # What stands over the road: the goblins' start, an arch of ice and rock, the broken gates of the burnt
     # gorge, a great serpent's spine; and the rock over the tunnels.
-    dict(_de("doodads/lordaeronsummer/props/goblinracingcheckerbanner/goblinracingcheckerbanner", scale=0.44),
+    dict(_de("doodads/lordaeronsummer/props/goblinracingcheckerbanner/goblinracingcheckerbanner", scale=0.43),
          kin="start_banner", plan_below=36, mood="town", lit=1.0),
     dict(_de("doodads/northrend/structures/nrockarch/nrockarch", scale=0.57), kin="ice_arch", plan_below=36,
          mood="snow", lit=1.0),
@@ -1237,6 +1237,7 @@ WS_TREES = [
     dict(mesh_prop("spine_arch", 0, 0, yaw=0, scale=1.0), kin="serpent", plan_below=36, mood="ember", lit=1.0),
 ] + [{"kin": way["name"], "roof": way} for way in WINTER["burrows"]]
 
+_PINE_KIND = {k: v for k, v in WS_TREES[0].items() if k not in ("kin", "mood", "lit")}
 _FROSTED = [_de(_ASHV + "plants/ashenbush0/ashenbush0", recolor=((60, 220, hue, 0.08, 0.3, 1.5),)) for hue in (205, 222)]
 _DRYTUFTS = [_de("doodads/lordaeronsummer/plants/grasstuft/grass%d" % n, recolor=((40, 200, 46, 0.08, 0.34, 1.05),))
              for n in (0, 2, 3)]
@@ -1257,7 +1258,7 @@ WINTER["woods"] = {
     "front": {"first": 60, "every": (108, 150), "lane": (58, 94), "foot": 24, "apart": 60, "trunk": 1.0,
               "south": 0.42, "roots": 104},
     "fill": {"every": 118, "apart": 74, "steep": 1.7},
-    "spans": [("start_banner", 2336, 7744), ("ice_arch", 3311, 5690), ("broken_gate", 2309, 1912),
+    "spans": [("start_banner", 2381, 7892), ("ice_arch", 3311, 5690), ("broken_gate", 2309, 1912),
               ("broken_gate_2", 2210, 1200), ("serpent", 1592, 1706)],
     "floor": [
         {"models": _SNOWROCKS, "sizes": (0.7, 0.95, 1.2), "every": 96, "share": 330, "lanes": (126, 420), "where": _SNOWS},
@@ -1330,28 +1331,14 @@ def _ws(path, x, y, scale, lane, **kw):
     return dict(_landmark(DE + path + ".mdx", x, y, scale, **kw), out=out)
 
 
-_RACE, _ICESTRUCT = "doodads/lordaeronsummer/props/goblinracing", "doodads/icecrown/structures/"
 _COLDWORN = {"tint": (0.84, 0.88, 1.02)}
 WINTER["landmarks"] = [
-    # Everlook: the wind riders' roost where the run starts, the goblins' igloos and stores, and what they put up
-    # for a race.
-    _ws(_OT + "harpynest2/harpynest2", 2600, 7936, 0.74, 196, name="everlook_roost", glow=_FIRE),
-    _ws(_OT + "harpynest/harpynest", 2180, 7900, 0.7, 200, name="everlook_roost_2"),
-    _ws("units/orc/riderlesswyvern/riderlesswyvern", 2592, 7512, 0.72, 176, name="everlook_wyvern"),
-    _ws(_RACE + "sign/goblinracingsign1", 2120, 7660, 0.62, 214, name="everlook_sign"),
-    _ws(_ICESTRUCT + "igloo/igloo", 2580, 7740, 0.92, 230, name="everlook_igloo", glow=_FIRE),
-    _ws(_OT + "ammodump/ammodump", 2800, 7430, 0.62, 200, name="everlook_munitions", glow=_FIRE),
-    _ws(_ICESTRUCT + "igloo/igloo", 2980, 7250, 0.92, 186, yaw=225, name="everlook_igloo_2", glow=_FIRE),
-    _ws(_OT + "fruitstand/fruitstand", 2110, 7400, 0.56, 200, name="everlook_stall"),
-    _ws(_RACE + "sign/goblinracingsign2", 2330, 7180, 0.62, 196, name="everlook_sign_2"),
-    _ws(_RACE + "sign/goblinracingsign3", 2500, 7110, 0.62, 200, name="everlook_sign_3"),
-    _ws("doodads/icecrown/props/snowman/snowman", 2720, 7080, 0.5, 150, name="everlook_snowman"),
-    _ws("doodads/icecrown/props/snowman/snowman", 2160, 7792, 0.46, 160, name="everlook_snowman_2"),
-    # The snow road: a zeppelin come down beside it, a goblin's sign, trappers' tents, and what lives there.
-    _ws("units/creeps/goblinzeppelin/goblinzeppelin", 3440, 6560, 0.8, 226, name="snow_zeppelin"),
+    # Outside Everlook, by the start, only the flight path: the wind riders' roost, and two of them.
+    _ws(_OT + "harpynest2/harpynest2", 2150, 7930, 0.74, 226, name="everlook_roost", glow=_FIRE),
+    _ws("units/orc/riderlesswyvern/riderlesswyvern", 2130, 7770, 0.72, 176, yaw=315, name="everlook_wyvern"),
+    # The snow road: what lives there, trappers' tents.
     _ws("units/creeps/wendigo/wendigo", 3060, 6190, 0.66, 184, name="thistle_yeti"),
     _ws("units/creeps/wendigo/wendigo", 3490, 5900, 0.7, 196, yaw=225, name="thistle_yeti_2"),
-    _ws(_RACE + "sign/goblinracingsign1", 3060, 5260, 0.6, 196, name="thicket_sign"),
     _ws(_OT + "tent1/tent1", 2520, 4500, 0.62, 212, name="thicket_tent", glow=_FIRE),
     _ws(_OT + "tent2/tent2", 2530, 4330, 0.62, 226, yaw=315, name="thicket_tent_2"),
     _ws("units/creeps/owlbear/owlbear", 2920, 4240, 0.66, 190, yaw=225, name="thicket_owlbear"),
@@ -1369,6 +1356,78 @@ WINTER["landmarks"] = [
     _ws(_OT + "sacrificialaltar/sacrificialaltar", 2090, 990, 0.66, 200, name="gorge_altar_2", glow=_EMBER),
     _ws("buildings/undead/boneyard/boneyard", 1800, 1950, 0.62, 214, name="gorge_bones"),
     _ws(_OT + "sacrificialaltar/sacrificialaltar", 1180, 1700, 0.7, 206, name="gorge_altar_3", glow=_EMBER),
+]
+
+# Everlook, the Steamwheedle Cartel's walled town. The owner (2026-12-22),
+# with a picture of it: "Wrong structures for Everlook, and they should only
+# be on the right side. It's literally a steamwheedle cartel city is it not?
+# something like that, with walls all around it. It's snowy and we should see
+# everlook wall and some buildings and entrance on the right hand side, and
+# only a flight path on the outside somewhere at the start line. Remove the
+# advert signs and remove buildings outside of the wall, look at the image".
+#
+# The client's town (its everlookwall, three small igloos, a large round one,
+# the square inn, a workshop with a sign on an arm) fills the bend of the
+# road: a wall of four lobes, its gate in the west by the road. Here it is
+# half as large again, so that a hut is more than a kart, its west and south
+# walls in from where they stand to leave the street its grip, its gate
+# turned from the west to the south-west (a wall that faces west shows the
+# karts' camera only its top), its houses moved up to the walls the road
+# passes. The meshes are this project's own (city_meshes.py).
+WS_WALL = [                                          # the wall's middle, counter-clockwise: the town on its left
+    (2446, 7572), (2554, 7502),                      # the gate, between its two posts
+    (2646, 7456), (2744, 7398), (2822, 7404), (2854, 7456), (2860, 7508),
+    (2928, 7520), (2958, 7586), (2960, 7692), (2926, 7758), (2852, 7778),
+    (2832, 7820), (2832, 7912), (2796, 7968), (2712, 7992), (2626, 7982), (2578, 7936), (2570, 7854),
+    (2526, 7814), (2494, 7744), (2465, 7660),
+]
+_LAMPS, _HEARTH = (150, (84, 52, 20)), (84, (58, 36, 14))
+
+
+def _town_piece(mesh, x, y, name, glow=None, **kw):
+    item = dict(mesh_prop(mesh, x, y, **kw), name="everlook_" + name, blocks_karts="plan", building=True)
+    return dict(item, glow=glow) if glow else item
+
+
+def _town_wall(ring):
+    """The wall's stretches between its posts, the gate first."""
+    out = []
+    for k, (ax, ay) in enumerate(ring):
+        bx, by = ring[(k + 1) % len(ring)]
+        dx, dy = bx - ax, by - ay
+        x, y = (ax + bx) // 2, (ay + by) // 2
+        if k == 0:
+            out.append(_town_piece("town_gate:%d,%d" % (dx, dy), x, y, "gate", glow=_LAMPS))
+            continue
+        length = sqrt(dx * dx + dy * dy)
+        short = (length - 24.0) / length                 # from the one post's face to the other's
+        out.append(_town_piece("town_wall:%.1f,%.1f" % (dx * short, dy * short), x, y, "wall_%d" % k))
+        if k > 1:
+            out.append(_town_piece("town_post", ax, ay, "post_%d" % k))
+    return out
+
+
+_TOWN_PINE = dict(_PINE_KIND, scale=1.3)
+WINTER["landmarks"] += _town_wall(WS_WALL) + [
+    dict(_town_piece("town_inn:160,128", 2758, 7524, "inn", glow=_HEARTH), clear=(-350, -160, 226, 540)),
+    _town_piece("town_hut:42", 2550, 7742, "hut_1", glow=_HEARTH),
+    _town_piece("town_hut:42", 2528, 7650, "hut_2", glow=_HEARTH),
+    _town_piece("town_hut:40", 2624, 7552, "hut_3", glow=_HEARTH),
+    _town_piece("town_hall:64", 2862, 7666, "hall", glow=_HEARTH),
+    _town_piece("town_hut:42", 2772, 7890, "hut_4", glow=_HEARTH),
+    _town_piece("town_workshop:52", 2648, 7888, "workshop", glow=_HEARTH),
+    _town_piece("town_stall", 2640, 7706, "stall", glow=_HEARTH),
+    _town_piece("town_stall", 2744, 7776, "stall_2"),
+] + [dict(_TOWN_PINE, x=x, y=y, name="everlook_pine", blocks_karts="plan", building=True, scale=scale)
+     for x, y, scale in ((2612, 7796, 1.35), (2712, 7934, 1.2), (2706, 7640, 1.1), (2918, 7562, 1.25), (2814, 7446, 0.9))]
+# The hill it stands on, level inside the wall; the way trodden from the road to the gate and through the town.
+WINTER["mounds"] = [{"ring": WS_WALL, "level": 715.0, "bank": 60}]
+WINTER["courts"] = [{"ring": WS_WALL, "near": 90, "share": 0.12, "strength": 0.72,
+                     "tile": {"tile": LW + "lordw_snow.dds", "shade": (0.9, 0.92, 0.96, 0.3), "variations": _PLAIN}}]
+WINTER["paths"] = [
+    {"line": [(2338, 7452), (2410, 7484), (2484, 7522), (2556, 7598), (2650, 7664), (2700, 7710), (2704, 7800)],
+     "half": 24, "tile": _WS_DIRT, "strength": 0.75},
+    {"line": [(2670, 7676), (2740, 7620), (2742, 7430)], "half": 16, "tile": _WS_DIRT, "strength": 0.5},
 ]
 # At the bottom of Frostwhisper Gorge: a giant's ribs in the ice, glaciers, ruins; small, so far down.
 WINTER["below"] = [dict(_item, x=_x, y=_y) for _item, _x, _y in (

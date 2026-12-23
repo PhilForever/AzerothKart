@@ -4,7 +4,7 @@ The first of the Road to Hyjal: a **sprint** from the flight path outside Everlo
 
 ![Winterspring: the whole road at the left, north at the top, and eight places on it at the race window's scale](winterspring-review.png)
 
-**Status:** version 1, by Claude (the addon's maintainer) on `claude/front-page`, in version 1.2.0 (prepared 2026-12-22), registered for solo, two-player and party races with the flat courses' Physics12. **NOT RUN in the client:** its look (how bright the snow and how dark the tunnels are on a real screen, the rock over a tunnel fading as a kart goes in), its pictures' seams, memory and frame cost, its handling and its length in play are all unchecked ([checklist](../../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-winterspring-check-proposed)). The picture above is put together from the shipped files as the game's code puts them together; it is not a screenshot.
+**Status:** version 1, by Claude (the addon's maintainer) on `claude/front-page`, in 1.2.0 (2026-12-22); **in 1.2.1 (prepared 2026-12-23) with Everlook as it is**, where 1.2.0 had igloos, a stall and racing signs along the road. The road, its length and its finish are the same, so the course keeps its version and times set on 1.2.0 stand. Registered for solo, two-player and party races with the flat courses' Physics12. **In the client:** the owner drove 1.2.0's to its finish on 2026-12-23 and saw that Everlook was wrong ([what is known of that run](../../evidence/2026-12-23-release-1.2.0-in-the-client.md)); **nothing of 1.2.1's is run.** Its look otherwise (how bright the snow and how dark the tunnels are on a real screen, the rock over a tunnel fading as a kart goes in), its pictures' seams, memory and frame cost, its handling and its length in play are not reported on ([checklist](../../../tests/MANUAL_CLIENT_CHECKLIST.md#deferred-winterspring-check-proposed)). The picture above is put together from the shipped files as the game's code puts them together; it is not a screenshot.
 
 ## What the owner asked
 
@@ -12,12 +12,22 @@ The owner (2026-12-22), with his line drawn on the zone's map: **"get started on
 
 | Asked | Built |
 |---|---|
-| "start at the flightpath outside Everlook" | The grid stands on the road between the wind riders' two nests north-west of the town's gate, under a goblin racing banner. |
+| "start at the flightpath outside Everlook" | The grid stands on the road north-west of the town's gate, where the client has its Horde flight path: a wind riders' roost on the left, a goblin racing banner over the start. |
 | "then down to Darkwhisper Gorge" | The zone's own road south, traced over the client's map; over Frostwhisper Gorge by the natural bridge the client has there. |
 | "ending in the tunnel at the end into hyjal" | The finish, *Hyjal Tunnel*, is inside the last tunnel, 190 units from its mouth; the road runs on beyond it toward the light from Hyjal's side. |
 | His line through the gorge | The client's gorge has two ways from its second canyon to its fifth. His line runs nearer the northern one, under the serpent's bones: that one is built. |
 | "at the top of [the Road to Hyjal] in the map selection" | First of the cup's three, on the track screen, on the board and round the Track button. |
 | "Stick to the theme" | Winterspring's snow, pines, yetis and owlbears, its goblins and its elves' ruins, then the burnt gorge's ash, bones and violet braziers; painted as the cup's other two. |
+
+**Everlook** (2026-12-23), with a picture of the town, after version 1.2.0: **"Wrong structures for Everlook, and they should only be on the right side. It's literally a steamwheedle cartel city is it not? something like that, with walls all around it. It's snowy and we should see everlook wall and some buildings and entrance on the right hand side, and only a flight path on the outside somewhere at the start line. Remove the advert signs and remove buildings outside of the wall, look at the image"**
+
+| Asked | Built |
+|---|---|
+| "walls all around it", "on the right side" | A wall of plaster under snow, round posts with caps of orange wood between its stretches, all round the town, in the bend on the right of the start. The karts cannot pass it. |
+| "entrance on the right hand side" | The gate, two leaves of iron and crossed copper between stout posts under a great log, lit, a trodden way from the road to it. |
+| "some buildings" | Inside the wall only: five round huts and a large round house of ice blocks under violet cloth, the four-sided inn, the workshop with a sign on a crane's arm, two blue stalls, pines. |
+| "only a flight path on the outside" | The wind riders' roost and one of them, on the left by the start line. |
+| "Remove the advert signs", "remove buildings outside of the wall" | All four signs, both igloos, the munitions store, the stall, the second nest, the snowmen, and the zeppelin farther down the road are gone. |
 
 ## How it was made
 
@@ -32,14 +42,15 @@ The owner (2026-12-22), with his line drawn on the zone's map: **"get started on
 - **Snow that ends** (`packed`, its `share` by the stretch): the street's hard-driven snow, and snow blown over the road itself between its ruts, give way to ash where the country does, and the road's dirt to burnt dirt (`battleground_paint.py`).
 - **A road that runs south:** a gate may be crossed southwards (five of this road's are), and a gate's place is where the road crosses its line the gate's own way (`battleground_sprint.py`): this road crosses one of them three times.
 - **A canopy sheet that is nearly full** is packed by trying orders until one fits (here 85% of 1024 × 2048).
-- `city_meshes.py`: one piece of this project's own, a great serpent's spine and ribs (`spine_arch`).
+- **A walled town** (`WS_WALL` in `zone_layouts.py`: the wall's corners, its gate first). The client's town is at this bend: its wall of four lobes with the gate in the west, three small igloos, a large round one, the square inn and a workshop with a sign on an arm, measured from its own files (numbers only). Here it is half as large again, so that a hut is more than a kart; its west and south walls stand in from the client's to leave the street its grip; its gate is turned from the west to the south-west, because a wall that faces west shows this camera only its top; its houses stand near the walls the road passes. `mounds` levels the hill under it, `courts` lays trodden snow inside and lights it as if it lay by the road, `paths` are the ways trodden to the gate and through the town. Off unless a layout asks.
+- `city_meshes.py`: this project's own pieces, for what Warcraft III has no model of: the town (`town_wall`, `town_post`, `town_gate`, `town_hut`, `town_hall`, `town_inn`, `town_workshop`, `town_stall`), in plaster, ice blocks, snow, and the goblin laboratory's iron, copper and wood; and a great serpent's spine and ribs (`spine_arch`).
 
 ## The course
 
-**One run,** from the grid between the wind riders' nests, facing down the road (south, a little west):
+**One run,** from the grid by the wind riders' roost, facing down the road (south, a little west):
 
-1. **Under the goblins' chequered banner,** past an igloo and a stall: gate *Everlook*, crossed southwards.
-2. **A long left turn below the town** and south-east onto the snow road, between tall pines, past a zeppelin come down beside it: gate *Ice Thistle Hills*, crossed southwards between two yetis, and on under an arch of ice.
+1. **Under the goblins' chequered banner** and along Everlook's wall on the right: gate *Everlook*, crossed southwards, just before the town's own gate.
+2. **A long left turn below the town** and south-east onto the snow road, between tall pines: gate *Ice Thistle Hills*, crossed southwards between two yetis, and on under an arch of ice.
 3. **South-west into the dusk of Owl Wing Thicket:** gate *Owl Wing Thicket*, then a trappers' camp and two owlbears.
 4. **Over Frostwhisper Gorge:** the bridge of rock, narrow and without rails: gate *Frostwhisper Gorge*, in the middle of it.
 5. **Through what the frost left of an elven town,** and down out of the snow: gate *Darkwhisper Gorge*.
@@ -53,14 +64,14 @@ The owner (2026-12-22), with his line drawn on the zone's map: **"get started on
 | The street | the road 52 either side of its middle; full grip to 112 (two kart lengths beyond the road's edge); no walls |
 | Off the street | ground at grass speed (`grassMap`, 8-unit cells, 480 × 1024), out to 176 from the road's middle |
 | The run | 11,206 units of centerline (713 points), the route 354 points (every other, from the grid) |
-| Gates | 8: *Everlook* (352 across), *Ice Thistle Hills* (352), *Owl Wing Thicket* (336), *Frostwhisper Gorge* (136), *Darkwhisper Gorge* (224), *The Broken Gate* (224), *The Serpent's Spine* (320), *Hyjal Tunnel* (168, the finish); a test driver on the road's middle crosses them at 3, 12, 20, 28, 34, 40, 45 and 54 seconds |
+| Gates | 8: *Everlook* (280 across, to the town's wall), *Ice Thistle Hills* (352), *Owl Wing Thicket* (336), *Frostwhisper Gorge* (136), *Darkwhisper Gorge* (224), *The Broken Gate* (224), *The Serpent's Spine* (320), *Hyjal Tunnel* (168, the finish); a test driver on the road's middle crosses them at 2, 12, 20, 28, 34, 40, 45 and 54 seconds |
 | Narrows | 6: the bridge, 428 units long, the karts' reach 66 either side of its middle; five tunnels, 228 to 467 long, reach 72. Beside each nothing is open, right across the corridor |
 | Ice | none: the frozen ground is paint |
 | Heights | 0 (below Everlook) to 742 world units (247 yards, in the last tunnel): the road runs down the map and up in height (inert) |
 
 ## How it plays
 
-As [Felwood](felwood.md#how-it-plays): an open course run once, full grip on the street, slow ground beyond it, shut at the corridor's edge, at every building, rock, lamp, arch's foot and great tree's trunk, at steep ground and deep water. 42,170 of 491,520 cells are open. Off the street the HUD says "Rough ground". The street is open at least 80 units either side of the road's middle everywhere but on the bridge and in the tunnels.
+As [Felwood](felwood.md#how-it-plays): an open course run once, full grip on the street, slow ground beyond it, shut at the corridor's edge, at every building, rock, lamp, arch's foot and great tree's trunk, at steep ground and deep water. 42,382 of 491,520 cells are open. Off the street the HUD says "Rough ground". The street is open at least 80 units either side of the road's middle everywhere but on the bridge and in the tunnels.
 
 It is the shortest of the cup's three (**about 54 seconds** for the test driver; Felwood 78, Mount Hyjal 95) and the most winding: its first four gates are open road, its last four the canyons' turns.
 
@@ -73,13 +84,13 @@ It is the shortest of the cup's three (**about 54 seconds** for the test driver;
 As Felwood's, but for one change in `UI.lua` that all three zone runs share: **what the canopy shows is drawn from the north down,** so that what stands nearer covers what stands behind it. Until now each tree kept one of the pool's textures by its number along the road, and where the road does not run north a trunk could be drawn over the crown in front of it (83 of Mount Hyjal's 209 overlapping pairs, 56 of Felwood's 312).
 
 - **The ground:** `Background1.tga` to `Background21.tga`.
-- **The canopy:** `Canopy.tga` (1024 × 2048), twenty pieces: seven kinds of pine, a scorched tree, two spires of rock; the start's banner, the arch of ice, two broken gates and the serpent's spine; the rock over the five tunnels. 53 stand along the road, ten of them over it; at most nine show at once from anywhere a kart can stand.
+- **The canopy:** `Canopy.tga` (1024 × 2048), twenty pieces: seven kinds of pine, a scorched tree, two spires of rock; the start's banner, the arch of ice, two broken gates and the serpent's spine; the rock over the five tunnels. 64 stand along the road, ten of them over it; at most twelve show at once from anywhere a kart can stand.
 - **`Preview.tga`** (512 × 512): a 1024-square part of the zone, the bridge over Frostwhisper Gorge.
 - **Gate markers:** braziers with a violet light (`Presentation.GATE_STYLES.winterspring`): a pale one is lost on snow.
 
 ## Look
 
-- **Everlook:** moonlit snow in the light of lanterns; the wind riders' nests, a wyvern at rest, two igloos, the goblins' munitions store, a stall, snowmen, and the racing signs they put up.
+- **Everlook:** the zone's lavender evening on the snow; on the right the walled town, its posts' orange caps, its lit gate, violet-skirted domes of ice blocks, blue stalls, a six-sided sign held over the wall; on the left the wind riders' roost, and a wyvern at rest.
 - **The snow road and Ice Thistle Hills:** pines some 200 units across and 300 tall as drawn, deep in snow, right up to the verge; frosted bushes, dry grass, ice; yetis.
 - **Owl Wing Thicket:** the same woods in a violet dusk, wisps between them; trappers' tents, owlbears, broken columns.
 - **Frostwhisper Gorge:** a bridge edged with ice over a blue depth, mist, and lamps still burning at the bottom.
@@ -88,7 +99,7 @@ As Felwood's, but for one change in `UI.lua` that all three zone runs share: **w
 - **The last tunnel:** violet at the finish, and a green light farther in, from Hyjal's side.
 - **The ground is the zone's own,** every texel the Warcraft III tile standing for one of the client's ground textures, picked by the measured weights; its cliffs where the ground is steep.
 
-The places are the Warcraft III models that stand for the client's or for what lives there, set where they can be seen from the road.
+The places are the Warcraft III models that stand for the client's or for what lives there, set where they can be seen from the road; Everlook is this project's own meshes in Warcraft III's textures.
 
 ## Files
 
@@ -114,10 +125,10 @@ python scripts/wowcasc.py "%WOW%" extract KAL <the arguments it printed> --produ
 python scripts/wow_map_survey.py KAL community-listfile.csv scripts/winterspring_survey.json --map kalimdor --origin 20888 12864 --size 3840 8192 --relief 0 0.2 --wide-relief --scale 3 --grid 8 --ground-inside
 ```
 
-The pictures need these Warcraft III files (373, some 300 MB), and [Felwood's](felwood.md#rebuilding) and [Mount Hyjal's](mount-hyjal.md#rebuilding) beside them (`build_zone_tracks.py` lays out every zone before it paints one). A job needs some 4 GB of memory ([on a machine with 8](felwood.md#rebuilding)):
+The pictures need these Warcraft III files (355, some 260 MB), and [Felwood's](felwood.md#rebuilding) and [Mount Hyjal's](mount-hyjal.md#rebuilding) beside them (`build_zone_tracks.py` lays out every zone before it paints one). A job needs some 4 GB of memory ([on a machine with 8](felwood.md#rebuilding)):
 
 ```
-python scripts/wc3casc.py %W3% extract "^war3\.w3mod:_de\.w3mod:(buildings/(demon/demongate|other/(ammodump|elvenfishvillagebuildingruined[01]|fruitstand|harpynest2?|sacrificialaltar|tent[12])|undead/boneyard)|doodads/(ashenvale/(plants/ashenbush0|props/(ashenhollowstump|ashenlogangled|ashenlogstraight|keeperstatue)|structures/(ashenbrokencolumn|ashenrubble|ashenruinsblocks))|barrens/props/barrens_bones|cityscape/props/crystallamp|dungeon/(rocks/(cave_fierycrator|dungeonrock|dungeonstalagmite)|structures/(drockarch|dungeonarchway1))|icecrown/(props/snowman|rocks/(glacier|ice_rock|ice_snowrock)|structures/(ic_icearch|igloo))|lordaeronsummer/(plants/(corn|grasstuft)|props/(brazier|goblinracingcheckerbanner|goblinracingsign|lanternpost))|northrend/(props/firepit|rocks/north_iceclaw|structures/nrockarch)|outland/rocks/(outland_magmarock|outland_spires)|terrain/(lordaerontree|scorchedtree))|replaceabletextures/(lordaerontree|scorchedtree)|units/(creeps/(goblinzeppelin|owlbear|wendigo)|orc/riderlesswyvern))/[a-z0-9_-]+(\.mdx|_diffuse[a-z_]*\.dds)$" WC3
+python scripts/wc3casc.py %W3% extract "^war3\.w3mod:_de\.w3mod:(buildings/(demon/demongate|other/(ammodump|elvenfishvillagebuildingruined[01]|harpynest2|sacrificialaltar|tent[12])|undead/boneyard)|doodads/(ashenvale/(plants/ashenbush0|props/(ashenhollowstump|ashenlogangled|ashenlogstraight|keeperstatue)|structures/(ashenbrokencolumn|ashenrubble|ashenruinsblocks))|barrens/props/barrens_bones|cityscape/(props/crystallamp|structures/citybuildingsmall0_0_ruined)|dungeon/(rocks/(cave_fierycrator|dungeonrock|dungeonstalagmite)|structures/(drockarch|dungeonarchway1))|icecrown/(rocks/(glacier|ice_rock|ice_snowrock)|structures/(ic_icearch|igloo))|lordaeronsummer/(plants/(corn|grasstuft)|props/(brazier|goblinracingcheckerbanner|lanternpost))|northrend/(props/firepit|rocks/north_iceclaw|structures/nrockarch)|outland/rocks/(outland_magmarock|outland_spires)|terrain/(lordaerontree|scorchedtree))|replaceabletextures/(lordaerontree|scorchedtree)|units/(creeps/(owlbear|wendigo)|orc/riderlesswyvern))/[a-z0-9_-]+(\.mdx|_diffuse[a-z_]*\.dds)$" WC3
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:terrainart/(ashenvale|dungeon|felwood|lordaeronwinter|northrend)/" WC3
 python scripts/wc3casc.py %W3% extract "^war3\.w3mod:textures/(ghost2|gutz)\.dds$" WC3
 pypy3 scripts/build_zone_tracks.py --wc3 WC3 --course winterspring --preview --jobs 2

@@ -96,9 +96,10 @@ class Survey:
     """scripts/wow_map_survey.py's measurements of the battleground: per
     `grid`-unit texel (row 0 north) each ground texture's weight (0-15), the
     terrain's height (yards; None where it has a hole) and, where the map
-    has any, the depth of the water over it (yards; 0 where dry)."""
+    has any, the depth of the water over it (yards; 0 where dry). `mounds`:
+    ground a layout levels (_mound)."""
 
-    def __init__(self, path):
+    def __init__(self, path, mounds=()):
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         self.grid, self.cols, self.rows = data["grid"], data["columns"], data["rows"]
         self.planes = {name: zlib.decompress(base64.b64decode(text)) for name, text in data["ground"].items()}
@@ -113,6 +114,34 @@ class Survey:
         if "water" in data:
             step = data["water"]["step"]
             self.water = [v * step for v in zlib.decompress(base64.b64decode(data["water"]["texels"]))]
+        for mound in mounds:
+            _mound(self, mound)
+
+
+def _mound(sv, spec):
+    """Level ground inside `ring` (world corners, in order), `level` yards
+    high, and a bank round it: the terrain's own height again `bank` units
+    out from the ring."""
+    ring, level, bank = spec["ring"], float(spec["level"]), float(spec["bank"])
+    gs, tall = sv.grid, sv.rows * sv.grid
+    sides = list(zip(ring, ring[1:] + ring[:1]))
+    x0, x1 = min(x for x, _ in ring) - bank, max(x for x, _ in ring) + bank
+    y0, y1 = min(y for _, y in ring) - bank, max(y for _, y in ring) + bank
+    for r in range(max(0, int((tall - y1) // gs)), min(sv.rows, int((tall - y0) // gs) + 1)):
+        y = tall - (r + 0.5) * gs
+        for c in range(max(0, int(x0 // gs)), min(sv.cols, int(x1 // gs) + 1)):
+            i, x = r * sv.cols + c, (c + 0.5) * gs
+            if sv.heights[i] is None:
+                continue
+            inside, near = False, bank * bank
+            for (ax, ay), (bx, by) in sides:
+                if (ay > y) != (by > y) and x < ax + (bx - ax) * (y - ay) / float(by - ay):
+                    inside = not inside
+                dx, dy = bx - ax, by - ay
+                t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / float(dx * dx + dy * dy)))
+                near = min(near, (ax + dx * t - x) ** 2 + (ay + dy * t - y) ** 2)
+            f = 0.0 if inside else sqrt(near) / bank
+            sv.heights[i] = level + (sv.heights[i] - level) * f * f * (3.0 - 2.0 * f)
 
 
 def survey_heights(sv, smooth=0):

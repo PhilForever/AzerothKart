@@ -424,7 +424,7 @@ class Ground:
 
     def __init__(self, d, g):
         self.w, self.h = g["width"], g["height"]
-        self.sv = sv = Survey(SCRIPTS / d["survey"])
+        self.sv = sv = Survey(SCRIPTS / d["survey"], d.get("mounds", ()))
         missing = sorted(set(sv.planes) - set(d["ground"]))
         if missing:
             raise SystemExit("LAYOUT: no tile for the client's ground %s" % ", ".join(missing))
@@ -1177,6 +1177,44 @@ class _Beyond:
         return v if v > self.least else self.least
 
 
+class _Ring:
+    """Which ground lies inside a ring of world corners, by cells of 4."""
+
+    def __init__(self, ring):
+        self.x0, self.y0 = min(x for x, _ in ring) // 4 * 4, min(y for _, y in ring) // 4 * 4
+        self.cols = (max(x for x, _ in ring) - self.x0) // 4 + 1
+        self.rows = (max(y for _, y in ring) - self.y0) // 4 + 1
+        self.cells = bytearray(self.cols * self.rows)
+        sides = list(zip(ring, ring[1:] + ring[:1]))
+        for r in range(self.rows):
+            y = self.y0 + 4 * r + 2
+            across = sorted(ax + (bx - ax) * (y - ay) / float(by - ay) for (ax, ay), (bx, by) in sides if (ay > y) != (by > y))
+            for a, b in zip(across[::2], across[1::2]):
+                for c in range(max(0, int((a - self.x0 + 2) // 4)), min(self.cols, int((b - self.x0 + 2) // 4))):
+                    self.cells[r * self.cols + c] = 1
+
+    def holds(self, x, y):
+        c, r = int(x - self.x0) >> 2, int(y - self.y0) >> 2
+        return 0 <= c < self.cols and 0 <= r < self.rows and self.cells[r * self.cols + c]
+
+
+class _Courts:
+    """The lane as the light sees it: inside a walled town (d["courts"]) the
+    ground, and what stands on it, is lit as if it lay beside the road, a
+    `share` of its own distance beyond `near`."""
+
+    def __init__(self, lane, courts):
+        self.lane = lane
+        self.courts = [(_Ring(q["ring"]), float(q["near"]), float(q["share"])) for q in courts]
+
+    def at(self, x, y):
+        v = self.lane.at(x, y)
+        for ring, near, share in self.courts:
+            if v > near and ring.holds(x, y):
+                return near + (v - near) * share
+        return v
+
+
 def roof_for(wc3, d, g, way, cache):
     """A burrow's roof as the canopy draws it (a Flat about the burrow's
     middle): the ground over it as it is painted without the road, some of
@@ -1305,6 +1343,8 @@ def _moved(d, g, x0, y0, w, h):
     for key in ("burrows", "causeways"):
         if d.get(key):
             ways[key] = [dict(q, a=(q["a"][0] - x0, q["a"][1] - y0), b=(q["b"][0] - x0, q["b"][1] - y0)) for q in d[key]]
+    if d.get("paths"):
+        ways["paths"] = [dict(q, line=[(x - x0, y - y0) for x, y in q["line"]]) for q in d["paths"]]
     if d.get("chasms"):
         ways["chasms"] = [dict(q, box=(q["box"][0] - x0, q["box"][1] - y0, q["box"][2] - x0, q["box"][3] - y0))
                           for q in d["chasms"]]
@@ -1542,6 +1582,50 @@ def paint_floor(pic, d, sv, tiles, light, lane, wet, x0, y0, moods=None):
             _put(pic, i, _mix((pic.r[i], pic.g[i], pic.b[i]), under, min(256, int(256 * f))))
 
 
+def paint_paths(pic, d, sv, tiles, light, x0, y0):
+    """The ground inside a walled town (d["courts"]: its `ring` in the world,
+    its `tile`, how thickly that lies, `strength`), then the paths trodden
+    off the road (d["paths"], each along its `line`, `half` its width, of a
+    `tile`): ragged at the edges, snow lying on in patches. The karts' way
+    knows nothing of either."""
+    ragged, patch = _Noise(19, 981), _Noise(26, 983)
+    for court in d.get("courts", ()):
+        ring = _Ring(court["ring"])
+        for y in range(max(0, ring.y0 - y0), min(pic.h, ring.y0 + 4 * ring.rows - y0)):
+            row = pic.h - 1 - y
+            for x in range(max(0, ring.x0 - x0), min(pic.w, ring.x0 + 4 * ring.cols - x0)):
+                if not ring.holds(x + x0, y + y0):
+                    continue
+                f = court["strength"] * (1.0 - 0.7 * _smooth(max(0.0, min(1.0, (patch.at(x, y) - 0.6) / 0.14))))
+                i = row * pic.w + x
+                rgb = _shade(_tile(tiles, court["tile"], x, y, 61),
+                             int(_bilinear(light, sv.cols, sv.rows, sv.grid, x, row)))
+                _put(pic, i, _mix((pic.r[i], pic.g[i], pic.b[i]), rgb, int(256 * f)))
+    for path in d.get("paths", ()):
+        line, half, soft = path["line"], float(path["half"]), 14.0
+        reach = half + soft + 12.0
+        legs = list(zip(line, line[1:]))
+        west, east = min(x for x, _ in line) - reach, max(x for x, _ in line) + reach
+        south, north = min(y for _, y in line) - reach, max(y for _, y in line) + reach
+        for y in range(max(0, int(south)), min(pic.h, int(north) + 1)):
+            row = pic.h - 1 - y
+            for x in range(max(0, int(west)), min(pic.w, int(east) + 1)):
+                near = reach * reach
+                for (ax, ay), (bx, by) in legs:
+                    dx, dy = bx - ax, by - ay
+                    t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / float(dx * dx + dy * dy)))
+                    near = min(near, (ax + dx * t - x) ** 2 + (ay + dy * t - y) ** 2)
+                past = sqrt(near) - half + 22.0 * (ragged.at(x, y) - 0.5)
+                if past >= soft:
+                    continue
+                f = path["strength"] * (1.0 if past <= 0.0 else _smooth(1.0 - past / soft))
+                f *= 1.0 - 0.5 * _smooth(max(0.0, min(1.0, (patch.at(x, y) - 0.6) / 0.12)))
+                i = row * pic.w + x
+                rgb = _shade(_tile(tiles, path["tile"], x, y, 59),
+                             int(_bilinear(light, sv.cols, sv.rows, sv.grid, x, row)))
+                _put(pic, i, _mix((pic.r[i], pic.g[i], pic.b[i]), rgb, int(256 * f)))
+
+
 def _off_bridges(street, d, g):
     """Beside a bridge there is no street: the ends of the road either side
     of it, round as they are, reach over the brook. Its texels there are off
@@ -1586,7 +1670,7 @@ def paint_part(wc3, d, g, box, cache, margin=MARGIN, log=print, roof=None):
             street = Street(gg, KART, d["street_reach"], d["street_far"])
             _off_bridges(street, dd, gg)
             _off_ways(street, dd)
-        lane = _Beyond(ground.lane, roof[0]) if roof else ground.lane
+        lane = _Beyond(ground.lane, roof[0]) if roof else _Courts(ground.lane, d["courts"]) if d.get("courts") else ground.lane
         pic = Picture(w, h)
         light = relief_light(sv, d["relief"])
         paint_ground(pic, dd, sv, tiles, light)
@@ -1606,6 +1690,7 @@ def paint_part(wc3, d, g, box, cache, margin=MARGIN, log=print, roof=None):
                 dd["course"] = dict(dd["course"], packed=dict(dd["course"]["packed"], share=lambda x, y: int(
                     256 * share[moods.where(x + x0, y + y0)][12])))
             paint_sprint_course(pic, dd, gg, street, sv, tiles, light)
+            paint_paths(pic, dd, sv, tiles, light, x0, y0)
             walls = paint_sprint_bridges(pic, dd, gg, tiles, light, sv)
         if moods is not None:
             paint_moods(pic, dd, moods, lane, wet, x0, y0)

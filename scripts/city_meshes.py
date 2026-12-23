@@ -1,7 +1,8 @@
 """Procedural scenery models for city, dungeon and zone tracks: what Warcraft
 III has no model for (the Great Forge's Great Anvil and its pumps, the
 Scarlet Armory's training dummies, the World Tree's root over Hyjal's road,
-the light in a raid's door, a serpent's spine over Winterspring's road),
+the light in a raid's door, a serpent's spine over Winterspring's road, the
+goblins' walled town at its start),
 built from simple solids (boxes, prisms, cylinders, tubes) and painted with
 Warcraft III textures.
 
@@ -54,6 +55,23 @@ def _texture(paint):
     return isinstance(paint, tuple) and paint[0] == "tex"
 
 
+def _tiled(paint):
+    """A paint laid so many times across a face and up it: ("tile", across,
+    up, paint)."""
+    return isinstance(paint, tuple) and paint[0] == "tile"
+
+
+def _washed(paint):
+    """A paint under a wash of one colour: ("wash", how much, colour, paint)."""
+    return isinstance(paint, tuple) and paint[0] == "wash"
+
+
+def _dyed(paint):
+    """A paint's light and dark alone, in one colour: ("dye", colour, how
+    strong they are, how light it is without them, paint)."""
+    return isinstance(paint, tuple) and paint[0] == "dye"
+
+
 def _bands(u, v):
     """Paint 1 on bands at the top and foot of a face, paint 0 between."""
     return 1 if v < 0.14 or v > 0.86 else 0
@@ -64,7 +82,29 @@ def _emblem(u, v):
     return 1 if abs(u - 0.45) * 2.6 + abs(v - 0.5) < 0.30 else 0
 
 
-PATTERNS = {"bands": _bands, "emblem": _emblem}
+def _zigzag(u, v):
+    """Paint 1 under a line of teeth, paint 0 over it."""
+    return 1 if v < 0.24 + 0.52 * abs(2.0 * u - 1.0) else 0
+
+
+def _frame(u, v):
+    """Paint 0 on a door's border and its middle rail, paint 1 inside them."""
+    return 0 if u < 0.13 or u > 0.87 or v < 0.09 or v > 0.91 or 0.46 < v < 0.54 else 1
+
+
+def _lattice(u, v):
+    """Paint 0 on bars crossing both ways, paint 1 between them."""
+    a, b = 3.0 * u + 4.0 * v, 3.0 * u - 4.0 * v
+    return 0 if a - floor(a) < 0.3 or b - floor(b) < 0.3 else 1
+
+
+def _rings(u, v):
+    """Paint 1 on a pipe's band and at its joint, paint 0 on it."""
+    return 1 if v < 0.16 or 0.48 < v < 0.52 else 0
+
+
+PATTERNS = {"bands": _bands, "emblem": _emblem, "zigzag": _zigzag, "frame": _frame, "lattice": _lattice,
+            "rings": _rings}
 
 
 def _swirl(u, v):
@@ -82,7 +122,14 @@ def _swirl(u, v):
     return min(1.0, 0.12 + 0.62 * arms * (1.0 - 0.45 * r) + 0.9 * heart)
 
 
-GRADIENTS = {"swirl": _swirl}                # as a pattern, but mixing its two paints
+def _folds(u, v):
+    """Cloth hung in folds, `u` counting them: dark in each, lighter on its
+    back and toward its foot."""
+    t = abs(2.0 * (u - floor(u)) - 1.0)
+    return t * (0.55 + 0.45 * (1.0 - v))
+
+
+GRADIENTS = {"swirl": _swirl, "folds": _folds}      # as a pattern, but mixing its two paints
 
 
 class Mesh:
@@ -105,6 +152,8 @@ class Mesh:
         fan. `extent`: the face's width and height in world units (for a
         paint's period); `whole`: round the repeat to whole times per axis."""
         m = self.material(paint)
+        if _washed(paint) or _dyed(paint):
+            paint = paint[-1]
         if normals is None:
             normal = _normal(points)
             normals = [normal] * len(points)
@@ -267,6 +316,24 @@ def _region_sampler(texture, paint):
 def _sampler(paint, textures):
     if _texture(paint):
         return _region_sampler(textures[paint[1]], paint)
+    if _tiled(paint):
+        across, up, one = paint[1], paint[2], _sampler(paint[3], textures)
+        return lambda u, v: one(u * across, v * up)
+    if _washed(paint):
+        much, colour, under = paint[1], [c * paint[1] / 255.0 for c in paint[2]], _sampler(paint[3], textures)
+
+        def washed(u, v):
+            c = under(u, v)
+            return [c[0] * (1.0 - much) + colour[0], c[1] * (1.0 - much) + colour[1], c[2] * (1.0 - much) + colour[2], 1.0]
+        return washed
+    if _dyed(paint):
+        (r, g, b), strong, plain, under = paint[1], paint[2], paint[3], _sampler(paint[4], textures)
+
+        def dyed(u, v):
+            c = under(u, v)
+            k = (plain + strong * (0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2])) / 255.0
+            return [min(1.0, r * k), min(1.0, g * k), min(1.0, b * k), 1.0]
+        return dyed
     if paint[0] in GRADIENTS:
         mix, one, two = GRADIENTS[paint[0]], paint[1], paint[2]
         return lambda u, v: [(a + (b - a) * mix(u, v)) / 255.0 for a, b in zip(one, two)] + [1.0]
@@ -284,6 +351,8 @@ def _sampler(paint, textures):
 def _paths(paint):
     if _texture(paint):
         return [paint[1]]
+    if _tiled(paint) or _washed(paint) or _dyed(paint):
+        return _paths(paint[-1])
     if paint[0] in GRADIENTS:
         return []
     if isinstance(paint[0], str):
@@ -494,7 +563,375 @@ def spine_arch(mesh):
             mesh.tube(rib, [6.4 * big, 6.0 * big, 5.2 * big, 3.8 * big, 1.4], 6, BONE)
 
 
-MESHES = {"great_anvil": great_anvil, "great_pump": great_pump, "pump": pump,
+# ---------------------------------------------------------------------------
+# Winterspring: the goblins' walled town in the snow. Warcraft III has no
+# such wall, gate or huts; these are plaster, ice blocks, violet cloth, snow,
+# and the goblin laboratory's iron, copper and wood.
+
+STUCCO = ("war3.w3mod:_de.w3mod:doodads/cityscape/structures/citybuildingsmall0_0_ruined/"
+          "cs_structures_citybuildingsmallruined_v1_diffuse.dds")
+GOBLIN = "war3.w3mod:_de.w3mod:buildings/other/ammodump/neutral_goblinlaboratory_diffuse.dds"
+IGLOO = "war3.w3mod:_de.w3mod:doodads/icecrown/structures/igloo/nr_destructibles_igloo_diffuse.dds"
+
+PLASTER = ("wash", 0.45, (214, 184, 180), tex(STUCCO, (866, 664, 1020, 782), tint=(1.5, 1.27, 1.24), period=(96, 60)))
+ICE_BLOCKS = ("dye", (176, 174, 200), 0.95, 0.5, tex(IGLOO, (486, 874, 846, 1000), period=(84, 27)))
+ICE_ROOF = ("dye", (152, 156, 194), 1.0, 0.48, tex(IGLOO, (486, 874, 846, 1000), period=(96, 30)))
+GOBLIN_IRON = tex(GOBLIN, (1490, 680, 1670, 860), tint=(1.15, 1.12, 1.2), period=(40, 40))
+GOBLIN_LOG = ("wash", 0.5, (150, 88, 48), tex(GOBLIN, (20, 530, 460, 680), tint=(1.6, 1.2, 1.0), period=(None, 60)))
+CAP_WOOD = tex(GOBLIN, (420, 110, 620, 330), tint=(0.95, 0.78, 0.66))
+_SNOWFALL = "war3.w3mod:terrainart/lordaeronwinter/lordw_snow.dds"
+SNOW = tex(_SNOWFALL, (260, 4, 318, 62), tint=(0.88, 0.86, 0.87), period=(52, 52))
+SNOW_SHADE = tex(_SNOWFALL, (260, 4, 318, 62), tint=(0.76, 0.75, 0.78), period=(52, 52))
+CAP_RIBS = ("tile", 9, 1, ("folds", (112, 54, 26), (206, 122, 58)))
+CAP_BAND = (74, 44, 34)
+VIOLET = ("folds", (74, 44, 104), (158, 110, 186))
+VIOLET_HEM = (54, 34, 72)
+TEAL_TRIM = ("zigzag", (184, 184, 204), (70, 122, 140))
+LEATHER = (112, 84, 78)
+ICICLE = (178, 200, 226)
+SOOT = (30, 24, 34)
+COPPER = (196, 126, 74)
+COPPER_PIPE = ("rings", (188, 124, 78), (128, 178, 200))
+BLUE_CLOTH = ("folds", (44, 82, 150), (92, 142, 214))
+LAMPLIGHT = (255, 214, 132)
+
+
+def _lathe(mesh, cx, cy, rings, sides, turn=0.0, square=None):
+    """A round body turned on its axis at (cx, cy): `rings` from its foot up,
+    each (radius, height, the paint of the band up to the next one; None:
+    nothing there). It shades round and, where two bands meet at less than
+    some fifty degrees, up. `square`: instead of round, four-sided with
+    rounded corners, so many times as wide and as deep."""
+    circle = [_cos_sin(turn + 2.0 * pi * k / sides) for k in range(sides + 1)]
+    facing = circle
+    if square:
+        out, facing = [], []
+        for c, s in circle:                                    # on c^4 + s^4 = 1, and which way that faces
+            q = 1.0 / sqrt(sqrt(c * c * c * c + s * s * s * s))
+            c, s = c * q, s * q
+            out.append((c * square[0], s * square[1]))
+            nx, ny = c * c * c / square[0], s * s * s / square[1]
+            size = sqrt(nx * nx + ny * ny)
+            facing.append((nx / size, ny / size))
+        circle = out
+    flat = []
+    for (r0, z0, _), (r1, z1, _) in zip(rings, rings[1:]):
+        length = sqrt((z1 - z0) ** 2 + (r1 - r0) ** 2) or 1.0
+        flat.append(((z1 - z0) / length, (r0 - r1) / length, length))
+    for b, (nr, nz, length) in enumerate(flat):
+        r0, z0, paint = rings[b]
+        r1, z1, _ = rings[b + 1]
+        if paint is None:
+            continue
+        ends = []
+        for other in (b - 1, b + 1):
+            n = (nr, nz)
+            if 0 <= other < len(flat) and flat[other][0] * nr + flat[other][1] * nz > 0.62:
+                a, c = nr + flat[other][0], nz + flat[other][1]
+                size = sqrt(a * a + c * c)
+                n = (a / size, c / size)
+            ends.append(n)
+        (r_low, z_low), (r_high, z_high) = ends
+        for k in range(sides):
+            (c0, s0), (c1, s1) = circle[k], circle[k + 1]
+            quad = [(cx + r0 * c0, cy + r0 * s0, z0), (cx + r0 * c1, cy + r0 * s1, z0),
+                    (cx + r1 * c1, cy + r1 * s1, z1), (cx + r1 * c0, cy + r1 * s0, z1)]
+            (c0, s0), (c1, s1) = facing[k], facing[k + 1]
+            normals = [(r_low * c0, r_low * s0, z_low), (r_low * c1, r_low * s1, z_low),
+                       (r_high * c1, r_high * s1, z_high), (r_high * c0, r_high * s0, z_high)]
+            uvs = [(k / sides, 0.0), ((k + 1) / sides, 0.0), ((k + 1) / sides, 1.0), (k / sides, 1.0)]
+            mesh.face(quad, paint, normals, uvs, (pi * (r0 + r1), length), (True, False))
+
+
+def _ridge(mesh, a, b, profile, paint, step=12.0, uneven=1.2, seed=0):
+    """Snow lying along a straight top from `a` to `b` (x, y, z): `profile`
+    across it, from its one side to the other ((out, up) each), a little
+    higher and wider here than there."""
+    dx, dy, dz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+    length = sqrt(dx * dx + dy * dy)
+    ox, oy = dy / length, -dx / length
+    n = max(2, int(length / step))
+    normals = []
+    for k in range(len(profile)):
+        (p, q), (r, s) = profile[max(0, k - 1)], profile[min(len(profile) - 1, k + 1)]
+        size = sqrt((r - p) ** 2 + (s - q) ** 2) or 1.0
+        o, z = (q - s) / size, (r - p) / size
+        normals.append((ox * o, oy * o, z))
+    rows, across = [], [0.0]
+    for (p, q), (r, s) in zip(profile, profile[1:]):
+        across.append(across[-1] + sqrt((r - p) ** 2 + (s - q) ** 2))
+    for i in range(n + 1):
+        t = i / float(n)
+        lump = uneven * (((i * 37 + seed * 53) % 11) / 5.0 - 1.0) if 0 < i < n else 0.0
+        wide = 1.0 + 0.045 * (((i * 29 + seed * 31) % 7) / 3.0 - 1.0)
+        rows.append([(a[0] + dx * t + ox * o * wide, a[1] + dy * t + oy * o * wide,
+                      a[2] + dz * t + z + lump * (1.0 if 0 < k < len(profile) - 1 else 0.3))
+                     for k, (o, z) in enumerate(profile)])
+    for i in range(n):
+        for k in range(len(profile) - 1):
+            u0, u1 = length * i / n + 7.0 * seed, length * (i + 1) / n + 7.0 * seed
+            mesh.face([rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]], paint,
+                      [normals[k], normals[k + 1], normals[k + 1], normals[k]],
+                      [(u0, across[k]), (u0, across[k + 1]), (u1, across[k + 1]), (u1, across[k])], (1.0, 1.0))
+
+
+WALL_TALL = 48.0
+WALL_SNOW = ((-12.5, -5.0), (-12.8, 1.0), (-8.5, 5.5), (0.0, 7.5), (8.5, 5.5), (12.8, 1.0), (12.5, -5.0))
+
+
+def town_wall(mesh, dx, dy):
+    """A straight stretch of the town's wall, (dx, dy) long, the town on its
+    left: battered plaster, snow along its top and drifted at its foot."""
+    length = sqrt(dx * dx + dy * dy)
+    ox, oy = dy / length, -dx / length
+    foot, top = 16.0, 9.5
+    size = sqrt(WALL_TALL ** 2 + (foot - top) ** 2)
+    for side in (1.0, -1.0):
+        a, b = (-0.5, 0.5) if side > 0 else (0.5, -0.5)
+        n = (side * ox * WALL_TALL / size, side * oy * WALL_TALL / size, (foot - top) / size)
+        for z0, z1, o0, o1, paint in ((0.0, WALL_TALL, foot, top, PLASTER), (0.0, 6.0, foot + 4.0, foot - 0.4, SNOW_SHADE)):
+            quad = [(dx * t + side * ox * o, dy * t + side * oy * o, z)
+                    for t, o, z in ((a, o0, z0), (b, o0, z0), (b, o1, z1), (a, o1, z1))]
+            mesh.face(quad, paint, [n if z1 > 8.0 else (0.6 * n[0], 0.6 * n[1], 0.8)] * 4,
+                      [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)], (length, z1 - z0))
+    seed = int(abs(dx) + 3 * abs(dy))
+    _ridge(mesh, (-0.5 * dx, -0.5 * dy, WALL_TALL), (0.5 * dx, 0.5 * dy, WALL_TALL), WALL_SNOW, SNOW, seed=seed)
+    for side in (1.0, -1.0):                                  # icicles along its eaves
+        t, k = 5.0, seed
+        while t < length - 5.0:
+            k = (k * 73 + 41) % 1009
+            wide, long = 1.3 + (k % 5) * 0.25, 3.5 + (k % 11) * 0.75
+            o, z = side * 12.6, WALL_TALL - 4.4
+            x, y = dx * (t / length - 0.5) + ox * o, dy * (t / length - 0.5) + oy * o
+            ux, uy = dx / length * wide * side, dy / length * wide * side
+            tip = (x - 0.12 * side * ox, y - 0.12 * side * oy, z - long)
+            mesh.face([(x - ux, y - uy, z), tip, (x + ux, y + uy, z)], ICICLE, [(0.7 * side * ox, 0.7 * side * oy, 0.7)] * 3)
+            t += 4.5 + (k % 7) * 1.7
+
+
+def town_post(mesh):
+    """One of the round posts the wall runs between: plaster, a collar of
+    snow, a ribbed cap of orange wood."""
+    r, z = 16.0, 56.0
+    _lathe(mesh, 0.0, 0.0, [(r + 5.0, 0.0, SNOW_SHADE), (r + 0.4, 6.0, PLASTER), (r - 1.5, z - 7.0, SNOW_SHADE),
+                            (r + 2.6, z - 5.0, SNOW), (r + 3.0, z, SNOW), (r, z + 4.4, SNOW), (r - 5.4, z + 5.6, CAP_BAND),
+                            (r - 5.2, z + 8.4, CAP_RIBS), (r - 1.6, z + 13.0, CAP_RIBS), (r - 1.8, z + 18.0, CAP_BAND),
+                            (r - 3.6, z + 20.0, CAP_RIBS), (r - 9.0, z + 24.0, CAP_BAND), (r - 12.5, z + 27.0, CAP_BAND),
+                            (0.2, z + 27.6, None)], 18)
+
+
+def _leaf(mesh, hinge, way, wide, tall, paint, edge):
+    """A door's leaf hung at `hinge` (x, y), running `wide` units along
+    `way`: its face, its back, its top."""
+    (x, y), (ux, uy) = hinge, way
+    ox, oy = uy, -ux
+    square = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    front = [(x, y, 2.0), (x + ux * wide, y + uy * wide, 2.0), (x + ux * wide, y + uy * wide, tall), (x, y, tall)]
+    back = [(p[0] - 5.0 * ox, p[1] - 5.0 * oy, p[2]) for p in front]
+    mesh.face(front, paint, [(ox, oy, 0.0)] * 4, square, (wide, tall))
+    mesh.face([back[1], back[0], back[3], back[2]], paint, [(-ox, -oy, 0.0)] * 4, square, (wide, tall))
+    mesh.face([front[3], front[2], back[2], back[3]], edge, [(0.0, 0.0, 1.0)] * 4, square, (wide, 5.0))
+    mesh.face([front[1], back[1], back[2], front[2]], edge, [(ux, uy, 0.0)] * 4, square, (5.0, tall))
+
+
+def town_gate(mesh, dx, dy):
+    """The town's gate across (dx, dy), the town on its left: two stout posts
+    shod with iron, a great log over them under snow, two leaves of iron and
+    crossed copper ajar outward, a lamp on each post."""
+    length = sqrt(dx * dx + dy * dy)
+    ux, uy = dx / length, dy / length
+    ox, oy = uy, -ux
+    ends = [(-0.5 * dx, -0.5 * dy), (0.5 * dx, 0.5 * dy)]
+    for x, y in ends:
+        _lathe(mesh, x, y, [(23.0, 0.0, SNOW_SHADE), (19.6, 5.0, GOBLIN_IRON), (19.2, 20.0, CAP_BAND), (18.0, 21.0, PLASTER),
+                            (16.8, 74.0, CAP_BAND), (18.6, 75.0, GOBLIN_IRON), (18.6, 92.0, CAP_BAND), (0.2, 93.0, None)], 18)
+        lx, ly = x + 20.0 * ox, y + 20.0 * oy
+        _lathe(mesh, lx, ly, [(3.0, 40.0, CAP_BAND), (5.6, 42.0, LAMPLIGHT), (6.2, 50.0, LAMPLIGHT), (5.4, 57.0, CAP_BAND),
+                              (7.2, 57.5, CAP_BAND), (0.6, 66.0, COPPER), (0.2, 68.0, None)], 12)
+    a = (ends[0][0] - 23.0 * ux, ends[0][1] - 23.0 * uy, 103.0)
+    b = (ends[1][0] + 23.0 * ux, ends[1][1] + 23.0 * uy, 103.0)
+
+    def on(t, z=0.0):
+        return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + z
+    mesh.tube([on(0.0), on(0.25), on(0.5), on(0.75), on(1.0)], [12.0, 11.6, 11.4, 11.6, 12.0], 16, GOBLIN_LOG)
+    for t in (0.0, 1.0):                                       # its ends, shod in copper; three bands
+        s = 1.0 if t == 0.0 else -1.0
+        mesh.tube([on(t - 0.012 * s), on(t), on(t + 0.09 * s), on(t + 0.1 * s)], [9.0, 14.4, 14.4, 11.0], 16, COPPER)
+    for t in (0.32, 0.5, 0.68):
+        mesh.tube([on(t - 0.02), on(t - 0.018), on(t + 0.018), on(t + 0.02)], [11.0, 13.0, 13.0, 11.0], 16, CAP_BAND)
+    _ridge(mesh, on(0.12, 10.0), on(0.88, 10.0), ((-9.0, -4.0), (-7.6, 1.0), (0.0, 4.6), (7.6, 1.0), (9.0, -4.0)), SNOW,
+           uneven=0.8, seed=5)
+    door = ("frame", GOBLIN_IRON, ("lattice", COPPER, SOOT))
+    wide = 0.5 * (length - 36.0) * 1.02
+    c, s = _cos_sin(0.3)
+    _leaf(mesh, (ends[0][0] + 18.0 * ux + 6.0 * ox, ends[0][1] + 18.0 * uy + 6.0 * oy), (c * ux + s * ox, c * uy + s * oy),
+          wide, 80.0, door, COPPER)
+    x, y = ends[1][0] - 18.0 * ux + 6.0 * ox, ends[1][1] - 18.0 * uy + 6.0 * oy
+    way = (-c * ux + s * ox, -c * uy + s * oy)                 # hung at its far end: drawn from its free edge
+    _leaf(mesh, (x + way[0] * wide, y + way[1] * wide), (-way[0], -way[1]), wide, 80.0, door, COPPER)
+    dark = [(ends[0][0] - 6.0 * ox, ends[0][1] - 6.0 * oy, 0.0), (ends[1][0] - 6.0 * ox, ends[1][1] - 6.0 * oy, 0.0),
+            (ends[1][0] - 6.0 * ox, ends[1][1] - 6.0 * oy, 92.0), (ends[0][0] - 6.0 * ox, ends[0][1] - 6.0 * oy, 92.0)]
+    mesh.face(dark, SOOT, [(ox, oy, 0.0)] * 4)
+
+
+def _dome(mesh, x, y, r, z, high, blocks, sides=28):
+    """The upper half of a hut: a dome of ice blocks on a radius `r` at the
+    height `z`, `high` tall, snow on its top, a soot-black hole with flaps of
+    leather round it."""
+    rings = [(r, z, ("tile", 18, 1, TEAL_TRIM)), (1.01 * r, z + 0.13 * r, blocks)]
+    base = z + 0.13 * r
+    for k in range(1, 7):
+        c, s = _cos_sin(0.5 * pi * k / 7.6)
+        rings.append((1.01 * r * c, base + high * s, blocks if k < 4 else SNOW))
+    top_r, top_z = rings[-1][0], rings[-1][1]
+    rings[-1] = (top_r, top_z, None)
+    _lathe(mesh, x, y, rings, sides)
+    _lathe(mesh, x, y, [(top_r * 1.04, top_z - 1.0, LEATHER), (top_r * 1.1, top_z + 0.05 * r, LEATHER),
+                        (top_r * 0.72, top_z + 0.17 * r, SOOT), (top_r * 0.5, top_z + 0.1 * r, SOOT),
+                        (0.2, top_z + 0.09 * r, None)], 16)
+    for k in range(9):
+        c, s = _cos_sin(2.0 * pi * (k + 0.5) / 9)
+        c0, s0 = _cos_sin(2.0 * pi * (k + 0.24) / 9)
+        c1, s1 = _cos_sin(2.0 * pi * (k + 0.76) / 9)
+        z1 = top_z + 0.06 * r
+        far = top_r * 1.5
+        mesh.face([(x + top_r * c0, y + top_r * s0, z1), (x + far * c, y + far * s, z1 - 0.13 * r),
+                   (x + top_r * c1, y + top_r * s1, z1)], LEATHER, [(0.45 * c, 0.45 * s, 0.89)] * 3)
+
+
+def _doorway(mesh, x, y, wide, tall, lit=(255, 190, 104)):
+    """A low door that faces south at (x, y): a frame of orange wood, the
+    fire's light inside."""
+    half = 0.5 * wide
+    mesh.face([(x - half, y, 0.0), (x + half, y, 0.0), (x + half, y, tall), (x - half, y, tall)], SOOT, [(0.0, -1.0, 0.0)] * 4)
+    mesh.face([(x - 0.6 * half, y - 0.5, 0.0), (x + 0.6 * half, y - 0.5, 0.0), (x + 0.5 * half, y - 0.5, 0.72 * tall),
+               (x - 0.5 * half, y - 0.5, 0.72 * tall)], lit, [(R.kart.LX, R.kart.LY, R.kart.LZ)] * 4)
+    for side in (-1.0, 1.0):
+        mesh.block(x + side * half - 2.4, y - 5.0, x + side * half + 2.4, y + 2.0, 0.0, tall + 2.0, CAP_BAND, COPPER)
+    mesh.block(x - half - 5.0, y - 6.0, x + half + 5.0, y + 2.0, tall, tall + 5.0, GOBLIN_LOG, COPPER)
+
+
+def town_hut(mesh, r=46.0):
+    """A goblin's round hut: a wall of ice blocks with a trim of teal teeth,
+    a skirt of violet cloth, a dome over it."""
+    _lathe(mesh, 0.0, 0.0, [(0.98 * r, 0.0, SNOW_SHADE), (0.9 * r, 0.1 * r, ICE_BLOCKS),
+                            (0.88 * r, 0.46 * r, ("tile", 20, 1, TEAL_TRIM)), (0.88 * r, 0.62 * r, ICE_BLOCKS),
+                            (0.88 * r, 0.8 * r, None)], 28)
+    _lathe(mesh, 0.0, 0.0, [(1.05 * r, 0.7 * r, VIOLET_HEM), (1.08 * r, 0.78 * r, ("tile", 26, 1, VIOLET)),
+                            (0.9 * r, 1.0 * r, None)], 28)
+    _dome(mesh, 0.0, 0.0, 0.9 * r, 0.97 * r, 0.6 * r, ICE_BLOCKS)
+    _doorway(mesh, 0.0, -0.93 * r, 0.44 * r, 0.42 * r)
+
+
+def town_hall(mesh, r=76.0):
+    """The town's largest round house: the hut's build, poles leaning on it
+    all round."""
+    town_hut(mesh, r)
+    for k in range(12):
+        c, s = _cos_sin(2.0 * pi * (k + 0.5) / 12)
+        mesh.tube([(q * r * c, q * r * s, z * r) for q, z in ((1.24, 0.0), (1.02, 0.86), (0.96, 1.12))], [3.2, 2.8, 1.6], 8,
+                  GOBLIN_LOG)
+
+
+def town_inn(mesh, wide=176.0, deep=140.0):
+    """The inn: a four-sided house of ice blocks as large as four huts, its
+    walls leaning in under a violet hem to a low roof with a crown, the ends
+    of its rafters out of it."""
+    x, y = 0.5 * wide, 0.5 * deep
+    box = (1.0, deep / wide)
+    _lathe(mesh, 0.0, 0.0, [(x + 7.0, 0.0, SNOW_SHADE), (x + 1.0, 6.0, ("tile", 30, 1, TEAL_TRIM)), (x - 1.0, 18.0, ICE_BLOCKS),
+                            (0.82 * x, 50.0, None)], 48, square=box)
+    _lathe(mesh, 0.0, 0.0, [(0.96 * x, 43.0, VIOLET_HEM), (0.985 * x, 47.0, ("tile", 44, 1, VIOLET)), (0.84 * x, 60.0, None)],
+           48, square=box)
+    _lathe(mesh, 0.0, 0.0, [(0.84 * x, 58.0, ("tile", 26, 1, TEAL_TRIM)), (0.82 * x, 66.0, ICE_ROOF), (0.66 * x, 82.0, ICE_ROOF),
+                            (0.5 * x, 91.0, SNOW), (0.34 * x, 96.0, SNOW), (0.2 * x, 98.0, None)], 48, square=box)
+    _lathe(mesh, 0.0, 0.0, [(0.25 * x, 95.0, LEATHER), (0.26 * x, 101.0, LEATHER), (0.18 * x, 110.0, SOOT), (0.12 * x, 104.0, SOOT),
+                            (0.2, 103.0, None)], 18)
+    for k in range(9):
+        c, s = _cos_sin(2.0 * pi * (k + 0.5) / 9)
+        c0, s0 = _cos_sin(2.0 * pi * (k + 0.24) / 9)
+        c1, s1 = _cos_sin(2.0 * pi * (k + 0.76) / 9)
+        r = 0.255 * x
+        mesh.face([(r * c0, r * s0, 101.0), (1.5 * r * c, 1.5 * r * s, 97.0), (r * c1, r * s1, 101.0)], LEATHER,
+                  [(0.45 * c, 0.45 * s, 0.89)] * 3)
+    for px in (-0.66, -0.4, 0.4, 0.66):                        # the ends of its rafters
+        mesh.tube([(px * x, -0.8 * y, 40.0), (px * x, -y - 8.0, 34.0)], [4.6, 4.6], 10, GOBLIN_LOG)
+        mesh.tube([(px * x, -y - 7.6, 34.0), (px * x, -y - 8.6, 33.9)], [4.6, 0.4], 10, COPPER)
+    for side in (-1.0, 1.0):
+        for py in (-0.5, 0.0, 0.5):
+            mesh.tube([(side * 0.8 * x, py * y, 40.0), (side * (x + 8.0), py * y, 34.0)], [4.6, 4.6], 10, GOBLIN_LOG)
+            mesh.tube([(side * (x + 7.6), py * y, 34.0), (side * (x + 8.6), py * y, 33.9)], [4.6, 0.4], 10, COPPER)
+    _doorway(mesh, 0.0, -y - 2.0, 34.0, 28.0)
+    _awning(mesh, 0.0, -y - 3.0, 60.0, 24.0, 38.0)
+
+
+def _awning(mesh, x, y, wide, out, high):
+    """Blue cloth stretched from a wall that faces south at (x, y), out over
+    two poles."""
+    half = 0.5 * wide
+    back, front = high, high - 9.0
+    n = 6
+    for k in range(n):
+        a, b = x - half + wide * k / n, x - half + wide * (k + 1) / n
+        mesh.face([(a, y - out, front), (b, y - out, front), (b, y, back), (a, y, back)], BLUE_CLOTH,
+                  [(0.0, -0.33, 0.94)] * 4, [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+        mesh.face([(a, y - out, front - 5.0), (b, y - out, front - 5.0), (b, y - out, front), (a, y - out, front)], BLUE_CLOTH,
+                  [(0.0, -1.0, 0.0)] * 4, [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+    for px in (x - half + 2.0, x + half - 2.0):
+        mesh.prism(px, y - out + 1.0, 0.0, front, 1.8, 1.6, 8, GOBLIN_LOG, COPPER)
+
+
+def town_stall(mesh):
+    """A trader's stall inside the wall: blue cloth on poles, crates and a
+    barrel under it."""
+    for px in (-28.0, 28.0):
+        mesh.prism(px, 12.0, 0.0, 36.0, 2.0, 1.8, 8, GOBLIN_LOG, COPPER)
+    _awning(mesh, 0.0, 14.0, 62.0, 34.0, 38.0)
+    mesh.block(-22.0, -8.0, -4.0, 8.0, 0.0, 15.0, GOBLIN_LOG, CAP_WOOD)
+    mesh.block(-19.0, -4.0, -7.0, 7.0, 15.0, 25.0, GOBLIN_LOG, CAP_WOOD)
+    mesh.block(16.0, -14.0, 31.0, -1.0, 0.0, 13.0, GOBLIN_LOG, CAP_WOOD)
+    _lathe(mesh, 6.0, -3.0, [(6.4, 0.0, GOBLIN_LOG), (8.0, 8.0, GOBLIN_LOG), (6.6, 16.0, CAP_WOOD), (0.2, 16.4, None)], 12)
+
+
+def town_workshop(mesh, r=54.0):
+    """The tinkers' workshop: a hut on a drum of iron, and a crane's arm of
+    copper pipe that holds a six-sided sign high over the wall."""
+    _lathe(mesh, 0.0, 0.0, [(1.08 * r, 0.0, SNOW_SHADE), (1.0 * r, 0.1 * r, GOBLIN_IRON), (0.97 * r, 0.34 * r, CAP_BAND),
+                            (0.93 * r, 0.36 * r, ICE_BLOCKS), (0.9 * r, 0.8 * r, None)], 28)
+    _lathe(mesh, 0.0, 0.0, [(1.03 * r, 0.7 * r, VIOLET_HEM), (1.06 * r, 0.78 * r, ("tile", 28, 1, VIOLET)),
+                            (0.9 * r, 1.0 * r, None)], 28)
+    _dome(mesh, 0.0, 0.0, 0.9 * r, 0.97 * r, 0.55 * r, ICE_BLOCKS)
+    _doorway(mesh, 0.0, -1.02 * r, 0.42 * r, 0.42 * r)
+    arm = [(0.58 * r, 0.12 * r, 0.9 * r), (0.78 * r, 0.1 * r, 1.5 * r), (0.72 * r, 0.05 * r, 2.05 * r), (0.4 * r, 0.0, 2.5 * r),
+           (0.02 * r, -0.06 * r, 2.78 * r)]
+    for k in range(4):
+        mesh.tube([arm[k], tuple(0.5 * (p + q) for p, q in zip(arm[k], arm[k + 1])), arm[k + 1]],
+                  [11.5 - 1.4 * k, 11.0 - 1.4 * k, 10.2 - 1.4 * k], 12, COPPER_PIPE)
+        _lathe(mesh, arm[k][0], arm[k][1], [(4.0, arm[k][2] - 12.0, GOBLIN_IRON), (14.0 - 1.4 * k, arm[k][2] - 5.0, GOBLIN_IRON),
+                                            (14.0 - 1.4 * k, arm[k][2] + 5.0, GOBLIN_IRON), (4.0, arm[k][2] + 12.0, None)], 12)
+    x, y, z, big = -0.42 * r, -0.2 * r, 2.95 * r, 0.82 * r
+    rim, face = [], []
+    for k in range(6):
+        c, s = _cos_sin(2.0 * pi * k / 6 + pi / 6)
+        rim.append((c, s))
+    for k in range(6):
+        (c0, s0), (c1, s1) = rim[k], rim[(k + 1) % 6]
+        outer = [(x + big * c0, y, z + big * s0), (x + big * c1, y, z + big * s1)]
+        inner = [(x + 0.74 * big * c0, y, z + 0.74 * big * s0), (x + 0.74 * big * c1, y, z + 0.74 * big * s1)]
+        mesh.face([inner[0], outer[0], outer[1], inner[1]], CAP_WOOD, [(0.0, -1.0, 0.25)] * 4,
+                  [(0.1, 0.1), (0.1, 0.9), (0.9, 0.9), (0.9, 0.1)])
+        mesh.face([(x, y + 1.0, z), (inner[0][0], y + 1.0, inner[0][2]), (inner[1][0], y + 1.0, inner[1][2])],
+                  ("folds", (54, 66, 44), (116, 132, 82)), [(0.0, -1.0, 0.0)] * 3, [(0.5, 0.2), (0.0, 1.0), (1.0, 1.0)])
+        n = (0.5 * (c0 + c1), 0.0, 0.5 * (s0 + s1))
+        mesh.face([outer[0], (outer[0][0], y + 9.0, outer[0][2]), (outer[1][0], y + 9.0, outer[1][2]), outer[1]],
+                  SNOW if n[2] > 0.5 else CAP_BAND, [n] * 4)
+        _lathe(mesh, outer[0][0] * 0.985 + x * 0.015, y - 1.0, [(0.5, outer[0][2] - 4.0, COPPER), (4.4, outer[0][2], COPPER),
+                                                                (0.5, outer[0][2] + 4.0, None)], 8)
+
+
+MESHES = {"town_wall": town_wall, "town_post": town_post, "town_gate": town_gate, "town_hut": town_hut,
+          "town_hall": town_hall, "town_inn": town_inn, "town_stall": town_stall, "town_workshop": town_workshop,
+          "great_anvil": great_anvil, "great_pump": great_pump, "pump": pump,
           "training_dummy": training_dummy, "sack_dummy": sack_dummy,
           "root_arch": root_arch, "raid_door": raid_door, "spine_arch": spine_arch}
 
@@ -504,9 +941,11 @@ def build(name, yaw=270, scale=1.0, wc3=None, limit=None):
     world units per mesh unit, turned `yaw` degrees counter-clockwise from
     its authored facing (270, as a model's default, leaves it unturned);
     its textures read from the extracted Warcraft III files under `wc3`, at
-    most `limit` texels a side (wc3render.read_dds)."""
+    most `limit` texels a side (wc3render.read_dds). A mesh that is made to
+    measure takes its numbers after its name: "town_wall:-92,30"."""
     mesh = Mesh()
-    MESHES[name](mesh)
+    base, _, numbers = name.partition(":")
+    MESHES[base](mesh, *(float(v) for v in numbers.split(",") if numbers))
     c, s = R.YAWS[(yaw - 270) % 360]
     triangles = []
     for pts, normals, uvs, m in mesh.triangles:
