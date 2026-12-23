@@ -5,6 +5,13 @@ as "What's new" on the CurseForge file and as the text of the GitHub release.
 The repository's [CHANGELOG.md](../../CHANGELOG.md) is the development log
 behind it.
 
+## 1.2.1
+
+- Fixed: the chat no longer fills with "No player named ... is currently playing" after a friend you share scores or raced with logs off. The player who sees those lines is the one who needs this update.
+- Winterspring: **Everlook** is now the walled goblin town it should be. Its wall, gate and domed huts stand on the right of the start, and only the flight path is outside. The advert signs and the stray buildings along the road are gone.
+  - The road is the same, so times set in 1.2.0 stand.
+- Restart the game completely after updating.
+
 ## 1.2.0
 
 - New track: **Winterspring**, first in the Road to Hyjal cup. Start at the flight path outside Everlook, race down the snow road, cross Frostwhisper Gorge on a narrow bridge of rock, and dive through Darkwhisper Gorge's tunnels to a finish inside the tunnel to Hyjal.

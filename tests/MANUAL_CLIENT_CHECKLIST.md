@@ -1,11 +1,21 @@
 # Manual client acceptance — F0/F1/F2/F5
 
+## Deferred check of the chat after a friend logs off (1.2.1, proposed)
+
+**NOT RUN.** For the two players who share scores; the one who stays needs 1.2.1. [What it is about](../docs/AUTOMATIC_SCORES.md#when-a-partner-logs-off). Best without an addon that hides such lines by itself (EverAuras does).
+
+1. Both online for two minutes, in a party or in one guild; `/azkart scores` says `connected=1`. One logs off and stays off for ten minutes. **The other's chat shows no "No player named ..." line in that time,** and `/azkart scores` then says `away=1` (or `remembered=0` where the two only shared a party).
+2. The one who stayed whispers his friend by hand: that line appears, once.
+3. The friend logs in again: within about a minute and a half `connected=1` on both, and a time driven meanwhile is on both boards.
+4. The same with the two in a party that is kept while one is offline.
+5. No error from the addon in any of this, and the chat's other yellow lines come as ever.
+
 ## Deferred Winterspring check (proposed)
 
-**NOT RUN.** Fully restart the client after installing: `Assets/Tracks/Winterspring/` is new (twenty-three files). [What the course is](../docs/art/tracks/winterspring.md). It is built as Felwood is: do the Felwood check below on it too (its seams, its trees over the karts, no fences, its board, a friend, another track afterwards), and look at what only it has:
+**NOT RUN point by point.** The owner drove version 1.2.0's to the finish on 2026-12-23 ([evidence](../docs/evidence/2026-12-23-release-1.2.0-in-the-client.md)) and had Everlook rebuilt for 1.2.1, which is not run at all. Fully restart the client after installing: `Assets/Tracks/Winterspring/` is changed (twenty-two of its twenty-three files). [What the course is](../docs/art/tracks/winterspring.md). It is built as Felwood is: do the Felwood check below on it too (its seams, its trees over the karts, no fences, its board, a friend, another track afterwards), and look at what only it has:
 
 1. **The list:** Road to Hyjal shows Winterspring first, then Felwood, then Mount Hyjal; its preview is the bridge over the gorge.
-2. **The start:** the grid between the two nests, the chequered banner whole ahead of you; it fades as the kart goes under.
+2. **The start:** the wind riders' roost on the left, the chequered banner whole ahead of you (it fades as the kart goes under), Everlook's wall on the right; its gate is in view as you come down to the bend. The town should read as Everlook. Drive at the wall and at the gate: the kart stops at its foot, never inside it or short of it by more than a kart.
 3. **The light:** snow is the brightest ground of any track. Is the road easy to follow with snow blown over it, are the names and the next gate's violet light easy to see on it, and is the burnt gorge too dark on your screen? A screenshot in each that is not right, and the last gate passed.
 4. **The bridge of rock:** does it read as a bridge over a deep gulf? Can it be taken at full speed by keeping to the road, and is there a wall where none is drawn, short of its stones?
 5. **The five tunnels, first of all:** the rock over each is whole as you come to it, clears as you go in and closes behind you. Does it clear soon enough? Can you see the road inside, and its walls? Does anything flicker or jump at a mouth?

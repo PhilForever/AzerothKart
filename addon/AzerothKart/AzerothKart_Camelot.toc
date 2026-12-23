@@ -3,7 +3,7 @@
 ## Notes: Kart racing inside WoW Forever: solo with high scores, and party races for up to eight
 ## IconTexture: Interface\AddOns\AzerothKart\Assets\UI\MinimapIcon.tga
 ## Author: Azeroth Kart contributors
-## Version: 1.2.0
+## Version: 1.2.1
 ## SavedVariables: AzerothKartDB
 ## X-AzerothKart-TOC: Camelot
 ## X-Curse-Project-ID: 1890117

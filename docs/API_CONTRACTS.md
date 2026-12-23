@@ -1,5 +1,15 @@
 # Implemented simulation and rendering contracts
 
+## Score partners who have logged off are left alone (Claude, `claude/front-page`, 2026-12-23, for 1.2.1)
+
+Reported by the owner: the one other player with the addon got "a lot of" lines "No player named '...' is currently playing" about the owner's character. [Cause, numbers and behaviour](AUTOMATIC_SCORES.md#when-a-partner-logs-off). The wire is unchanged: this build and 1.0.0 to 1.2.0 exchange scores both ways as before (measured with the released files), and only a client that has this build stops whispering. Offline tests only; the facts about the client below are read from the live client's own files (1.60.1, build 71619).
+
+- **`ScoreDiscovery.ReadGroup(api, selfName)`** takes an optional `api.UnitIsConnected` and returns a second list, **`offline`** (sorted full names). `peers` holds the members who are connected; a member counts as gone only on a plain `false`. The two readings must agree on both lists, or the answer is `nil, "pending"`.
+- **`ScoreSync.QUIET_AFTER`** (150 s; partners who are there greet every 60 s). To a partner who has said nothing for longer, `update` sends only the HELLO, each after a pause as long as his silence so far (60, 120, 240, 480 ... s). The first valid message from him ends that: he is greeted at once and what waited for him goes out.
+- **`ScoreSharing.SystemLine(line, lineID)`** → boolean. Reads two lines of the server's by the client's own texts, `ERR_CHAT_PLAYER_NOT_FOUND_S` and `ERR_FRIEND_OFFLINE_S`: a partner named in either gets nothing more until he is heard from (a guild notice, a race message or a score message of his) or, if the party's list shows him as connected, for ten minutes. True only when the line answers a whisper this module sent in the last five seconds, one line for each whisper; a line the player's own whisper brought back is never claimed. A send result `Enum.SendAddonMessageResult.TargetOffline` counts as the first line does.
+- **The chat windows:** one filter on `CHAT_MSG_SYSTEM`, added in `ScoreSharing.Init` through `ChatFrameUtil.AddMessageEventFilter` (or its older name, `ChatFrame_AddMessageEventFilter`), hides a line exactly when `SystemLine` says true. The client keeps such filters in secure arrays, calls them through `securecallfunction` and skips them when a value of the line is protected. The module's frame also registers `CHAT_MSG_SYSTEM`; if either is refused, sharing goes on without it.
+- **`ScoreSharing.GetView(...).discovery.away`**: how many remembered partners are away; `/azkart scores` prints it (`away=N`) in its second line.
+
 ## Winterspring, the third zone run; the canopy drawn from the north down (Claude, `claude/front-page`, 2026-12-22)
 
 The owner: "get started on Winterspring ... Add it at the top of Joruney to hyjal in the map selection." [The course](art/tracks/winterspring.md). It is a zone run by the contract two sections below, which holds for it. Offline tests only; nothing of it is run in the client.
@@ -14,9 +24,10 @@ The owner: "get started on Winterspring ... Add it at the top of Joruney to hyja
 - **Release package:** 109 of 110 track backgrounds become BLP, and the package's `Courses.lua` differs in 20 names.
 - **Generators:** `zone_paint.py`'s burrows, causeways and chasms, lights inside a tunnel, drifts over the road, and a canopy sheet packed by trying orders; `battleground_paint.py`'s share of packed snow and burnt road; `battleground_sprint.py`'s southward gates, each taken where the road crosses its line the gate's way; `city_meshes.py`'s `spine_arch`. Each is off unless a layout asks for it.
 
-## Release metadata for 1.1.0 and 1.2.0 (Claude, `claude/front-page`, 2026-12-22)
+## Release metadata for 1.1.0, 1.2.0 and 1.2.1 (Claude, `claude/front-page`, 2026-12-22 and 23)
 
-- **Both TOCs:** `## Version:` (1.1.0, then 1.2.0), equal to `AK.version` in `Core.lua`; `## Interface: 16001, 16002`, the one line in both, which `validate_project.py` holds exactly and `publish_release.py` reads as CurseForge's game versions 1.60.1 and 1.60.2.
+- **Both TOCs:** `## Version:` (1.1.0, 1.2.0, then 1.2.1), equal to `AK.version` in `Core.lua`; `## Interface: 16001, 16002`, the one line in both, which `validate_project.py` holds exactly and `publish_release.py` reads as CurseForge's game versions 1.60.1 and 1.60.2.
+- **1.2.1 changes one course's data:** `Zones.winterspring`'s first gate (y 7640, 280 units across; it was y 7528, 352), its open ground beside Everlook's wall, its pictures and its trees. Its `version` stays 1: centerline, length and finish are the same, so saved times stand and rooms of both versions meet.
 - **`AK.version` is not on the wire** and no module compares it: what two clients can do together follows from the protocols' own versions and tables, as before.
 
 ## Mount Hyjal, the second zone run (Claude, `claude/front-page`, 2026-12-22)
@@ -367,7 +378,8 @@ cadence. Native checks for the new courses remain pending.
 
 `ScoreDiscovery.ReadGroup(api,selfName)` is an additive read-only source. Inject
 `GetNumGroupMembers`, `IsInRaid`, `NameUtil.GetUnmodifiedUnitFullName`, and optional
-`issecretvalue`. It returns `{peers,ready=true,members,raid}` or nil/reason. Solo0
+`issecretvalue` (and, since 1.2.1, `UnitIsConnected`). It returns
+`{peers,offline,ready=true,members,raid}` or nil/reason. Solo0
 is complete empty; groups1..40 preserve full native identities, exclude self,
 deduplicate/sort deterministically, and recheck count/kind/identity set. Partial,
 secret or replaced rows remain pending. No native UI selection, join or send.
